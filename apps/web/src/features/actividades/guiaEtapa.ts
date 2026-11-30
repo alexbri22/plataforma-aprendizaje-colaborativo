@@ -3,8 +3,8 @@ import { formatearFecha, sumarDias } from './formato'
 import type { Actividad } from './tipos'
 
 export interface PasoGuia {
-  /** La sección de la barra lateral donde se hace ("Equipos", "Mi equipo ›
-   * Avances"). Sin ella, el paso es esperar o no depende de una pantalla. */
+  /** La etapa y la pestaña donde se hace ("Desarrollo › Proyecto"). Sin
+   * ella, el paso es esperar o no depende de una pantalla. */
   donde?: string
   texto: string
 }
@@ -85,7 +85,7 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
             ...(bitacoraHabilitada(actividad.configuracion?.bitacora_individual)
               ? [
                   {
-                    donde: 'Supervisión › De equipos › Bitácoras',
+                    donde: 'Supervisión › De equipos › Proceso colaborativo › Bitácoras',
                     texto: 'Lee la bitácora de cada participante.',
                   },
                 ]
@@ -164,11 +164,11 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
         principal: autogestionada
           ? actividad.idMiEquipo
             ? {
-                donde: 'Creación › Creación de equipos',
+                donde: 'Inscripción › Conformación de equipos',
                 texto: 'Ya tienes equipo. Espera a que todos tengan uno.',
               }
             : {
-                donde: 'Creación › Creación de equipos',
+                donde: 'Inscripción › Conformación de equipos',
                 texto: 'Únete a un equipo o crea uno con su nombre.',
               }
           : { texto: 'Quien organiza te asignará un equipo.' },
@@ -179,7 +179,7 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
       return {
         principal: actividad.idMiEquipo
           ? {
-              donde: 'Supervisión › Mi equipo',
+              donde: 'Desarrollo › Proyecto',
               texto: 'Agrega con tu equipo las metas, los avances y los materiales.',
             }
           : { texto: 'Pide a quien organiza que te asigne un equipo.' },
@@ -187,7 +187,7 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
           bitacoraHabilitada(actividad.configuracion?.bitacora_individual) && actividad.idMiEquipo
             ? [
                 {
-                  donde: 'Supervisión › Mi equipo › Mi bitácora',
+                  donde: 'Desarrollo › Proceso colaborativo › Bitácora',
                   texto: 'Escribe qué hiciste y qué se te dificultó.',
                 },
               ]
