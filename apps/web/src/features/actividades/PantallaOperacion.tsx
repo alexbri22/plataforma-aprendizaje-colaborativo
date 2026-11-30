@@ -1,7 +1,15 @@
 import { useId, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
-import { AvisoError, Badge, Card, IconoCargando, Paginacion, rebanar } from '../../components/ui'
+import {
+  AvisoError,
+  Badge,
+  Button,
+  Card,
+  IconoCargando,
+  Paginacion,
+  rebanar,
+} from '../../components/ui'
 import { useAvanceDeInstrumentos, useMisInstrumentos } from '../evaluacion/useRespuestas'
 import {
   construirAgenda,
@@ -16,11 +24,12 @@ import {
   type ElementoConCalendario,
 } from '@plataforma/shared'
 import { estaHabilitada } from './espacioEquipo'
+import { organizaActividad, puedePlanificar, rutaSubetapa } from './etapas'
 import { formatearFecha } from './formato'
 import { useActividad, useEntregasPorPeriodo, usePeriodos } from './useActividades'
 import styles from './PantallaOperacion.module.css'
 
-const TITULO = 'Operación de la planeación'
+const TITULO = 'De la planeación'
 const TAMANO_PAGINA = 10
 
 const FORMATO_DIA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' })
@@ -265,8 +274,23 @@ export function PantallaOperacion() {
         calificacionHabilitada,
       })
 
+  // Ajustar periodos sigue haciéndose en Planeación (Creación), aunque ya no
+  // sea la etapa en curso.
+  const ajustar =
+    organizaActividad(actividad) && puedePlanificar(actividad) ? (
+      <Button size="sm" to={rutaSubetapa(id, 'creacion', 'planeacion')}>
+        Ajustar planeación
+      </Button>
+    ) : undefined
+
   return (
-    <AppShell seccionActiva="actividades" titulo={TITULO} contexto={contexto} ayuda="operacion">
+    <AppShell
+      seccionActiva="actividades"
+      titulo={TITULO}
+      contexto={contexto}
+      ayuda="operacion"
+      acciones={ajustar}
+    >
       <div className={styles.contenido}>
         {fallo ? (
           <AvisoError

@@ -24,9 +24,9 @@ export interface AppShellEquipoProps {
 }
 
 // Las pantallas del espacio de un equipo (metas, avances, materiales y
-// bitácoras). Ya no hay una barra lateral aparte (decisión de producto: un
-// solo shell): el equipo es un nivel más de la actividad en la barra de
-// AppShell. Esto solo traduce el idEquipo de la URL a ese contexto.
+// bitácoras). El equipo no tiene barra propia: va bajo el encabezado de la
+// actividad, con sus secciones en una segunda fila de pestañas (AppShell).
+// Esto solo traduce el idEquipo de la URL a ese contexto.
 export function AppShellEquipo({
   idEquipo,
   seccionActiva,

@@ -16,7 +16,7 @@ export function PantallaDesgloseParticipante() {
   const marco = {
     seccionActiva: 'actividades' as const,
     contexto: { idActividad: id, seccion: 'calificaciones' } as const,
-    volverA: `/actividades/${id}/calificaciones`,
+    volverA: `/actividades/${id}/cierre/calificaciones`,
     volverEtiqueta: 'Calificaciones',
   }
 

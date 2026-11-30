@@ -20,6 +20,7 @@
      de quedarse en su alto de contenido, para que todas las de una fila
      terminen igual de altas sin importar cuánto texto tenga cada una. */
   height: 100%;
+  position: relative;
   transition: border-color 0.15s ease;
 }
 
@@ -27,17 +28,21 @@
   border-color: var(--color-border-strong);
 }
 
-/* La etiqueta de estado va a la derecha del nombre, alineada con su primer
-   renglón, y nunca se parte. */
+/* La etiqueta va montada sobre el borde superior, a la derecha (como en la
+   propuesta del 21 de noviembre): así el nombre usa todo el ancho de la
+   tarjeta y no se parte en renglones de una palabra. */
 .cabecera {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  display: contents;
 }
 
 .cabecera > :last-child {
-  flex-shrink: 0;
+  position: absolute;
+  top: 0;
+  right: var(--space-4);
+  transform: translateY(-50%);
+  max-width: calc(100% - 2 * var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

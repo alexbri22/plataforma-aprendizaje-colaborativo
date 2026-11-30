@@ -15,14 +15,14 @@ interface TextoPista {
 // ayudas de cada campo). Revisado con producto.
 export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
   resumen: {
-    titulo: 'Datos de la actividad',
+    titulo: 'Descripción',
     organiza:
       'Lo general de la actividad: qué te toca en la etapa actual, el objetivo y los detalles, como fechas, inscripción y participantes.',
     participa:
       'Lo general de la actividad: objetivo, fechas y quién organiza. El trabajo del día a día está en tu equipo.',
   },
   planificar: {
-    titulo: 'Planificar',
+    titulo: 'Planeación',
     organiza:
       'Qué seguimiento tendrá la actividad y qué comparten los equipos. Algunas opciones dejan de poder cambiarse cuando la actividad avanza.',
   },
@@ -32,18 +32,18 @@ export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
       'Comparte la clave para que los participantes se unan. La inscripción cierra sola en su fecha, o puedes cerrarla antes.',
   },
   conformacion: {
-    titulo: 'Conformación de equipos',
+    titulo: 'Creación de equipos',
     organiza:
       'Al cerrar la inscripción, sugiere equipos o deja que cada quien elija el suyo. Después, aquí mismo reasignas integrantes o editas un equipo.',
     participa: 'Si la formación es libre, únete al equipo que quieras mientras haya lugar.',
   },
   operacion: {
-    titulo: 'Operación de la planeación',
+    titulo: 'De la planeación',
     organiza: 'Lo planeado, por fecha: qué vence, qué sigue y cuánto llevan entregado los equipos.',
     participa: 'Lo que te toca, por fecha: qué tienes pendiente y qué viene después.',
   },
   equipos: {
-    titulo: 'Equipos',
+    titulo: 'De equipos',
     organiza: 'Entra al espacio de cada equipo para revisar y comentar su trabajo.',
     participa: 'Todos los equipos de la actividad. Desde aquí entras al tuyo.',
   },

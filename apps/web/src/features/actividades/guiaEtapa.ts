@@ -52,9 +52,9 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
             texto: 'Comparte la clave de ingreso para que los participantes se unan.',
           },
           tambien: [
-            { donde: 'Creación › Planificar', texto: 'Elige qué seguimiento tendrá la actividad.' },
+            { donde: 'Creación › Planeación', texto: 'Elige qué seguimiento tendrá la actividad.' },
             {
-              donde: 'Creación › Conformación de equipos › Ajustes de formación',
+              donde: 'Creación › Creación de equipos › Ajustes de formación',
               texto: 'Decide cómo se forman los equipos y de qué tamaño.',
             },
           ],
@@ -65,7 +65,7 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
       case 'formacion_equipos':
         return {
           principal: {
-            donde: 'Creación › Conformación de equipos',
+            donde: 'Creación › Creación de equipos',
             texto: autogestionada
               ? 'Revisa que todos tengan equipo y completa los que estén marcados.'
               : 'Sugiere equipos o arma cada uno, y luego confírmalos.',
@@ -78,28 +78,28 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
       case 'desarrollo':
         return {
           principal: {
-            donde: 'Desarrollo › Equipos',
+            donde: 'Supervisión › De equipos',
             texto: 'Entra al espacio de cada equipo para revisar y comentar sus metas y avances.',
           },
           tambien: [
             ...(bitacoraHabilitada(actividad.configuracion?.bitacora_individual)
               ? [
                   {
-                    donde: 'Desarrollo › Equipos › Bitácoras',
+                    donde: 'Supervisión › De equipos › Bitácoras',
                     texto: 'Lee la bitácora de cada participante.',
                   },
                 ]
               : []),
             {
-              donde: 'Desarrollo › Operación de la planeación',
+              donde: 'Supervisión › De la planeación',
               texto: 'Revisa qué vence y qué sigue, y cuánto llevan entregado.',
             },
             {
-              donde: 'Creación › Conformación de equipos',
+              donde: 'Supervisión › De equipos › Ajustar equipos',
               texto: 'Reasigna integrantes o edita un equipo si hace falta.',
             },
             {
-              donde: 'Creación › Planificar',
+              donde: 'Supervisión › De la planeación › Ajustar planeación',
               texto: 'Ajusta el calendario de entregas si hace falta.',
             },
           ],
@@ -128,7 +128,7 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
                 ]
               : []),
             {
-              donde: 'Cierre › Confirmar cierre de actividad',
+              donde: 'Cierre › Confirmar cierre',
               texto: 'Si ya terminó todo, archiva la actividad sin esperar la fecha.',
             },
           ],
@@ -164,11 +164,11 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
         principal: autogestionada
           ? actividad.idMiEquipo
             ? {
-                donde: 'Creación › Conformación de equipos',
+                donde: 'Creación › Creación de equipos',
                 texto: 'Ya tienes equipo. Espera a que todos tengan uno.',
               }
             : {
-                donde: 'Creación › Conformación de equipos',
+                donde: 'Creación › Creación de equipos',
                 texto: 'Únete a un equipo o crea uno con su nombre.',
               }
           : { texto: 'Quien organiza te asignará un equipo.' },
@@ -179,7 +179,7 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
       return {
         principal: actividad.idMiEquipo
           ? {
-              donde: 'Desarrollo › Mi equipo',
+              donde: 'Supervisión › Mi equipo',
               texto: 'Agrega con tu equipo las metas, los avances y los materiales.',
             }
           : { texto: 'Pide a quien organiza que te asigne un equipo.' },
@@ -187,7 +187,7 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
           bitacoraHabilitada(actividad.configuracion?.bitacora_individual) && actividad.idMiEquipo
             ? [
                 {
-                  donde: 'Desarrollo › Mi bitácora',
+                  donde: 'Supervisión › Mi equipo › Mi bitácora',
                   texto: 'Escribe qué hiciste y qué se te dificultó.',
                 },
               ]

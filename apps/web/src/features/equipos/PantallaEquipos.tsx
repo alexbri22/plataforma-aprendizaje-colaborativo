@@ -18,7 +18,7 @@ import {
   Paginacion,
   rebanar,
 } from '../../components/ui'
-import { useActividad, type Actividad } from '../actividades'
+import { organizaActividad, rutaSubetapa, useActividad, type Actividad } from '../actividades'
 import { AsignacionManual } from './AsignacionManual'
 import { BarraFormacion } from './BarraFormacion'
 import { PanelAjustesFormacion } from './PanelAjustesFormacion'
@@ -144,7 +144,7 @@ export interface PantallaEquiposProps {
 
 export function PantallaEquipos({ vista }: PantallaEquiposProps) {
   const { id = '' } = useParams<{ id: string }>()
-  const titulo = vista === 'conformacion' ? 'Conformación de equipos' : 'Equipos'
+  const titulo = vista === 'conformacion' ? 'Creación de equipos' : 'De equipos'
   const contexto = { idActividad: id, seccion: vista } as const
   const actividadQuery = useActividad(id)
   const equiposQuery = useEquipos(id)
@@ -221,8 +221,23 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
     setIdEquipoEnEdicion(equipo.id)
   }
 
+  // Reasignar integrantes sigue haciéndose en Creación de equipos, aunque
+  // Creación ya no sea la etapa en curso.
+  const reasignar =
+    !conformacion && organizaActividad(actividad) && actividad.fase === 'desarrollo' ? (
+      <Button size="sm" to={rutaSubetapa(id, 'creacion', 'equipos')}>
+        Ajustar equipos
+      </Button>
+    ) : undefined
+
   return (
-    <AppShell seccionActiva="actividades" titulo={titulo} contexto={contexto} ayuda={vista}>
+    <AppShell
+      seccionActiva="actividades"
+      titulo={titulo}
+      contexto={contexto}
+      ayuda={vista}
+      acciones={reasignar}
+    >
       <div className={styles.contenido}>
         {!conformacion ? null : fasePrevia ? (
           <BarraFormacion

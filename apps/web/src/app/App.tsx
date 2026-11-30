@@ -3,13 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import {
   INFO_CONSULTA,
   ORDEN_CONSULTAS,
-  PantallaConfiguracion,
-  PantallaOperacion,
-  PantallaConfirmarCierre,
   PantallaCrearActividad,
-  PantallaInscripcion,
   PantallaMisActividades,
-  PantallaResumenActividad,
   PantallaUnirseConClave,
 } from '../features/actividades'
 import {
@@ -26,13 +21,10 @@ import {
 } from '../features/administracion'
 import { PantallaInicio } from '../features/contenido-publico/PantallaInicio.tsx'
 import { PantallaAspectoProceso } from '../features/evaluacion/PantallaAspectoProceso'
-import { PantallaCalificaciones } from '../features/evaluacion/PantallaCalificaciones'
 import { PantallaDesgloseParticipante } from '../features/evaluacion/PantallaDesgloseParticipante'
-import { PantallaMisResultados } from '../features/evaluacion/PantallaMisResultados'
 import { PantallaResponderPlantilla } from '../features/evaluacion/PantallaResponderPlantilla'
 import { PantallaCaracteristicas } from '../features/contenido-publico/PantallaCaracteristicas.tsx'
 import { PantallaIngresar, PantallaRegistrarse } from '../features/cuentas'
-import { PantallaEquipos } from '../features/equipos'
 import {
   PantallaConstancia,
   PantallaCurso,
@@ -52,7 +44,6 @@ import {
   PantallaMisReconocimientos,
   PantallaMuestraInsignias,
   PantallaParticipantes,
-  PantallaReconocer,
   PantallaReconocimientosDeParticipante,
 } from '../features/insignias'
 import { PantallaPerfil, PantallaPerfilDeUsuario } from '../features/perfil'
@@ -61,11 +52,27 @@ import {
   PantallaBitacorasDeEquipo,
   PantallaEspacioEquipo,
   PantallaMiBitacora,
-  PantallaPublicacion,
-  PantallaRetroalimentacion,
 } from '../features/seguimiento'
 import { queryClient } from './queryClient'
 import { RutaProtegida } from './RutaProtegida'
+import { RutaSubetapa } from './RutaSubetapa'
+
+// Rutas de actividad anteriores a las etapas, con su equivalente.
+const RUTAS_ANTERIORES: Record<string, string> = {
+  resumen: 'creacion/descripcion',
+  configuracion: 'creacion/planeacion',
+  planificar: 'creacion/planeacion',
+  inscripcion: 'creacion/inscripcion',
+  conformacion: 'creacion/equipos',
+  operacion: 'supervision/planeacion',
+  equipos: 'supervision/equipos',
+  evaluacion: 'supervision/evaluacion',
+  cierre: 'cierre/confirmar',
+  reconocer: 'cierre/reconocimientos',
+  calificaciones: 'cierre/calificaciones',
+  resultados: 'cierre/calificaciones',
+  publicacion: 'cierre/publicacion',
+}
 
 export function App() {
   return (
@@ -116,96 +123,32 @@ export function App() {
                 </RutaProtegida>
               }
             />
+            {/* Dentro de una actividad la ruta lleva la etapa (reunión de
+                noviembre); RutaSubetapa solo abre la etapa en curso. Las rutas
+                anteriores, sin etapa, llevan a su equivalente. */}
             <Route
               path="/actividades/:id"
               element={
                 <RutaProtegida>
-                  <PantallaResumenActividad />
+                  <RutaSubetapa />
                 </RutaProtegida>
               }
             />
-            {/* Datos de la actividad, desde la barra lateral. A diferencia de
-                /actividades/:id, nunca lleva a la pantalla de la etapa. */}
             <Route
-              path="/actividades/:id/resumen"
+              path="/actividades/:id/:etapa/:subetapa"
               element={
                 <RutaProtegida>
-                  <PantallaResumenActividad soloResumen />
+                  <RutaSubetapa />
                 </RutaProtegida>
               }
             />
-            <Route
-              path="/actividades/:id/inscripcion"
-              element={
-                <RutaProtegida>
-                  <PantallaInscripcion />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/actividades/:id/cierre"
-              element={
-                <RutaProtegida>
-                  <PantallaConfirmarCierre />
-                </RutaProtegida>
-              }
-            />
-            {/* "Planificar" es el nombre visible de Configuración. */}
-            <Route
-              path="/actividades/:id/planificar"
-              element={<Navigate to="../configuracion" relative="path" replace />}
-            />
-            <Route
-              path="/actividades/:id/configuracion"
-              element={
-                <RutaProtegida>
-                  <PantallaConfiguracion />
-                </RutaProtegida>
-              }
-            />
-            {/* Conformación de equipos (Creación) sigue abierta toda la
-                actividad para reasignar y editar; Equipos (Desarrollo) es
-                para entrar a revisar el espacio de cada uno. */}
-            <Route
-              path="/actividades/:id/conformacion"
-              element={
-                <RutaProtegida>
-                  <PantallaEquipos vista="conformacion" />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/actividades/:id/equipos"
-              element={
-                <RutaProtegida>
-                  <PantallaEquipos vista="equipos" />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/actividades/:id/publicacion"
-              element={
-                <RutaProtegida>
-                  <PantallaPublicacion />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/actividades/:id/evaluacion"
-              element={
-                <RutaProtegida>
-                  <PantallaRetroalimentacion />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/actividades/:id/operacion"
-              element={
-                <RutaProtegida>
-                  <PantallaOperacion />
-                </RutaProtegida>
-              }
-            />
+            {Object.entries(RUTAS_ANTERIORES).map(([anterior, nueva]) => (
+              <Route
+                key={anterior}
+                path={`/actividades/:id/${anterior}`}
+                element={<Navigate to={`../${nueva}`} relative="path" replace />}
+              />
+            ))}
             {/* Espacio de equipo (nucleo §9.1): shell de navegación propio
               (AppShellEquipo), scoped por idEquipo y no por idActividad —
               simétrico con PATCH/DELETE /api/equipos/{id}. Sirve tanto al
@@ -370,17 +313,6 @@ export function App() {
                 </RutaProtegida>
               }
             />
-            {/* Insignias dentro de la actividad: el ritual, lo recibido y la
-              vista de quien organiza. Todas requieren sesión; qué puede ver
-              cada rol lo decide la API (docs/diseno-desarrollo-general.md §7.4). */}
-            <Route
-              path="/actividades/:id/reconocer"
-              element={
-                <RutaProtegida>
-                  <PantallaReconocer />
-                </RutaProtegida>
-              }
-            />
             <Route
               path="/actividades/:id/insignias"
               element={
@@ -390,26 +322,10 @@ export function App() {
               }
             />
             <Route
-              path="/actividades/:id/calificaciones"
-              element={
-                <RutaProtegida>
-                  <PantallaCalificaciones />
-                </RutaProtegida>
-              }
-            />
-            <Route
               path="/actividades/:id/calificaciones/:idMembresia"
               element={
                 <RutaProtegida>
                   <PantallaDesgloseParticipante />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/actividades/:id/resultados"
-              element={
-                <RutaProtegida>
-                  <PantallaMisResultados />
                 </RutaProtegida>
               }
             />

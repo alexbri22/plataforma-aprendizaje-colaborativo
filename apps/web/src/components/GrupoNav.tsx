@@ -140,9 +140,7 @@ export function GrupoNav({
         .join(' ')}
       inert={!abierto}
     >
-      <div className={[styles.grupoItems, claseSangria].filter(Boolean).join(' ')}>
-        {children}
-      </div>
+      <div className={[styles.grupoItems, claseSangria].filter(Boolean).join(' ')}>{children}</div>
     </div>
   )
 

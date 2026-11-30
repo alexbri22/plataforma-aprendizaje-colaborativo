@@ -131,7 +131,7 @@ export function PantallaMisActividades({ consulta }: PantallaMisActividadesProps
               <TarjetaActividad
                 key={actividad.id}
                 actividad={actividad}
-                etiqueta={consulta === 'archivadas' ? 'rol' : 'fase'}
+                etiqueta={consulta === 'archivadas' ? 'rol' : 'subetapa'}
               />
             ))}
           </div>

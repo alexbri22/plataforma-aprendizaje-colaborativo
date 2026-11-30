@@ -1,0 +1,61 @@
+import { Link } from 'react-router-dom'
+import { MenuNav } from './MenuNav'
+import tabs from './Tabs.module.css'
+import styles from './PestanasNav.module.css'
+
+export interface PestanaNav {
+  clave: string
+  etiqueta: string
+  /** Sin destino: se ve, pero todavía no se puede abrir. */
+  to?: string
+  activo: boolean
+  /** Un grupo con secciones (Proyecto, Proceso colaborativo): la pestaña
+   * abre un menú con ellas y dice cuál está abierta. */
+  menu?: PestanaNav[]
+}
+
+export interface PestanasNavProps {
+  label: string
+  items: PestanaNav[]
+  /** 'sm': una fila subordinada a otra (las secciones de un equipo). */
+  tamano?: 'md' | 'sm'
+}
+
+// Pestañas que navegan entre pantallas (enlaces con aria-current), con el
+// mismo aspecto que Tabs, que alterna paneles de una misma pantalla.
+export function PestanasNav({ label, items, tamano = 'md' }: PestanasNavProps) {
+  return (
+    <nav aria-label={label}>
+      <ul
+        className={[tabs.tablist, styles.lista, tamano === 'sm' ? styles.sm : null]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {items.map((item) => (
+          <li key={item.clave}>
+            {item.menu ? (
+              <MenuNav etiqueta={item.etiqueta} items={item.menu} apariencia="pestana" />
+            ) : item.to ? (
+              <Link
+                to={item.to}
+                className={[tabs.tab, styles.pestana, item.activo ? tabs.activo : null]
+                  .filter(Boolean)
+                  .join(' ')}
+                aria-current={item.activo ? 'page' : undefined}
+              >
+                {item.etiqueta}
+              </Link>
+            ) : (
+              <span
+                className={[tabs.tab, styles.pestana, styles.deshabilitada].join(' ')}
+                aria-disabled="true"
+              >
+                {item.etiqueta}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}

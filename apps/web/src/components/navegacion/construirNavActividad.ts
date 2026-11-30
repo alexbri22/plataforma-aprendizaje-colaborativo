@@ -3,17 +3,25 @@ import type { Equipo } from '@plataforma/shared'
 import {
   SECCIONES_ESPACIO_EQUIPO,
   TAREAS_PROCESO_COLABORATIVO,
-  INFO_CONSULTA,
   bitacoraPropiaHabilitada,
   consultaDeActividad,
+  destinoSubetapa,
+  esAjusteDeCreacion,
   estaHabilitada,
+  etapaActual,
   formatearFecha,
+  organizaActividad,
+  rutaSubetapa,
+  subetapasDe,
   type Actividad,
-  type FaseActividad,
+  type ConsultaActividades,
+  type EtapaActividad,
+  type Subetapa,
 } from '../../features/actividades'
+import type { PestanaNav } from '../ui'
 
-/** La pantalla de la actividad que se está viendo: decide qué ítem del
- * nivel queda marcado. */
+/** La pantalla de la actividad que se está viendo: decide qué pestaña queda
+ * marcada. */
 export type SeccionActividad =
   | 'resumen'
   | 'planificar'
@@ -45,65 +53,39 @@ export type ContextoNav =
   | { idActividad: string; seccion: SeccionActividad }
   | { idEquipo: string; seccion: SeccionActividad; idMembresia?: string; aspecto?: string }
 
-export interface ItemNavActividad {
-  clave: string
+export interface DestinoVolver {
   etiqueta: string
-  /** Sin destino: algo que existe en el mapa del sitio pero todavía no
-   * tiene pantalla, o que se habilita en una etapa posterior. */
-  to?: string
-  activo: boolean
+  to: string
 }
 
-export interface GrupoNavActividad {
-  clave: string
-  etiqueta: string
-  items: ItemNavActividad[]
-  /** Arranca plegado la primera vez (si no contiene la pantalla actual). */
-  plegadoPorDefecto?: boolean
+/** El equipo que se revisa (quien organiza, o quien participa mirando otro
+ * equipo): su nombre y los menús con sus secciones, bajo las pestañas de la
+ * actividad. El propio equipo de quien participa no lo usa: sus menús son
+ * pestañas de la actividad. */
+export interface NavEquipo {
+  nombre: string
+  volver: DestinoVolver
+  /** Proyecto y, para quien organiza, Proceso colaborativo (con Bitácoras). */
+  menus: PestanaNav[]
 }
-
-export type EstadoEtapa = 'actual' | 'hecha' | 'proxima'
-
-export interface EtapaNavActividad {
-  clave: Etapa
-  etiqueta: string
-  estado: EstadoEtapa
-  entradas: EntradaNavActividad[]
-}
-
-/** Un título sin enlace con sus entradas debajo ("Mi equipo: Alfa"). */
-export interface BloqueNavActividad {
-  clave: string
-  etiqueta: string
-  entradas: EntradaNavActividad[]
-}
-
-export type EntradaNavActividad =
-  | ({ tipo: 'item' } & ItemNavActividad)
-  | ({ tipo: 'grupo' } & GrupoNavActividad)
-  | ({ tipo: 'etapa' } & EtapaNavActividad)
-  | ({ tipo: 'bloque' } & BloqueNavActividad)
 
 export interface NavActividad {
-  /** El rol en la actividad: Organizo o Participo. */
+  /** El rol en la actividad. */
   rama: 'organizo' | 'participo'
   nombreActividad: string
-  /** La única flecha dentro de una actividad, en la barra lateral: siempre
-   * al nivel de arriba, no a la pantalla anterior. La actividad sube a
-   * la consulta de Actividades en que aparece; un equipo que se revisa, a Equipos. */
-  volver: { etiqueta: string; to: string }
-  /** Encabezado: el nombre de la actividad (o del equipo, en el nivel 3). */
-  titulo: string
-  /** Debajo del título: quién organiza, la fecha de cierre y, en el nivel
-   * 3, la actividad. */
+  /** La consulta de la barra lateral que queda marcada (En supervisión...). */
+  consulta: Exclude<ConsultaActividades, 'todas'>
+  /** Debajo del nombre: participantes (o quién organiza, y su equipo) y
+   * fecha de cierre. */
   subtitulos: string[]
-  secciones: SeccionNavActividad[]
-}
-
-export interface SeccionNavActividad {
-  clave: string
-  titulo?: string
-  entradas: EntradaNavActividad[]
+  /** Las subetapas de la etapa en curso. */
+  pestanas: PestanaNav[]
+  /** La pestaña de la etapa en curso que se está viendo, para recordarla. */
+  marcada?: { etapa: EtapaActividad; subetapa: Subetapa }
+  /** Una pantalla fuera de las pestañas (un ajuste de Creación abierto en
+   * Supervisión): la pestaña a la que regresa. */
+  volver?: DestinoVolver
+  equipo?: NavEquipo
 }
 
 interface Datos {
@@ -116,37 +98,31 @@ interface Datos {
   contexto: ContextoNav
 }
 
-export type Etapa = 'creacion' | 'desarrollo' | 'cierre'
-
-const ETAPAS: Etapa[] = ['creacion', 'desarrollo', 'cierre']
-
-const ETIQUETAS_ETAPA: Record<Etapa, string> = {
-  creacion: 'Creación',
-  desarrollo: 'Desarrollo',
-  cierre: 'Cierre',
+// Qué pestaña corresponde a cada pantalla. Las del espacio de un equipo se
+// resuelven aparte (Proyecto, Proceso o De equipos).
+const SUBETAPA_POR_SECCION: Partial<Record<SeccionActividad, [EtapaActividad, Subetapa]>> = {
+  resumen: ['creacion', 'descripcion'],
+  planificar: ['creacion', 'planeacion'],
+  inscripcion: ['creacion', 'inscripcion'],
+  conformacion: ['creacion', 'equipos'],
+  operacion: ['supervision', 'planeacion'],
+  equipos: ['supervision', 'equipos'],
+  evaluacion: ['supervision', 'evaluacion'],
+  cierre: ['cierre', 'confirmar'],
+  reconocer: ['cierre', 'reconocimientos'],
+  insignias: ['cierre', 'reconocimientos'],
+  participantes: ['cierre', 'reconocimientos'],
+  calificaciones: ['cierre', 'calificaciones'],
+  resultados: ['cierre', 'calificaciones'],
+  publicacion: ['cierre', 'publicacion'],
 }
 
-// Archivada no es una etapa más: con ella las tres quedan hechas.
-const ETAPA_POR_FASE: Record<FaseActividad, Etapa | null> = {
-  configuracion: 'creacion',
-  inscripcion: 'creacion',
-  formacion_equipos: 'creacion',
-  desarrollo: 'desarrollo',
-  cierre: 'cierre',
-  archivada: null,
-}
-
-/** La etapa en curso, o null si la actividad ya se archivó. */
-// La flecha de la barra regresa a la consulta en que aparece la actividad
-// (En supervisión, En participación, Archivadas...).
-function volverAConsulta(actividad: Actividad) {
-  const { titulo, ruta } = INFO_CONSULTA[consultaDeActividad(actividad)]
-  return { etiqueta: titulo, to: ruta }
-}
-
-export function etapaDeActividad(actividad: Actividad): Etapa | null {
-  return ETAPA_POR_FASE[actividad.fase]
-}
+const SECCIONES_PROCESO: SeccionActividad[] = [
+  'proceso',
+  'bitacora',
+  'bitacoras',
+  'bitacora-integrante',
+]
 
 const ETIQUETAS_SECCION_EQUIPO = {
   metas: 'Metas',
@@ -156,103 +132,57 @@ const ETIQUETAS_SECCION_EQUIPO = {
   producto: 'Producto',
 } as const
 
-const CAPACIDADES_PLANIFICAR = ['configurar_funciones', 'ajustar_funciones', 'ajustar_periodos']
-
-function item(
-  clave: string,
-  etiqueta: string,
-  to: string | undefined,
-  activo: boolean,
-): EntradaNavActividad {
-  return { tipo: 'item', clave, etiqueta, to, activo }
-}
-
-// Una etapa próxima se puede abrir para ver qué tendrá, pero nada lleva a
-// ningún lado todavía.
-function sinEnlaces(entradas: EntradaNavActividad[]): EntradaNavActividad[] {
-  return entradas.map((entrada) => {
-    if (entrada.tipo === 'item') return { ...entrada, to: undefined }
-    if (entrada.tipo === 'grupo') {
-      return { ...entrada, items: entrada.items.map((i) => ({ ...i, to: undefined })) }
-    }
-    return { ...entrada, entradas: sinEnlaces(entrada.entradas) }
-  })
-}
-
-function etapas(
-  actual: Etapa | null,
-  entradasPorEtapa: Record<Etapa, EntradaNavActividad[]>,
-): EntradaNavActividad[] {
-  const indiceActual = actual ? ETAPAS.indexOf(actual) : ETAPAS.length
-  return ETAPAS.map((etapa, indice) => {
-    const estado: EstadoEtapa =
-      indice < indiceActual ? 'hecha' : indice === indiceActual ? 'actual' : 'proxima'
-    const entradas = entradasPorEtapa[etapa]
-    return {
-      tipo: 'etapa',
-      clave: etapa,
-      etiqueta: ETIQUETAS_ETAPA[etapa],
-      estado,
-      entradas: estado === 'proxima' ? sinEnlaces(entradas) : entradas,
-    }
-  })
-}
-
-// Proyecto colaborativo: lo que el equipo produce (metas, avances,
-// materiales). Una sección deshabilitada no existe en la interfaz (nucleo
-// §4.3); la actual, si se llegó por URL directa, sigue visible para que la
-// pantalla explique por qué no hay nada.
-function grupoProyecto(
-  actividad: Actividad,
-  idEquipo: string,
-  seccion: SeccionActividad,
-): EntradaNavActividad {
-  return {
-    tipo: 'grupo',
-    clave: 'proyecto',
-    etiqueta: 'Proyecto colaborativo',
-    items: SECCIONES_ESPACIO_EQUIPO.filter(
-      (s) => s === seccion || estaHabilitada(actividad, s),
-    ).map((s) => ({
-      clave: s,
-      etiqueta: ETIQUETAS_SECCION_EQUIPO[s],
-      to: `/equipos/${idEquipo}/${s}`,
-      activo: s === seccion,
-    })),
-  }
-}
-
-// Proceso colaborativo: cómo trabaja el equipo. Cada aspecto lleva a sus
-// instrumentos (nucleo §10.6): quien participa los responde o entrega ahí, y
-// quien organiza ve, dentro del equipo, quién los completó.
-function grupoProceso(idEquipo: string, aspectoActivo: string | null): EntradaNavActividad {
-  return {
-    tipo: 'grupo',
-    clave: 'proceso',
-    etiqueta: 'Proceso colaborativo',
-    plegadoPorDefecto: aspectoActivo === null,
-    // Las mismas cinco tareas, con el mismo nombre, que se planifican en
-    // Planificar › Proceso colaborativo.
-    items: TAREAS_PROCESO_COLABORATIVO.map(({ tarea, etiqueta }) => ({
-      clave: tarea,
-      etiqueta,
-      to: `/equipos/${idEquipo}/proceso/${tarea}`,
-      activo: tarea === aspectoActivo,
-    })),
-  }
-}
-
 function fechaDeCierre(actividad: Actividad): string | null {
   if (!actividad.fechaTermino) return null
   const verbo = actividad.fase === 'cierre' || actividad.fase === 'archivada' ? 'Cerró' : 'Cierra'
   return `${verbo} el ${formatearFecha(actividad.fechaTermino)}`
 }
 
-// La barra lateral muestra un solo nivel a la vez (arquitectura de
-// información acordada con producto). Nivel 2, dentro de una actividad: las
-// tres etapas como grupos, la actual abierta. Nivel 3, solo para quien
-// organiza: un equipo, al que se entra desde Equipos. Quien participa ve su
-// equipo dentro del nivel 2. Función pura para poder probarla sin renderizar.
+function participantes(n: number): string {
+  return `${n} ${n === 1 ? 'participante' : 'participantes'}`
+}
+
+// Proyecto colaborativo: lo que el equipo produce. Una sección deshabilitada
+// no existe en la interfaz (nucleo §4.3); la actual, si se llegó por URL
+// directa, sigue visible para que la pantalla explique por qué no hay nada.
+function seccionesProyecto(
+  actividad: Actividad,
+  idEquipo: string,
+  seccion: SeccionActividad | null,
+): PestanaNav[] {
+  return SECCIONES_ESPACIO_EQUIPO.filter((s) => s === seccion || estaHabilitada(actividad, s)).map(
+    (s) => ({
+      clave: s,
+      etiqueta: ETIQUETAS_SECCION_EQUIPO[s],
+      to: `/equipos/${idEquipo}/${s}`,
+      activo: s === seccion,
+    }),
+  )
+}
+
+// Proceso colaborativo: los cinco aspectos (las mismas tareas que se
+// planifican en Planeación) y la bitácora, que es parte del proceso.
+function seccionesProceso(
+  idEquipo: string,
+  aspecto: string | null,
+  bitacora: PestanaNav | null,
+): PestanaNav[] {
+  return [
+    ...TAREAS_PROCESO_COLABORATIVO.map(({ tarea, etiqueta }) => ({
+      clave: tarea,
+      etiqueta,
+      to: `/equipos/${idEquipo}/proceso/${tarea}`,
+      activo: tarea === aspecto,
+    })),
+    ...(bitacora ? [bitacora] : []),
+  ]
+}
+
+// Dentro de una actividad la barra lateral ya no cambia (propuesta del 21 de
+// noviembre): el encabezado muestra el nombre de la actividad y las
+// subetapas de la etapa en curso como pestañas. El espacio de equipo se
+// recorre con dos menús, Proyecto y Proceso colaborativo. Función pura para
+// poder probarla sin renderizar.
 export function construirNavActividad({
   actividad,
   equipo,
@@ -262,233 +192,109 @@ export function construirNavActividad({
 }: Datos): NavActividad {
   const { seccion } = contexto
   const id = actividad.id
-  const organiza = actividad.rol !== 'participante'
+  const organiza = organizaActividad(actividad)
+  const actual = etapaActual(actividad)
+  const opciones = { ritualAbierto: Boolean(ritual?.abierto) }
   const idEquipoAbierto = 'idEquipo' in contexto ? contexto.idEquipo : null
-  const aspectoAbierto =
-    'idEquipo' in contexto && contexto.seccion === 'proceso' ? (contexto.aspecto ?? null) : null
-  const nombreActividad = actividad.nombre
-  const actual = etapaDeActividad(actividad)
-  const cierre = fechaDeCierre(actividad)
-  const equipos = `/actividades/${id}/equipos`
-  const conformacion = `/actividades/${id}/conformacion`
-  const operacion = `/actividades/${id}/operacion`
-  const datos = `/actividades/${id}/resumen`
-  // Planificar y Conformación de equipos (Creación) siguen abiertas toda la
-  // actividad: ahí se ajusta la configuración y se reasignan integrantes
-  // después de empezar. Equipos (Desarrollo) es otra pantalla: para entrar
-  // a revisar el espacio de cada equipo. Operación de la planeación es el
-  // día a día de lo planificado: qué vence y qué sigue.
-  const enCreacion = actual === 'creacion'
-  const calificacionHabilitada = actividad.configuracion?.calificacion === 'habilitada'
-
-  if (organiza && idEquipoAbierto) {
-    const entradas: EntradaNavActividad[] = [
-      grupoProyecto(actividad, idEquipoAbierto, seccion),
-      grupoProceso(idEquipoAbierto, aspectoAbierto),
-    ]
-    if (bitacoraHabilitada(actividad.configuracion?.bitacora_individual)) {
-      entradas.push(
-        item(
-          'bitacoras',
-          'Bitácoras',
-          `/equipos/${idEquipoAbierto}/bitacoras`,
-          seccion === 'bitacoras' || seccion === 'bitacora-integrante',
-        ),
-      )
-    }
-    return {
-      rama: 'organizo',
-      nombreActividad,
-      volver: { etiqueta: 'Equipos', to: equipos },
-      titulo: equipo?.nombre ?? 'Equipo',
-      subtitulos: [nombreActividad, ...(cierre ? [cierre] : [])],
-      secciones: [{ clave: 'equipo', entradas }],
-    }
-  }
-
-  if (organiza) {
-    const puedePlanificar = actividad.capacidades?.some((c) => CAPACIDADES_PLANIFICAR.includes(c))
-    return {
-      rama: 'organizo',
-      nombreActividad,
-      volver: volverAConsulta(actividad),
-      titulo: nombreActividad,
-      subtitulos: cierre ? [cierre] : [],
-      secciones: [
-        {
-          clave: 'etapas',
-          entradas: etapas(actual, {
-            creacion: [
-              item('datos', 'Datos de la actividad', datos, seccion === 'resumen'),
-              ...(puedePlanificar
-                ? [
-                    item(
-                      'planificar',
-                      'Planificar',
-                      `/actividades/${id}/configuracion`,
-                      seccion === 'planificar',
-                    ),
-                  ]
-                : []),
-              item(
-                'inscripcion',
-                'Inscripción',
-                `/actividades/${id}/inscripcion`,
-                seccion === 'inscripcion',
-              ),
-              item(
-                'conformacion',
-                'Conformación de equipos',
-                conformacion,
-                seccion === 'conformacion',
-              ),
-            ],
-            desarrollo: [
-              item('operacion', 'Operación de la planeación', operacion, seccion === 'operacion'),
-              item('equipos', 'Equipos', equipos, seccion === 'equipos'),
-              // La retroalimentación de quien organiza sobre cómo trabaja
-              // cada equipo; no las calificaciones, que son del cierre.
-              item(
-                'evaluacion',
-                'Evaluación y retroalimentación',
-                `/actividades/${id}/evaluacion`,
-                seccion === 'evaluacion',
-              ),
-            ],
-            cierre: [
-              item(
-                'confirmar-cierre',
-                'Confirmar cierre de actividad',
-                `/actividades/${id}/cierre`,
-                seccion === 'cierre',
-              ),
-              item(
-                'reconocer',
-                'Otorgar reconocimientos',
-                ritual?.abierto ? `/actividades/${id}/reconocer` : undefined,
-                seccion === 'reconocer',
-              ),
-              // Solo en el cierre. Durante el desarrollo, quien organiza captura
-              // los puntajes donde ve el trabajo (cada sección del equipo, cada
-              // aspecto del proceso, cada bitácora), sin ver el acumulado.
-              item(
-                'calificaciones',
-                'Calificaciones',
-                calificacionHabilitada ? `/actividades/${id}/calificaciones` : undefined,
-                seccion === 'calificaciones',
-              ),
-              item(
-                'publicacion',
-                'Publicación de proyectos',
-                `/actividades/${id}/publicacion`,
-                seccion === 'publicacion',
-              ),
-            ],
-          }),
-        },
-      ],
-    }
-  }
-
+  const aspecto =
+    'idEquipo' in contexto && seccion === 'proceso' ? (contexto.aspecto ?? null) : null
   const idMiEquipo = actividad.idMiEquipo ?? null
-  // Mirar el espacio de otro equipo no marca nada del propio: cuenta como
-  // estar en Equipos, de donde se llega.
-  const mirandoOtroEquipo = idEquipoAbierto !== null && idEquipoAbierto !== idMiEquipo
-  const seccionPropia = mirandoOtroEquipo ? 'equipos' : seccion
-  const desarrollo: EntradaNavActividad[] = []
-  if (idMiEquipo) {
-    const entradasEquipo: EntradaNavActividad[] = [
-      grupoProyecto(actividad, idMiEquipo, mirandoOtroEquipo ? 'resumen' : seccion),
-      grupoProceso(idMiEquipo, mirandoOtroEquipo ? null : aspectoAbierto),
-    ]
-    if (bitacoraPropiaHabilitada(actividad)) {
-      entradasEquipo.push(
-        item(
-          'bitacora',
-          'Mi bitácora',
-          `/equipos/${idMiEquipo}/bitacora`,
-          seccionPropia === 'bitacora',
-        ),
-      )
+  const enMiEquipo = !organiza && idEquipoAbierto !== null && idEquipoAbierto === idMiEquipo
+  const enProceso = SECCIONES_PROCESO.includes(seccion)
+
+  // La pestaña marcada: en el propio equipo, Proyecto o Proceso; en
+  // cualquier otro equipo, De equipos.
+  const marcada: [EtapaActividad, Subetapa] | undefined = idEquipoAbierto
+    ? ['supervision', enMiEquipo ? (enProceso ? 'proceso' : 'proyecto') : 'equipos']
+    : SUBETAPA_POR_SECCION[seccion]
+  const esMarcada = (etapa: EtapaActividad, clave: Subetapa) =>
+    marcada?.[0] === etapa && marcada[1] === clave
+
+  const bitacoraPropia =
+    idMiEquipo && bitacoraPropiaHabilitada(actividad)
+      ? {
+          clave: 'bitacora',
+          etiqueta: 'Mi bitácora',
+          to: `/equipos/${idMiEquipo}/bitacora`,
+          activo: enMiEquipo && seccion === 'bitacora',
+        }
+      : null
+
+  const pestanas: PestanaNav[] = subetapasDe(actividad, actual, opciones).map((s) => {
+    const pestana: PestanaNav = {
+      clave: s.clave,
+      etiqueta: s.etiqueta,
+      to: s.disponible ? destinoSubetapa(actividad, actual, s.clave) : undefined,
+      activo: esMarcada(actual, s.clave),
     }
-    desarrollo.push({
-      tipo: 'bloque',
-      clave: 'mi-equipo',
-      etiqueta: miEquipo ? `Mi equipo: ${miEquipo.nombre}` : 'Mi equipo',
-      entradas: entradasEquipo,
-    })
+    if (idMiEquipo && s.clave === 'proyecto') {
+      pestana.menu = seccionesProyecto(actividad, idMiEquipo, enMiEquipo ? seccion : null)
+    }
+    if (idMiEquipo && s.clave === 'proceso') {
+      pestana.menu = seccionesProceso(idMiEquipo, enMiEquipo ? aspecto : null, bitacoraPropia)
+    }
+    return pestana
+  })
+
+  let volver: DestinoVolver | undefined
+  if (marcada && esAjusteDeCreacion(actividad, marcada[0], marcada[1])) {
+    volver =
+      marcada[1] === 'planeacion'
+        ? { etiqueta: 'De la planeación', to: rutaSubetapa(id, 'supervision', 'planeacion') }
+        : { etiqueta: 'De equipos', to: rutaSubetapa(id, 'supervision', 'equipos') }
   }
-  const autogestionada = actividad.configuracion?.formacion_equipos !== 'manual'
-  desarrollo.push(
-    item('operacion', 'Operación de la planeación', operacion, seccion === 'operacion'),
-    item('equipos', 'Equipos', equipos, seccionPropia === 'equipos'),
-    // La retroalimentación que ha recibido su equipo; su calificación se
-    // ve en el cierre.
-    item(
-      'evaluacion',
-      'Evaluación y retroalimentación',
-      `/actividades/${id}/evaluacion`,
-      seccion === 'evaluacion',
-    ),
-  )
+
+  let navEquipo: NavEquipo | undefined
+  if (idEquipoAbierto && !enMiEquipo) {
+    const menus: PestanaNav[] = [
+      {
+        clave: 'proyecto',
+        etiqueta: 'Proyecto',
+        activo: !enProceso,
+        menu: seccionesProyecto(actividad, idEquipoAbierto, seccion),
+      },
+    ]
+    // Quien participa, en otro equipo, solo ve lo que el equipo produce.
+    if (organiza) {
+      const bitacoras = bitacoraHabilitada(actividad.configuracion?.bitacora_individual)
+        ? {
+            clave: 'bitacoras',
+            etiqueta: 'Bitácoras',
+            to: `/equipos/${idEquipoAbierto}/bitacoras`,
+            activo: seccion === 'bitacoras' || seccion === 'bitacora-integrante',
+          }
+        : null
+      menus.push({
+        clave: 'proceso',
+        etiqueta: 'Proceso colaborativo',
+        activo: enProceso,
+        menu: seccionesProceso(idEquipoAbierto, aspecto, bitacoras),
+      })
+    }
+    navEquipo = {
+      nombre: equipo?.nombre ?? 'Equipo',
+      volver: { etiqueta: 'Equipos', to: rutaSubetapa(id, 'supervision', 'equipos') },
+      menus,
+    }
+  }
+
+  const cierre = fechaDeCierre(actividad)
+  const quien = organiza
+    ? participantes(actividad.numParticipantes)
+    : actividad.nombreOrganizador
+      ? `Organiza ${actividad.nombreOrganizador}`
+      : null
+  const nombreMiEquipo = !organiza && miEquipo ? `Equipo ${miEquipo.nombre}` : null
 
   return {
-    rama: 'participo',
-    nombreActividad,
-    volver: volverAConsulta(actividad),
-    titulo: nombreActividad,
-    subtitulos: [
-      ...(actividad.nombreOrganizador ? [`Organiza ${actividad.nombreOrganizador}`] : []),
-      ...(cierre ? [cierre] : []),
-    ],
-    secciones: [
-      {
-        clave: 'etapas',
-        entradas: etapas(actual, {
-          creacion: [
-            item('datos', 'Datos de la actividad', datos, seccion === 'resumen'),
-            ...(autogestionada
-              ? [
-                  // Quien participa solo elige equipo durante la formación;
-                  // después no le queda nada que hacer aquí.
-                  item(
-                    'conformacion',
-                    'Conformación de equipos',
-                    enCreacion ? conformacion : undefined,
-                    seccion === 'conformacion' && enCreacion,
-                  ),
-                ]
-              : []),
-          ],
-          desarrollo,
-          cierre: [
-            // Con la misma condición del ritual que antes: solo mientras está
-            // abierto.
-            ...(ritual?.abierto
-              ? [
-                  item(
-                    'reconocer',
-                    'Otorgar reconocimientos',
-                    `/actividades/${id}/reconocer`,
-                    seccion === 'reconocer',
-                  ),
-                ]
-              : []),
-            item(
-              'calificaciones',
-              'Calificaciones',
-              calificacionHabilitada ? `/actividades/${id}/resultados` : undefined,
-              seccion === 'resultados',
-            ),
-            item(
-              'publicacion',
-              'Publicación de proyectos',
-              `/actividades/${id}/publicacion`,
-              seccion === 'publicacion',
-            ),
-          ],
-        }),
-      },
-    ],
+    rama: organiza ? 'organizo' : 'participo',
+    nombreActividad: actividad.nombre,
+    consulta: consultaDeActividad(actividad),
+    subtitulos: [quien, nombreMiEquipo, cierre].filter((s): s is string => Boolean(s)),
+    pestanas,
+    marcada:
+      marcada && marcada[0] === actual ? { etapa: marcada[0], subetapa: marcada[1] } : undefined,
+    volver,
+    equipo: navEquipo,
   }
 }

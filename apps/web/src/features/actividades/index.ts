@@ -28,3 +28,18 @@ export {
   consultaDeActividad,
   type ConsultaActividades,
 } from './consultas'
+export {
+  ETIQUETA_ETAPA,
+  ETIQUETA_ETAPA_PARTICIPA,
+  destinoSubetapa,
+  esAjusteDeCreacion,
+  etapaActual,
+  organizaActividad,
+  puedePlanificar,
+  resolverSubetapa,
+  rutaSubetapa,
+  subetapasDe,
+  type EtapaActividad,
+  type Subetapa,
+} from './etapas'
+export { guardarUltimaSubetapa, leerUltimaSubetapa } from './ultimaSubetapa'

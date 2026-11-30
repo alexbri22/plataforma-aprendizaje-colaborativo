@@ -12,21 +12,21 @@ export interface EstadoNavActividad {
   idMiMembresia?: string
 }
 
-// Junta lo que la barra de la actividad necesita con las mismas claves de
+// Junta lo que el encabezado de la actividad necesita con las mismas claves de
 // query que ya usan las pantallas (actividad, equipo, ritual): al navegar
-// entre secciones todo sale de la caché y la barra no parpadea.
+// entre secciones todo sale de la caché y el encabezado no parpadea.
 export function useNavActividad(contexto: ContextoNav | undefined): EstadoNavActividad {
   const idEquipoContexto = contexto && 'idEquipo' in contexto ? contexto.idEquipo : ''
   const idActividadContexto = contexto && 'idActividad' in contexto ? contexto.idActividad : ''
 
-  // Desde un equipo, la actividad sale del equipo. El equipo propio
-  // (idMiEquipo) se pide aparte para nombrar "Mi equipo: X", salvo que sea
-  // el mismo que se está viendo.
+  // Desde un equipo, la actividad sale del equipo.
   const equipoContexto = useEquipo(idEquipoContexto, { enabled: Boolean(idEquipoContexto) })
   const idActividad = idActividadContexto || equipoContexto.data?.idActividad || ''
   const actividadQuery = useActividad(idActividad, { enabled: Boolean(idActividad) })
   const actividad = actividadQuery.data
 
+  // El equipo propio de quien participa, para nombrarlo en el encabezado,
+  // salvo que sea el mismo que se está viendo.
   const idMiEquipo = actividad?.idMiEquipo ?? ''
   const necesitaMiEquipo = Boolean(idMiEquipo) && idMiEquipo !== idEquipoContexto
   const miEquipoQuery = useEquipo(idMiEquipo, { enabled: necesitaMiEquipo })
@@ -38,12 +38,11 @@ export function useNavActividad(contexto: ContextoNav | undefined): EstadoNavAct
   }
 
   const equipo = idEquipoContexto ? equipoContexto.data : undefined
-  const miEquipo = necesitaMiEquipo ? miEquipoQuery.data : equipo
   const nav = actividad
     ? construirNavActividad({
         actividad,
         equipo,
-        miEquipo,
+        miEquipo: !idMiEquipo ? undefined : necesitaMiEquipo ? miEquipoQuery.data : equipo,
         ritual: ritualQuery.data?.contexto,
         contexto,
       })

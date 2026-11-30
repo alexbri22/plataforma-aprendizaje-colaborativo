@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Badge, Card } from '../../components/ui'
 import { organiza } from './consultas'
+import { etiquetaDeTarjeta } from './etapas'
 import { infoFase } from './fase'
+import { leerUltimaSubetapa } from './ultimaSubetapa'
 import type { Actividad } from './tipos'
 import styles from './TarjetaActividad.module.css'
 
@@ -9,10 +11,15 @@ const PARTICIPANTES_FORMATO = new Intl.NumberFormat('es-MX')
 
 export interface TarjetaActividadProps {
   actividad: Actividad
-  /** 'fase': el estado real de la actividad. 'rol': organizo o participo,
-   * para Archivadas, donde todas comparten estado. */
-  etiqueta?: 'fase' | 'rol'
+  /** 'subetapa': la subetapa en que va (quien organiza) o la etapa (quien
+   * participa). 'rol': organizo o participo, para Archivadas, donde todas
+   * comparten estado. */
+  etiqueta?: 'subetapa' | 'rol'
 }
+
+// Cada subetapa de una etapa con su color, como en la propuesta. Sin
+// 'accent': Apothecary Amber queda para insignias y archivado.
+const COLOR_POR_INDICE = ['primary', 'success', 'warning', 'neutral'] as const
 
 function EtiquetaTarjeta({ actividad, etiqueta }: Required<TarjetaActividadProps>) {
   if (etiqueta === 'rol') {
@@ -22,11 +29,15 @@ function EtiquetaTarjeta({ actividad, etiqueta }: Required<TarjetaActividadProps
       <Badge variant="success">Participante</Badge>
     )
   }
-  const { etiqueta: texto, variant } = infoFase(actividad.fase)
-  return <Badge variant={variant}>{texto}</Badge>
+  const subetapa = etiquetaDeTarjeta(actividad, leerUltimaSubetapa(actividad.id))
+  if (!subetapa) {
+    const { etiqueta: texto, variant } = infoFase(actividad.fase)
+    return <Badge variant={variant}>{texto}</Badge>
+  }
+  return <Badge variant={COLOR_POR_INDICE[subetapa.indice] ?? 'neutral'}>{subetapa.texto}</Badge>
 }
 
-export function TarjetaActividad({ actividad, etiqueta = 'fase' }: TarjetaActividadProps) {
+export function TarjetaActividad({ actividad, etiqueta = 'subetapa' }: TarjetaActividadProps) {
   return (
     <Link to={`/actividades/${actividad.id}`} className={styles.enlace}>
       <Card className={styles.tarjeta}>

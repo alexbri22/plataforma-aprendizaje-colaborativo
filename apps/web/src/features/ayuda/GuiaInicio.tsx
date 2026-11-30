@@ -24,13 +24,11 @@ export function GuiaInicio() {
       onCerrar={() => cerrar(noVolverAMostrar)}
       titulo="Bienvenido a Co3"
     >
+      <p className={styles.texto}>Una plataforma para el aprendizaje basado en la colaboración.</p>
       <p className={styles.texto}>
-        Una plataforma para el aprendizaje basado en la colaboración.
-      </p>
-      <p className={styles.texto}>
-        El trabajo en Co3 gira alrededor de las actividades colaborativas. Como usuario puedes
-        crear y supervisar actividades o bien, participar en alguna actividad a la que te hayan
-        invitado. ¿Qué quieres hacer hoy?
+        El trabajo en Co3 gira alrededor de las actividades colaborativas. Como usuario puedes crear
+        y supervisar actividades o bien, participar en alguna actividad a la que te hayan invitado.
+        ¿Qué quieres hacer hoy?
       </p>
 
       <div className={styles.opciones}>

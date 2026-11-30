@@ -129,7 +129,7 @@ export function PantallaInscripcion() {
 
   const actividad = actividadQuery.data
   if (actividad.rol === 'participante') {
-    return <Navigate to={`/actividades/${id}/resumen`} replace />
+    return <Navigate to={`/actividades/${id}`} replace />
   }
 
   const participantes = actividad.numParticipantes ?? 0

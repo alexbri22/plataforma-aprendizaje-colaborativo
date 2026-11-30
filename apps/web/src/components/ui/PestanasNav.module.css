@@ -1,0 +1,27 @@
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex-wrap: wrap;
+}
+
+.pestana {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sm .pestana {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+/* Se habilita más adelante (p. ej. al abrir el ritual de reconocimientos). */
+.deshabilitada,
+.deshabilitada:hover {
+  color: var(--color-text-muted);
+  background: none;
+  opacity: 0.6;
+  cursor: default;
+}

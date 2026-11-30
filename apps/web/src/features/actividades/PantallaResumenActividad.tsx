@@ -1,50 +1,19 @@
-import { Navigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
 import { Card, IconoCargando } from '../../components/ui'
-import { useRitual } from '../insignias/useReconocimientos'
-import { primeraSeccionHabilitada } from './espacioEquipo'
 import { EtapasActividad } from './EtapasActividad'
 import { formatearFecha, sumarDias } from './formato'
 import { useActividad } from './useActividades'
-import type { Actividad } from './tipos'
 import styles from './PantallaResumenActividad.module.css'
 
-const TITULO = 'Datos de la actividad'
+const TITULO = 'Descripción'
 
-// Abrir una actividad (/actividades/:id) lleva a la pantalla de su etapa en
-// curso; en Creación y ya archivada, a sus datos (null).
-function pantallaDeEtapa(actividad: Actividad, ritualAbierto: boolean): string | null {
-  const reconocer = `/actividades/${actividad.id}/reconocer`
-  if (actividad.rol !== 'participante') {
-    if (actividad.fase === 'desarrollo') return `/actividades/${actividad.id}/operacion`
-    if (actividad.fase === 'cierre') {
-      return ritualAbierto ? reconocer : `/actividades/${actividad.id}/cierre`
-    }
-    return null
-  }
-  if (actividad.fase === 'desarrollo' && actividad.idMiEquipo) {
-    const seccion = primeraSeccionHabilitada(actividad)
-    return seccion ? `/equipos/${actividad.idMiEquipo}/${seccion}` : null
-  }
-  if (actividad.fase === 'cierre' && ritualAbierto) return reconocer
-  return null
-}
-
-export interface PantallaResumenActividadProps {
-  /** /actividades/:id/resumen (Datos de la actividad, desde la barra
-   * lateral): se queda aquí siempre, sin llevar a la pantalla de la etapa. */
-  soloResumen?: boolean
-}
-
-export function PantallaResumenActividad({ soloResumen = false }: PantallaResumenActividadProps) {
+export function PantallaResumenActividad() {
   const { id = '' } = useParams<{ id: string }>()
   const actividadQuery = useActividad(id)
-  // Solo para decidir a dónde lleva abrir la actividad en Cierre.
-  const enCierre = actividadQuery.data?.fase === 'cierre'
-  const ritualQuery = useRitual(id, { enabled: !soloResumen && enCierre })
   const contexto = { idActividad: id, seccion: 'resumen' } as const
 
-  if (actividadQuery.isPending || (!soloResumen && enCierre && ritualQuery.isPending)) {
+  if (actividadQuery.isPending) {
     return (
       <AppShell seccionActiva="actividades" titulo={TITULO} contexto={contexto}>
         <div className={styles.cargando} role="status" aria-label="Cargando la actividad">
@@ -63,11 +32,6 @@ export function PantallaResumenActividad({ soloResumen = false }: PantallaResume
   }
 
   const actividad = actividadQuery.data
-
-  const destino = soloResumen
-    ? null
-    : pantallaDeEtapa(actividad, Boolean(ritualQuery.data?.contexto.abierto))
-  if (destino) return <Navigate to={destino} replace />
 
   return (
     <AppShell seccionActiva="actividades" titulo={TITULO} contexto={contexto} ayuda="resumen">

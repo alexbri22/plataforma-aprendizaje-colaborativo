@@ -71,7 +71,7 @@ export function PantallaConfiguracion() {
     return (
       <AppShell
         seccionActiva="actividades"
-        titulo="Planificar"
+        titulo="Planeación"
         contexto={{ idActividad: id, seccion: 'planificar' }}
       >
         <div className={styles.cargando} role="status" aria-label="Cargando la configuración">
@@ -109,7 +109,7 @@ export function PantallaConfiguracion() {
       seccionActiva="actividades"
       // El nombre de la entrada de la barra lateral por la que se llega en
       // cada etapa (construirNavActividad).
-      titulo="Planificar"
+      titulo="Planeación"
       contexto={{ idActividad: id, seccion: 'planificar' }}
       ayuda="planificar"
     >

@@ -148,7 +148,7 @@ function entradasDePeriodos(datos: DatosAgenda, organiza: boolean): EntradaAgend
           unidad:
             entregas?.unidad ?? (periodo.elemento === 'bitacora' ? 'participantes' : 'equipos'),
         }
-        entrada.to = `/actividades/${actividad.id}/equipos`
+        entrada.to = `/actividades/${actividad.id}/supervision/equipos`
       } else if (idMiEquipo) {
         entrada.hecho = entregas?.mio ?? false
         entrada.to = `/equipos/${idMiEquipo}/${periodo.elemento}`
@@ -167,7 +167,9 @@ function entradasDeInstrumentos(datos: DatosAgenda, organiza: boolean): EntradaA
       desde: i.fechaPlanificada,
       hasta: i.fechaPlanificada,
       progreso: { hechos: i.completados, total: i.total, unidad: 'participantes' },
-      to: datos.calificacionHabilitada ? `/actividades/${actividad.id}/calificaciones` : undefined,
+      to: datos.calificacionHabilitada
+        ? `/actividades/${actividad.id}/cierre/calificaciones`
+        : undefined,
     }))
   }
   const idMiEquipo = actividad.idMiEquipo ?? null

@@ -44,7 +44,7 @@ export function PantallaConfirmarCierre() {
   const { id = '' } = useParams<{ id: string }>()
   const actividadQuery = useActividad(id)
   const contexto = { idActividad: id, seccion: 'cierre' } as const
-  const titulo = 'Confirmar cierre de actividad'
+  const titulo = 'Confirmar cierre'
 
   if (actividadQuery.isPending) {
     return (
@@ -66,7 +66,7 @@ export function PantallaConfirmarCierre() {
 
   const actividad = actividadQuery.data
   if (actividad.rol === 'participante') {
-    return <Navigate to={`/actividades/${id}/resumen`} replace />
+    return <Navigate to={`/actividades/${id}`} replace />
   }
 
   return (
