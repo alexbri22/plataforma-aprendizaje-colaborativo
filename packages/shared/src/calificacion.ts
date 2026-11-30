@@ -140,14 +140,11 @@ export const CLAVES_COMPONENTE = {
 
 /** El aspecto de la bitácora individual. Desde la propuesta del 21 nov es
  * parte del Proceso colaborativo (la reflexión de cada quien sobre el proceso
- * y su aprendizaje), después de Responsabilidad individual y grupal. No
+ * y su aprendizaje), al final de sus aspectos. No
  * aplica con la función `bitacora_individual` deshabilitada, se puntúa por
  * persona y no tiene tipo de instrumento: quien organiza la puntúa sobre lo
  * escrito, y su calendario de revisiones es el de la bitácora. */
 export const ASPECTO_BITACORA = 'bitacora'
-
-/** Dónde va la bitácora entre los aspectos del proceso. */
-const POSICION_BITACORA_EN_PROCESO = 3
 
 /** Los aspectos del proyecto colaborativo son los elementos del espacio de
  * equipo (P-40): cada uno con su porcentaje del proyecto, y sin contar
@@ -212,7 +209,7 @@ export function estructuraPorDefecto(): ComponentePorDefecto[] {
   const aspectosProceso: Omit<AspectoPorDefecto, 'peso'>[] = ASPECTOS_PROCESO.map(
     ({ clave, nombre }) => ({ clave, nombre, instrumentos: [] }),
   )
-  aspectosProceso.splice(POSICION_BITACORA_EN_PROCESO, 0, {
+  aspectosProceso.push({
     clave: ASPECTO_BITACORA,
     nombre: 'Bitácora',
     instrumentos: [{ nombre: 'Bitácora', tipo: null, origen: 'manual', clavePlantilla: null }],

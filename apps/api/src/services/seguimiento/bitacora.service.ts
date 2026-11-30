@@ -2,10 +2,12 @@ import { Prisma, type Bitacora as FilaBitacora, type EstadoActividad } from '@pr
 import {
   bitacoraHabilitada,
   corregibleHoy,
+  formatoDeEntrada,
   mismasRespuestasBitacora,
   resumenBitacora,
   type ContenidoBitacora,
   type EntradaBitacora,
+  type FormatoBitacora,
   type RespuestasBitacora,
 } from '@plataforma/shared'
 import { prisma } from '../../data/prisma.js'
@@ -35,13 +37,13 @@ const MENSAJE_CORRECCION =
 
 const MENSAJE_FASE = 'La bitácora no puede editarse en esta etapa.'
 
-// Cada fila tiene exactamente uno de los dos, según su formato (nucleo
+// Cada fila tiene exactamente uno de los tres (respuestas, contenido o enlace), según su formato (nucleo
 // §9.3). Escrito solo por este servicio, ya validado contra
 // PREGUNTAS_BITACORA.
 function contenidoDe(fila: FilaBitacora): ContenidoBitacora {
-  return fila.respuestas !== null
-    ? { respuestas: fila.respuestas as RespuestasBitacora }
-    : { contenido: fila.contenido ?? '' }
+  if (fila.respuestas !== null) return { respuestas: fila.respuestas as RespuestasBitacora }
+  if (fila.enlace !== null) return { enlace: fila.enlace }
+  return { contenido: fila.contenido ?? '' }
 }
 
 function aRespuesta(fila: FilaBitacora): EntradaBitacora {
@@ -57,29 +59,40 @@ function aRespuesta(fila: FilaBitacora): EntradaBitacora {
 function mismoContenido(a: ContenidoBitacora, b: ContenidoBitacora): boolean {
   if ('respuestas' in a && 'respuestas' in b)
     return mismasRespuestasBitacora(a.respuestas, b.respuestas)
+  if ('enlace' in a && 'enlace' in b) return a.enlace === b.enlace
   return 'contenido' in a && 'contenido' in b && a.contenido === b.contenido
 }
 
 // Columnas de una entrada: la del formato lleva el valor y la otra queda
 // nula, para que nunca tenga las dos.
 function columnasDe(contenido: ContenidoBitacora) {
-  return 'respuestas' in contenido
-    ? { respuestas: contenido.respuestas, contenido: null }
-    : { respuestas: Prisma.DbNull, contenido: contenido.contenido }
+  if ('respuestas' in contenido) {
+    return { respuestas: contenido.respuestas, contenido: null, enlace: null }
+  }
+  if ('enlace' in contenido) {
+    return { respuestas: Prisma.DbNull, contenido: null, enlace: contenido.enlace }
+  }
+  return { respuestas: Prisma.DbNull, contenido: contenido.contenido, enlace: null }
 }
 
-function exigirFormato(contenido: ContenidoBitacora, formato: 'guiada' | 'libre'): void {
-  if (formato === 'guiada' && !('respuestas' in contenido)) {
-    throw new ErrorValidacion({ respuestas: 'Esta entrada es guiada: responde sus preguntas.' })
-  }
-  if (formato === 'libre' && !('contenido' in contenido)) {
-    throw new ErrorValidacion({ contenido: 'Esta entrada es libre: escribe su texto.' })
-  }
+const MENSAJE_FORMATO: Record<FormatoBitacora, Record<string, string>> = {
+  guiada: { respuestas: 'Esta entrada es guiada: responde sus preguntas.' },
+  libre: { contenido: 'Esta entrada es libre: escribe su texto.' },
+  enlace: { enlace: 'Esta entrada es de enlace: pega el enlace a tu archivo.' },
+}
+
+function exigirFormato(contenido: ContenidoBitacora, formato: FormatoBitacora): void {
+  if (formatoDeEntrada(contenido) !== formato) throw new ErrorValidacion(MENSAJE_FORMATO[formato])
 }
 
 export interface ActividadParaBitacora {
   idActividad: string
   estado: EstadoActividad
+}
+
+function valorParaHistorial(entrada: ContenidoBitacora) {
+  if ('respuestas' in entrada) return entrada.respuestas
+  return 'enlace' in entrada ? entrada.enlace : entrada.contenido
 }
 
 // Quién puede leer la bitácora de otra persona (nucleo §9.3, P-06): el
@@ -129,14 +142,14 @@ export async function listarBitacora(
 // el servidor repite la comprobación contra la configuración de
 // bitacora_individual, mismo criterio que crearElemento/editarElemento en
 // elementos.service.ts para espacio_equipo. Devuelve el formato vigente.
-async function exigirBitacoraHabilitada(idActividad: string): Promise<'guiada' | 'libre'> {
+async function exigirBitacoraHabilitada(idActividad: string): Promise<FormatoBitacora> {
   const estado = await obtenerEstadoBitacoraIndividual(idActividad)
   if (!bitacoraHabilitada(estado ?? undefined)) {
     throw new ErrorFaseNoPermiteAccion(
       'No puedes escribir en la bitácora: está deshabilitada en esta actividad.',
     )
   }
-  return estado as 'guiada' | 'libre'
+  return estado as FormatoBitacora
 }
 
 // POST /api/actividades/{id}/bitacora: solo quien participa (general §7.3,
@@ -237,7 +250,7 @@ export async function editarEntradaBitacora(
   // La bitácora muestra cómo progresa: solo se corrige el mismo día.
   if (!corregibleHoy(entrada.fechaCreacion)) throw new ErrorFaseNoPermiteAccion(MENSAJE_CORRECCION)
   const anterior = contenidoDe(entrada)
-  exigirFormato(contenido, 'respuestas' in anterior ? 'guiada' : 'libre')
+  exigirFormato(contenido, formatoDeEntrada(anterior))
 
   const idEquipoAutor = await obtenerIdEquipoDeMembresia(membresiaActor.idMembresia)
 
@@ -259,8 +272,8 @@ export async function editarEntradaBitacora(
       // antes y despues son la entrada completa: el historial conserva el
       // valor anterior (general §8.2).
       datos: {
-        antes: 'respuestas' in anterior ? anterior.respuestas : anterior.contenido,
-        despues: 'respuestas' in contenido ? contenido.respuestas : contenido.contenido,
+        antes: valorParaHistorial(anterior),
+        despues: valorParaHistorial(contenido),
         idMembresia: membresiaActor.idMembresia,
         ...(idEquipoAutor ? { idEquipo: idEquipoAutor } : {}),
       },

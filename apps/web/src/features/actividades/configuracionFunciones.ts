@@ -44,6 +44,7 @@ export const FUNCIONES_SIMPLES: DefinicionFuncion[] = [
       { valor: 'deshabilitada', etiqueta: 'Deshabilitada' },
       { valor: 'guiada', etiqueta: 'Habilitada, con preguntas guía' },
       { valor: 'libre', etiqueta: 'Habilitada, texto libre' },
+      { valor: 'enlace', etiqueta: 'Habilitada, enlace a un archivo' },
     ],
   },
   {

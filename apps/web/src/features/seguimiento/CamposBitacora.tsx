@@ -6,7 +6,7 @@ import {
   type ContenidoBitacora,
   type RespuestasBitacora,
 } from '@plataforma/shared'
-import { Textarea } from '../../components/ui'
+import { Input, Textarea } from '../../components/ui'
 import styles from './CamposBitacora.module.css'
 
 // Bitácora guiada (nucleo §9.3): un campo por pregunta, en los tres bloques
@@ -70,8 +70,8 @@ export function RespuestasDeBitacora({ respuestas }: { respuestas: RespuestasBit
   )
 }
 
-// Los campos de una entrada en su formato: las preguntas guía o un solo
-// texto libre.
+// Los campos de una entrada en su formato: las preguntas guía, un solo
+// texto libre o el enlace al archivo donde se escribió.
 export function CamposEntradaBitacora({
   borrador,
   onCambiar,
@@ -92,6 +92,19 @@ export function CamposEntradaBitacora({
       />
     )
   }
+  if ('enlace' in borrador) {
+    return (
+      <Input
+        label="Enlace a tu archivo"
+        ayuda="Un documento o presentación donde escribiste tu entrada. Revisa que quien organiza pueda abrirlo."
+        type="url"
+        placeholder="https://"
+        value={borrador.enlace}
+        onChange={(e) => onCambiar({ enlace: e.target.value })}
+        error={errores?.enlace}
+      />
+    )
+  }
   return (
     <Textarea
       label="Tu entrada"
@@ -106,9 +119,16 @@ export function CamposEntradaBitacora({
 
 // Lectura de una entrada en su formato.
 export function ContenidoDeBitacora({ entrada }: { entrada: ContenidoBitacora }) {
-  return 'respuestas' in entrada ? (
-    <RespuestasDeBitacora respuestas={entrada.respuestas} />
-  ) : (
-    <p className={styles.textoLibre}>{entrada.contenido}</p>
-  )
+  if ('respuestas' in entrada) return <RespuestasDeBitacora respuestas={entrada.respuestas} />
+  if ('enlace' in entrada) {
+    return (
+      <p className={styles.textoLibre}>
+        <a href={entrada.enlace} target="_blank" rel="noopener noreferrer">
+          Abrir el archivo
+        </a>{' '}
+        <span className={styles.enlaceTexto}>{entrada.enlace}</span>
+      </p>
+    )
+  }
+  return <p className={styles.textoLibre}>{entrada.contenido}</p>
 }

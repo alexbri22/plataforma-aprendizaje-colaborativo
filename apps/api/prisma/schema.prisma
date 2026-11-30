@@ -499,6 +499,10 @@ model Bitacora {
   idMembresia        String   @map("id_membresia")
   respuestas         Json?
   contenido          String?
+  // Formato enlace: el archivo donde la persona escribió su entrada fuera de
+  // la plataforma. Cada fila tiene exactamente uno de respuestas, contenido
+  // o enlace, según su formato.
+  enlace             String?
   fechaCreacion      DateTime @default(now()) @map("fecha_creacion")
   fechaActualizacion DateTime @updatedAt @map("fecha_actualizacion")
 

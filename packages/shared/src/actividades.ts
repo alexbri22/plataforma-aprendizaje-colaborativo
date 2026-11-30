@@ -101,9 +101,15 @@ export const FUNCIONES_SEGUIMIENTO = [
 
 export type FuncionSeguimiento = (typeof FUNCIONES_SEGUIMIENTO)[number]
 
-/** Si la bitácora admite entradas: en cualquiera de sus dos formatos. */
+/** Los formatos de una entrada de bitácora: preguntas guía, texto libre o
+ * el enlace a un archivo (un documento, una presentación) donde se escribió
+ * fuera de la plataforma. */
+export const FORMATOS_BITACORA = ['guiada', 'libre', 'enlace'] as const
+export type FormatoBitacora = (typeof FORMATOS_BITACORA)[number]
+
+/** Si la bitácora admite entradas: en cualquiera de sus formatos. */
 export function bitacoraHabilitada(estado: string | undefined): boolean {
-  return estado === 'guiada' || estado === 'libre'
+  return (FORMATOS_BITACORA as readonly string[]).includes(estado ?? '')
 }
 
 /** Estados de la función `formacion_equipos` (general §6.2). La propuesta del
@@ -122,7 +128,7 @@ export const ESTADOS_POR_FUNCION: Readonly<Record<FuncionSeguimiento, readonly s
   formacion_equipos: ESTADOS_FORMACION_EQUIPOS,
   // Habilitada, en uno de dos formatos (nucleo §9.3): guiada, con las
   // preguntas de BLOQUES_BITACORA, o libre.
-  bitacora_individual: ['deshabilitada', 'guiada', 'libre'],
+  bitacora_individual: ['deshabilitada', 'guiada', 'libre', 'enlace'],
   // Habilitada, se calcula por ponderación (general §4.2): ya no hay modos
   // directo y rúbrica.
   calificacion: ['deshabilitada', 'habilitada'],
