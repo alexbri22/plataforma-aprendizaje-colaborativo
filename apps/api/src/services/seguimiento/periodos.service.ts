@@ -156,9 +156,18 @@ export async function definirPeriodos(
   idUsuarioActor: string,
   membresiaActor: MembresiaConPermisos,
 ): Promise<PeriodoReporte[]> {
+  // Regenerar descarta los ajustes hechos a mano, así que solo procede antes
+  // del desarrollo. Crear el primer calendario de un elemento que no tenía
+  // no descarta nada: también se permite después, con ajustar_periodos
+  // (revisión del 30 nov).
+  const yaTiene = await prisma.periodoReporte.count({
+    where: { idActividad: actividad.idActividad, elemento },
+  })
   exigirAccion(
     membresiaActor,
-    'configurar_funciones',
+    yaTiene === 0 && actividad.estado === 'desarrollo'
+      ? 'ajustar_periodos'
+      : 'configurar_funciones',
     actividad.estado,
     'El calendario no puede regenerarse en esta etapa.',
   )

@@ -161,6 +161,13 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
               {FUNCIONES_ORDENADAS.map((definicion) => {
                 const valorActual =
                   actividad.configuracion?.[definicion.funcion] ?? definicion.opciones[0].valor
+                const bloqueo = actividad.opcionesBloqueadas?.[definicion.funcion]
+                // Apagarla ya no se puede (tiene datos): el interruptor queda
+                // fijo y dice por qué.
+                const fija =
+                  bloqueo !== undefined &&
+                  (bloqueo.opciones === 'todas' ||
+                    bloqueo.opciones.includes(definicion.opciones[0].valor))
                 return (
                   <div key={definicion.funcion} className={styles.fila}>
                     <div className={styles.filaTexto}>
@@ -176,6 +183,11 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
                           ponderacion={ponderacionQuery.data}
                         />
                       ) : null}
+                      {definicion.opciones.length === 2 && fija ? (
+                        <p className={styles.descripcionCampo}>
+                          No puede apagarse: {bloqueo?.motivo}.
+                        </p>
+                      ) : null}
                     </div>
                     <div className={styles.filaControl}>
                       {definicion.opciones.length === 2 ? (
@@ -183,7 +195,7 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
                           label={definicion.titulo}
                           ocultarEtiqueta
                           checked={valorActual === definicion.opciones[1].valor}
-                          disabled={!puedeConfigurar}
+                          disabled={!puedeConfigurar || fija}
                           onChange={(evento: ChangeEvent<HTMLInputElement>) =>
                             guardar(definicion.funcion, definicion.funcion, {
                               estado: evento.target.checked
@@ -234,7 +246,7 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
                     label={RECONOCIMIENTOS.titulo}
                     ocultarEtiqueta
                     value={actividad.configuracion?.insignias ?? RECONOCIMIENTOS.opciones[0].valor}
-                    disabled={!puedeConfigurar}
+                    disabled={!puedeConfigurar || Boolean(actividad.opcionesBloqueadas?.insignias)}
                     onChange={(evento: ChangeEvent<HTMLSelectElement>) =>
                       guardar('insignias', 'insignias', { estado: evento.target.value })
                     }
@@ -246,6 +258,11 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
                     ))}
                   </Select>
                   <IndicadorCampo estado={estados.insignias} />
+                  {actividad.opcionesBloqueadas?.insignias ? (
+                    <p className={filas.filaDescripcion}>
+                      {actividad.opcionesBloqueadas.insignias.motivo}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             }
@@ -253,6 +270,8 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
 
           <SeccionProyectoColaborativo
             idActividad={id}
+            opcionesBloqueadas={actividad.opcionesBloqueadas}
+            puedeCrearCalendario={puedeAjustarPeriodos && actividad.fase === 'desarrollo'}
             estadoEspacioEquipo={estadoEspacioEquipo}
             puedeConfigurar={puedeConfigurar}
             puedeRegenerarCalendario={puedeConfigurarLibre}

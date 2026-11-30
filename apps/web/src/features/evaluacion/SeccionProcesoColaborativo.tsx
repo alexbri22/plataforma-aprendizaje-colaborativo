@@ -175,6 +175,8 @@ export function SeccionProcesoColaborativo({
                   return (
                     <FilaElemento
                       key={aspecto.id}
+                      bloqueadas={actividad.opcionesBloqueadas?.bitacora_individual}
+                      puedeCrearCalendario={puedeAjustarPeriodos && actividad.fase === 'desarrollo'}
                       idActividad={actividad.id}
                       elemento="bitacora"
                       etiqueta={BITACORA_UI.etiqueta}

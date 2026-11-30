@@ -42,7 +42,11 @@ import {
   type MotivoRechazo,
   type ResultadoAutorizacion,
 } from './capacidades.js'
-import { COMPROBADORES_DE_DATOS, evaluarCambioEnCurso } from './cambiosDeFuncion.js'
+import {
+  COMPROBADORES_DE_DATOS,
+  elementosEspacioConDatos,
+  evaluarCambioEnCurso,
+} from './cambiosDeFuncion.js'
 import { generarClaveIngreso } from './claveIngreso.js'
 import type {
   CambiosActividad,
@@ -95,7 +99,16 @@ export interface ActividadRespuesta {
 // ActividadRespuesta (docs/diseno-desarrollo-nucleo.md §4.3 y §7.7). El
 // listado (GET /api/actividades) no los incluye: ninguna pantalla que lo
 // consume decide acciones por elemento (§4.2, clave de query por id).
+export interface OpcionesBloqueadas {
+  /** Las opciones que ya no se pueden elegir, o todas salvo la actual. */
+  opciones: string[] | 'todas'
+  motivo: string
+}
+
 export interface ActividadConCapacidades extends ActividadRespuesta {
+  /** Solo con ajustar_funciones (desarrollo y cierre): ver
+   * opcionesBloqueadasEnCurso. */
+  opcionesBloqueadas?: Record<string, OpcionesBloqueadas>
   capacidades: AccionActividad[]
   configuracion: Record<FuncionSeguimiento, string>
   // La propia membresía del actor en esta actividad (nucleo §9.3, §10.4):
@@ -604,11 +617,55 @@ export async function obtenerActividadPorId(
   membresiaActor: MembresiaActor,
 ): Promise<ActividadConCapacidades> {
   const actividad = await cargarActividadConMembresiasYConfiguracion(idActividad)
-  return aRespuestaConCapacidades(
+  const respuesta = aRespuestaConCapacidades(
     actividad,
     membresiaActor,
     await nombreDelOrganizador(idActividad),
   )
+  if (!respuesta.capacidades.includes('ajustar_funciones')) return respuesta
+  return {
+    ...respuesta,
+    opcionesBloqueadas: await opcionesBloqueadasEnCurso(idActividad, respuesta.configuracion),
+  }
+}
+
+// Durante el desarrollo y el cierre, qué opciones de cada función ya no se
+// pueden elegir y por qué, para que Planeación las muestre deshabilitadas
+// en vez de rechazarlas después de elegirlas (revisión del 30 nov). Misma
+// regla que evaluarCambioEnCurso. Clave: la función, o
+// "espacio_equipo:<elemento>".
+async function opcionesBloqueadasEnCurso(
+  idActividad: string,
+  configuracion: Record<string, string>,
+): Promise<Record<string, OpcionesBloqueadas>> {
+  const bloqueadas: Record<string, OpcionesBloqueadas> = {}
+  const espacio = parsearEstadoEspacioEquipo(configuracion.espacio_equipo ?? '')
+  const conContenido = await elementosEspacioConDatos(prisma, idActividad)
+  for (const elemento of conContenido) {
+    if (espacio?.[elemento] !== 'deshabilitado') {
+      bloqueadas[`espacio_equipo:${elemento}`] = {
+        opciones: ['deshabilitado'],
+        motivo: 'ya tiene contenido',
+      }
+    }
+  }
+
+  const habilitada = (funcion: FuncionSeguimiento) =>
+    !['deshabilitada', 'deshabilitado', undefined].includes(configuracion[funcion])
+  const conDatos = async (funcion: FuncionSeguimiento) =>
+    habilitada(funcion) ? COMPROBADORES_DE_DATOS[funcion](prisma, idActividad) : null
+
+  // La bitácora y la calificación pueden cambiar de modo, pero no apagarse
+  // con datos; los reconocimientos, ni lo uno ni lo otro.
+  if (await conDatos('bitacora_individual')) {
+    bloqueadas.bitacora_individual = { opciones: ['deshabilitada'], motivo: 'ya tiene entradas' }
+  }
+  if (await conDatos('calificacion')) {
+    bloqueadas.calificacion = { opciones: ['deshabilitada'], motivo: 'ya hay puntajes capturados' }
+  }
+  const motivoInsignias = await conDatos('insignias')
+  if (motivoInsignias) bloqueadas.insignias = { opciones: 'todas', motivo: motivoInsignias }
+  return bloqueadas
 }
 
 // Lectura mínima para módulos cuyas rutas no cuelgan de /actividades/{id} y
@@ -993,7 +1050,15 @@ export async function configurarFuncion(
 
     if (enCurso) {
       const motivoDatos = await COMPROBADORES_DE_DATOS[funcion](tx, idActividad)
-      const evaluacion = evaluarCambioEnCurso(funcion, estadoAnterior, estadoNuevo, motivoDatos)
+      const conDatos =
+        funcion === 'espacio_equipo' ? await elementosEspacioConDatos(tx, idActividad) : undefined
+      const evaluacion = evaluarCambioEnCurso(
+        funcion,
+        estadoAnterior,
+        estadoNuevo,
+        motivoDatos,
+        conDatos,
+      )
       if (!evaluacion.permitido) throw new ErrorFuncionConDatos(evaluacion.motivo)
     }
 

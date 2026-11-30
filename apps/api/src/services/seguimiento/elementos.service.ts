@@ -20,7 +20,10 @@ import {
   obtenerEstadoEspacioEquipo,
   obtenerFaseDeActividad,
 } from '../actividades/actividades.service.js'
-import { registrarComprobadorDeDatos } from '../actividades/cambiosDeFuncion.js'
+import {
+  registrarComprobadorDeDatos,
+  registrarComprobadorDeElementos,
+} from '../actividades/cambiosDeFuncion.js'
 import { limpiarNombreArchivo, validarArchivoAdjunto } from '../../utilidades/archivos.js'
 import { registrarEvento } from '../historial/historial.service.js'
 
@@ -330,6 +333,16 @@ async function hayContenidoEnEspacioEquipo(
 // Sustituye al SIN_DATOS_POSIBLES provisional de cambiosDeFuncion.ts ahora
 // que este módulo existe (nucleo §9.1); ver ahí el porqué de la indirección
 // en vez de una importación estática.
+// Por elemento: deshabilitar uno solo se bloquea si ese tiene contenido.
+registrarComprobadorDeElementos(async (tx, idActividad) => {
+  const tipos = await tx.elementoEspacioEquipo.findMany({
+    where: { equipo: { idActividad } },
+    select: { tipoElemento: true },
+    distinct: ['tipoElemento'],
+  })
+  return new Set(tipos.map((t) => t.tipoElemento as ElementoEspacioEquipo))
+})
+
 registrarComprobadorDeDatos('espacio_equipo', async (tx, idActividad) =>
   (await hayContenidoEnEspacioEquipo(tx, idActividad))
     ? 'El espacio de equipo ya tiene contenido: solo puede habilitarse, no deshabilitarse ni cambiar de modo.'

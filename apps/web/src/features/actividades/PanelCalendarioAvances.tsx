@@ -62,7 +62,7 @@ export function FilaPeriodo({ periodo, deshabilitado, onGuardar }: FilaPeriodoPr
           disabled={deshabilitado}
           onClick={() => onGuardar(periodo.id, { estado: cancelado ? 'activo' : 'cancelado' })}
         >
-          {cancelado ? 'Reactivar' : 'Cancelar'}
+          {cancelado ? 'Reactivar revisión' : 'Cancelar revisión'}
         </Button>
       </div>
     </li>

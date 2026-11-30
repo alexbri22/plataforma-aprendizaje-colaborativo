@@ -37,6 +37,10 @@ export interface Actividad {
   // mismo. La pantalla nunca vuelve a evaluar rol ni fase por su cuenta,
   // solo consulta este arreglo.
   capacidades?: AccionActividad[]
+  /** Durante el desarrollo y el cierre, para quien puede ajustar funciones:
+   * las opciones que ya no se pueden elegir y por qué. Clave: la función, o
+   * "espacio_equipo:<elemento>". */
+  opcionesBloqueadas?: Record<string, { opciones: string[] | 'todas'; motivo: string }>
   configuracion?: Partial<Record<FuncionSeguimiento, string>>
   // Solo GET /api/actividades/{id} (como capacidades y configuracion): la
   // propia membresía del actor, para saber si una fila con autoría (una

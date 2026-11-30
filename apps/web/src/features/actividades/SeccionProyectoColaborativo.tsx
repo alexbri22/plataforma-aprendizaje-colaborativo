@@ -41,6 +41,10 @@ function NoAplica() {
 
 export interface SeccionProyectoColaborativoProps {
   idActividad: string
+  /** Las opciones de estado bloqueadas por elemento (desarrollo y cierre). */
+  opcionesBloqueadas?: Record<string, { opciones: string[] | 'todas'; motivo: string }>
+  /** Crear el primer calendario de un elemento durante el desarrollo. */
+  puedeCrearCalendario?: boolean
   estadoEspacioEquipo: EstadoEspacioEquipo
   /** configurar_funciones o ajustar_funciones: cambiar el estado de un elemento. */
   puedeConfigurar: boolean
@@ -87,6 +91,11 @@ export interface FilaElementoProps {
   /** Sin las columnas de fecha de inicio y de cierre (la tabla del proceso
    * colaborativo, donde va la bitácora). */
   sinFechas?: boolean
+  /** Las opciones de estado que ya no se pueden elegir, con su motivo. */
+  bloqueadas?: { opciones: string[] | 'todas'; motivo: string }
+  /** ajustar_periodos en desarrollo: crear el primer calendario de un
+   * elemento que no tenía (no descarta ajustes). */
+  puedeCrearCalendario?: boolean
 }
 
 // Una fila: el estado del elemento, su calendario de revisiones (cada
@@ -113,7 +122,15 @@ export function FilaElemento({
   onElegirEstado,
   onEditarCalendario,
   sinFechas = false,
+  bloqueadas,
+  puedeCrearCalendario = false,
 }: FilaElementoProps) {
+  const opcionBloqueada = (valor: string) =>
+    bloqueadas !== undefined &&
+    valor !== estado &&
+    (bloqueadas.opciones === 'todas' || bloqueadas.opciones.includes(valor))
+  const puedeElegirPeriodicidad =
+    puedeRegenerarCalendario || (puedeCrearCalendario && periodos.length === 0)
   const definirMutacion = useDefinirPeriodosMutation(idActividad)
   const [pendiente, setPendiente] = useState<PeriodicidadElegida | null>(null)
   const [estadoCalendario, setEstadoCalendario] = useState<EstadoCampo | undefined>()
@@ -154,7 +171,7 @@ export function FilaElemento({
           label={`Periodicidad de ${etiqueta}`}
           ocultarEtiqueta
           value={inferida}
-          disabled={!puedeRegenerarCalendario || definirMutacion.isPending}
+          disabled={!puedeElegirPeriodicidad || definirMutacion.isPending}
           onChange={elegirPeriodicidad}
         >
           {OPCIONES_PERIODICIDAD.map((opcion) => (
@@ -191,8 +208,14 @@ export function FilaElemento({
             }
           >
             {opciones.map((opcion) => (
-              <option key={opcion.valor} value={opcion.valor}>
-                {opcion.etiqueta}
+              <option
+                key={opcion.valor}
+                value={opcion.valor}
+                disabled={opcionBloqueada(opcion.valor)}
+              >
+                {opcionBloqueada(opcion.valor)
+                  ? `${opcion.etiqueta} (${bloqueadas?.motivo})`
+                  : opcion.etiqueta}
               </option>
             ))}
           </Select>
@@ -265,6 +288,8 @@ export function FilaElemento({
 export function SeccionProyectoColaborativo({
   idActividad,
   estadoEspacioEquipo,
+  opcionesBloqueadas,
+  puedeCrearCalendario,
   puedeConfigurar,
   puedeRegenerarCalendario,
   puedeAjustarPeriodos,
@@ -376,6 +401,8 @@ export function SeccionProyectoColaborativo({
               {filas.map((fila) => (
                 <FilaElemento
                   key={fila.elemento}
+                  bloqueadas={opcionesBloqueadas?.[`espacio_equipo:${fila.elemento}`]}
+                  puedeCrearCalendario={puedeCrearCalendario}
                   idActividad={idActividad}
                   elemento={fila.elemento}
                   etiqueta={fila.etiqueta}

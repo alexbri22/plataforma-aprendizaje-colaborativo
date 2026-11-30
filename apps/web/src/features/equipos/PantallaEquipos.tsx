@@ -265,6 +265,58 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
     />
   )
 
+  const panelesDeEquipo = (
+    <>
+      <PanelEditarEquipo
+        equipo={equipoEnEdicion}
+        sinEquipo={sinEquipo}
+        puedeEditar={puedeAjustar('editar_equipo')}
+        puedeAsignar={puedeAjustar('asignar_integrantes')}
+        puedeEliminar={puede('formar_equipos')}
+        enFormacion={enFormacion}
+        ocupado={ocupado}
+        error={errorPanel}
+        onCerrar={() => setIdEquipoEnEdicion(null)}
+        onGuardar={async (idEquipo, cambios) => {
+          setErrorPanel(null)
+          await editar.mutateAsync({ idEquipo, cambios })
+        }}
+        onAsignar={(idEquipo, idMembresia) => {
+          setErrorPanel(null)
+          asignar.mutate({ idEquipo, idMembresia }, { onError: alFallarEnPanel })
+        }}
+        onRetirar={(idEquipo, idMembresia) => {
+          setErrorPanel(null)
+          retirar.mutate({ idEquipo, idMembresia }, { onError: alFallarEnPanel })
+        }}
+        onEliminar={(idEquipo) => {
+          setErrorPanel(null)
+          eliminar.mutate(idEquipo, {
+            onSuccess: () => setIdEquipoEnEdicion(null),
+            onError: alFallarEnPanel,
+          })
+        }}
+      />
+
+      <PanelIntercambio
+        abierto={intercambioAbierto}
+        equipos={equipos}
+        ocupado={intercambiar.isPending}
+        error={errorIntercambio}
+        onCerrar={() => setIntercambioAbierto(false)}
+        onIntercambiar={async (idMembresiaA, idMembresiaB) => {
+          setErrorIntercambio(null)
+          try {
+            await intercambiar.mutateAsync({ idMembresiaA, idMembresiaB })
+          } catch (e) {
+            setErrorIntercambio(mensajeDe(e))
+            throw e
+          }
+        }}
+      />
+    </>
+  )
+
   return (
     <AppShell
       seccionActiva="actividades"
@@ -394,56 +446,13 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
             ) : null}
             {puedeAjustar('asignar_integrantes') ? asignacion : null}
           </div>
+          {/* Dentro del panel: editar un equipo o intercambiar personas se
+              abre como una vista de Ajustar equipos, no encima. */}
+          {panelesDeEquipo}
         </PanelLateral>
       ) : null}
 
-      <PanelEditarEquipo
-        equipo={equipoEnEdicion}
-        sinEquipo={sinEquipo}
-        puedeEditar={puedeAjustar('editar_equipo')}
-        puedeAsignar={puedeAjustar('asignar_integrantes')}
-        puedeEliminar={puede('formar_equipos')}
-        enFormacion={enFormacion}
-        ocupado={ocupado}
-        error={errorPanel}
-        onCerrar={() => setIdEquipoEnEdicion(null)}
-        onGuardar={async (idEquipo, cambios) => {
-          setErrorPanel(null)
-          await editar.mutateAsync({ idEquipo, cambios })
-        }}
-        onAsignar={(idEquipo, idMembresia) => {
-          setErrorPanel(null)
-          asignar.mutate({ idEquipo, idMembresia }, { onError: alFallarEnPanel })
-        }}
-        onRetirar={(idEquipo, idMembresia) => {
-          setErrorPanel(null)
-          retirar.mutate({ idEquipo, idMembresia }, { onError: alFallarEnPanel })
-        }}
-        onEliminar={(idEquipo) => {
-          setErrorPanel(null)
-          eliminar.mutate(idEquipo, {
-            onSuccess: () => setIdEquipoEnEdicion(null),
-            onError: alFallarEnPanel,
-          })
-        }}
-      />
-
-      <PanelIntercambio
-        abierto={intercambioAbierto}
-        equipos={equipos}
-        ocupado={intercambiar.isPending}
-        error={errorIntercambio}
-        onCerrar={() => setIntercambioAbierto(false)}
-        onIntercambiar={async (idMembresiaA, idMembresiaB) => {
-          setErrorIntercambio(null)
-          try {
-            await intercambiar.mutateAsync({ idMembresiaA, idMembresiaB })
-          } catch (e) {
-            setErrorIntercambio(mensajeDe(e))
-            throw e
-          }
-        }}
-      />
+      {conAjuste && ajusteAbierto ? null : panelesDeEquipo}
 
       <PanelAjustesFormacion
         abierto={ajustesAbiertos}

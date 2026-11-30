@@ -1,7 +1,9 @@
 import type { Prisma } from '@prisma/client'
 import {
   ELEMENTOS_ESPACIO_EQUIPO,
+  NOMBRE_ELEMENTO_CON_CALENDARIO,
   parsearEstadoEspacioEquipo,
+  type ElementoEspacioEquipo,
   type FuncionSeguimiento,
 } from '@plataforma/shared'
 
@@ -22,31 +24,52 @@ function estaHabilitada(funcion: FuncionSeguimiento, estado: string): boolean {
   return estado !== 'deshabilitada' && estado !== 'deshabilitado'
 }
 
-// espacio_equipo agrupa tres elementos: habilitar uno deshabilitado es
-// libre aunque otro ya tenga contenido; tocar uno ya habilitado no.
-function soloHabilitaElementos(anterior: string, nuevo: string): boolean {
+// espacio_equipo agrupa cinco elementos y cada uno se juzga por separado
+// (revisión del 30 nov): habilitar uno, o pasarlo entre opcional y
+// obligatorio, no pierde nada; solo deshabilitar uno que ya tiene contenido
+// lo ocultaría. Devuelve los elementos que el cambio deshabilitaría teniendo
+// contenido, o null si el estado no se puede leer.
+function elementosQueSeBloquean(
+  anterior: string,
+  nuevo: string,
+  elementosConDatos: ReadonlySet<string>,
+): ElementoEspacioEquipo[] | null {
   const antes = parsearEstadoEspacioEquipo(anterior)
   const despues = parsearEstadoEspacioEquipo(nuevo)
-  if (!antes || !despues) return false
-  return ELEMENTOS_ESPACIO_EQUIPO.every(
-    (e) => antes[e] === despues[e] || antes[e] === 'deshabilitado',
+  if (!antes || !despues) return null
+  return ELEMENTOS_ESPACIO_EQUIPO.filter(
+    (e) =>
+      antes[e] !== 'deshabilitado' && despues[e] === 'deshabilitado' && elementosConDatos.has(e),
   )
 }
 
 export type EvaluacionCambio = { permitido: true } | { permitido: false; motivo: string }
 
 /** `motivoDatos` es null si la función no tiene datos en la actividad, o el
- * motivo, listo para mostrarse, si los tiene. */
+ * motivo, listo para mostrarse, si los tiene. `elementosConDatos`, solo para
+ * espacio_equipo: qué elementos tienen contenido. */
 export function evaluarCambioEnCurso(
   funcion: FuncionSeguimiento,
   anterior: string | null,
   nuevo: string,
   motivoDatos: string | null,
+  elementosConDatos: ReadonlySet<string> = new Set(),
 ): EvaluacionCambio {
   if (anterior === nuevo) return { permitido: true }
   if (anterior === null || !estaHabilitada(funcion, anterior)) return { permitido: true }
-  if (funcion === 'espacio_equipo' && soloHabilitaElementos(anterior, nuevo)) {
-    return { permitido: true }
+  if (funcion === 'espacio_equipo') {
+    const bloqueados = elementosQueSeBloquean(anterior, nuevo, elementosConDatos)
+    if (bloqueados !== null) {
+      if (bloqueados.length === 0) return { permitido: true }
+      const nombres = bloqueados.map((e) => NOMBRE_ELEMENTO_CON_CALENDARIO[e]).join(', ')
+      return {
+        permitido: false,
+        motivo:
+          bloqueados.length === 1
+            ? `${nombres} ya tiene contenido: no puede deshabilitarse.`
+            : `${nombres} ya tienen contenido: no pueden deshabilitarse.`,
+      }
+    }
   }
   // Cambiar entre guiada y libre no pierde nada: cada entrada conserva el
   // formato con que se escribió (nucleo §9.3).
@@ -95,6 +118,27 @@ export const COMPROBADORES_DE_DATOS: Record<FuncionSeguimiento, ComprobadorDeDat
   // Sustituido por services/seguimiento/bitacora.service.ts al cargarse
   // (nucleo §9.3, P-17), ahora que ese módulo existe.
   bitacora_individual: SIN_DATOS_POSIBLES,
+}
+
+type ComprobadorDeElementos = (
+  tx: Prisma.TransactionClient,
+  idActividad: string,
+) => Promise<Set<ElementoEspacioEquipo>>
+
+// Qué elementos del espacio de equipo tienen contenido. Lo sustituye
+// Seguimiento al cargarse, por el mismo motivo que los comprobadores de
+// arriba.
+let elementosConDatos: ComprobadorDeElementos = async () => new Set()
+
+export function registrarComprobadorDeElementos(comprobador: ComprobadorDeElementos): void {
+  elementosConDatos = comprobador
+}
+
+export function elementosEspacioConDatos(
+  tx: Prisma.TransactionClient,
+  idActividad: string,
+): Promise<Set<ElementoEspacioEquipo>> {
+  return elementosConDatos(tx, idActividad)
 }
 
 /** Permite que el módulo dueño de una función sustituya su comprobador sin
