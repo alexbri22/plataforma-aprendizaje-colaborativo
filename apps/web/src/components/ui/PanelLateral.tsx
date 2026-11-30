@@ -12,7 +12,6 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from './Button'
 import styles from './PanelLateral.module.css'
 
 export interface PanelLateralProps {
@@ -218,9 +217,23 @@ function PanelRaiz({
               <p className={styles.descripcion}>{vista ? vista.descripcion : descripcion}</p>
             ) : null}
           </div>
-          <Button variant="secondary" size="sm" onClick={cerrarTodo}>
-            Cerrar
-          </Button>
+          <button
+            type="button"
+            className={styles.cerrar}
+            onClick={cerrarTodo}
+            aria-label="Cerrar"
+            title="Cerrar"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path
+                d="M5 5l10 10M15 5L5 15"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
         </div>
         <div ref={cuerpo} className={styles.cuerpo}>
           {/* El contenido principal sigue montado mientras se ve una vista:

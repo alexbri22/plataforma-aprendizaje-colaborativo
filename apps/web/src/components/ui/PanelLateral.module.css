@@ -85,3 +85,34 @@
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+
+/* Cerrar: una X, como en la mayoría de los paneles (revisión del 30 nov). */
+.cerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.cerrar:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.cerrar:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cerrar svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
