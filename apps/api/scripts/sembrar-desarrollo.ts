@@ -1349,11 +1349,41 @@ async function main() {
     },
     idPorCorreo,
   )
+  // Archivada: para que Archivadas tenga actividades de los dos roles y se
+  // pueda regresar a etapas pasadas de una actividad que ya terminó.
+  await sembrarRecorrido(
+    {
+      nombre: 'Olga como participante · Archivada',
+      objetivo: 'Consultar como participante una actividad que ya terminó.',
+      organizador: 'profe',
+      equipos: equiposDe(
+        ['org', ...a(1, 5)],
+        [
+          {
+            nombre: 'Podcast',
+            tema: 'un podcast sobre lectura',
+            producto: 'Tres episodios del podcast, con guion.',
+          },
+          {
+            nombre: 'Club de cine',
+            tema: 'un ciclo de cine en la escuela',
+            producto: 'Programa del ciclo y reseñas de cada película.',
+          },
+        ],
+      ),
+      etapa: 'archivada',
+      fechaInicio: fecha(-120),
+      fechaTermino: fecha(-70),
+      publicados: ['Podcast', 'Club de cine'],
+      calificacion: 'completa',
+    },
+    idPorCorreo,
+  )
 
   console.log(`
 Cuentas (contraseña: ${CONTRASENA})
   org${DOMINIO}      Olga, organiza el recorrido completo y los escenarios puntuales;
-                     participa en las cuatro "Olga como participante · …"
+                     participa en las cinco "Olga como participante · …"
   profe${DOMINIO}    Pablo, co-organiza el recorrido y organiza las de Olga como participante
   alumno01${DOMINIO} … alumno40${DOMINIO}   participantes
 `)

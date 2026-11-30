@@ -138,7 +138,7 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
         <div className={styles.contenido}>
           <p className={styles.introduccion}>
             Qué seguimiento y evaluación tendrá la actividad y con qué frecuencia se revisa el
-            trabajo. La formación de equipos se ajusta en Equipos.
+            trabajo. La formación de equipos se ajusta en Creación de equipos.
           </p>
 
           {!puedeConfigurar ? (

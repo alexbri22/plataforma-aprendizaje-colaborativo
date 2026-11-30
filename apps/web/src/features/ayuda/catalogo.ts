@@ -24,7 +24,7 @@ export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
   planificar: {
     titulo: 'Planeación',
     organiza:
-      'Qué seguimiento tendrá la actividad y qué comparten los equipos. Algunas opciones dejan de poder cambiarse cuando la actividad avanza.',
+      'Las fechas de la actividad, qué seguimiento tendrá y qué comparten los equipos. Algunas opciones dejan de poder cambiarse cuando la actividad avanza.',
   },
   inscripcion: {
     titulo: 'Inscripción',
@@ -34,17 +34,19 @@ export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
   conformacion: {
     titulo: 'Creación de equipos',
     organiza:
-      'Al cerrar la inscripción, sugiere equipos o deja que cada quien elija el suyo. Después, aquí mismo reasignas integrantes o editas un equipo.',
+      'Al cerrar la inscripción, sugiere equipos o deja que cada quien elija el suyo. Aquí mismo reasignas integrantes o editas un equipo.',
     participa: 'Si la formación es libre, únete al equipo que quieras mientras haya lugar.',
   },
   operacion: {
     titulo: 'De la planeación',
-    organiza: 'Lo planeado, por fecha: qué vence, qué sigue y cuánto llevan entregado los equipos.',
+    organiza:
+      'Lo planeado, por fecha: qué vence, qué sigue y cuánto llevan entregado los equipos. Con Ajustar planeación cambias fechas, calendarios y funciones.',
     participa: 'Lo que te toca, por fecha: qué tienes pendiente y qué viene después.',
   },
   equipos: {
     titulo: 'De equipos',
-    organiza: 'Entra al espacio de cada equipo para revisar y comentar su trabajo.',
+    organiza:
+      'Entra al espacio de cada equipo para revisar y comentar su trabajo. Con Ajustar equipos mueves integrantes o editas un equipo.',
     participa: 'Todos los equipos de la actividad. Desde aquí entras al tuyo.',
   },
   metas: {
@@ -81,7 +83,7 @@ export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
       'Tu registro personal: qué hiciste y qué se te dificultó. Solo lo ven tú y quien organiza.',
   },
   reconocer: {
-    titulo: 'Reconocer',
+    titulo: 'Otorgar reconocimientos',
     organiza: 'Reconoce lo que aportó cada participante antes de que termine el cierre.',
     participa: 'Reconoce lo que aportó cada compañero antes de que termine el cierre.',
   },

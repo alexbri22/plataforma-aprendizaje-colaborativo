@@ -337,16 +337,11 @@ function EncabezadoActividad({
 function EncabezadoEquipo({ equipo }: { equipo: NonNullable<NavActividad['equipo']> }) {
   return (
     <div className={styles.equipo}>
-      <div className={styles.equipoTitulo}>
-        <Link
-          to={equipo.volver.to}
-          className={styles.volver}
-          aria-label={`Volver a ${equipo.volver.etiqueta}`}
-        >
-          <IconoVolver />
-        </Link>
-        <h2 className={styles.equipoNombre}>{equipo.nombre}</h2>
-      </div>
+      {/* El regreso con texto, encima del nombre (propuesta del 21 nov). */}
+      <Link to={equipo.volver.to} className={styles.todosLosEquipos}>
+        <span aria-hidden="true">←</span> Todos los equipos
+      </Link>
+      <h2 className={styles.equipoNombre}>{equipo.nombre}</h2>
       <nav className={styles.equipoMenus} aria-label={equipo.nombre}>
         {equipo.menus.map((menu) => (
           <MenuNav key={menu.clave} etiqueta={menu.etiqueta} items={menu.menu ?? []} />
