@@ -87,7 +87,13 @@ describe('construirNavActividad: quien organiza', () => {
     expect(nav.volver).toEqual({ etiqueta: 'Organizo', to: '/actividades/organizo' })
     expect(etapas(nav).map((e) => e.etiqueta)).toEqual(['Creación', 'Desarrollo', 'Cierre'])
     expect(porEtapa(nav)).toEqual({
-      creacion: ['Datos de la actividad', 'Planificar', 'Inscripción', 'Conformación de equipos'],
+      creacion: [
+        'Datos de la actividad',
+        'Planificar',
+        'Formación',
+        'Inscripción',
+        'Conformación de equipos',
+      ],
       desarrollo: ['Operación de la planeación', 'Equipos', 'Evaluación y retroalimentación'],
       cierre: [
         'Confirmar cierre de actividad',
@@ -308,6 +314,20 @@ describe('construirNavActividad: quien participa', () => {
       configuracion: { bitacora_individual: 'guiada' },
       ...sobrescribir,
     })
+
+  // INT-01 (incremento 7 de Formación): los cursos que le asignaron.
+  it('tiene "Formación" en Desarrollo, que se marca al estar ahí', () => {
+    const nav = construirNavActividad({
+      actividad: participante(),
+      miEquipo: EQUIPO,
+      contexto: { idActividad: 'a1', seccion: 'formacion' },
+    })
+    const formacion = hojas(etapas(nav).find((e) => e.clave === 'desarrollo')!.entradas).find(
+      (h) => h.etiqueta === 'Formación',
+    )
+    expect(formacion?.to).toBe('/actividades/a1/formacion')
+    expect(activos(nav)).toEqual(['Formación'])
+  })
 
   it('ve las etapas, con "Mi equipo" como título dentro de Desarrollo', () => {
     const nav = construirNavActividad({

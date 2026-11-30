@@ -952,7 +952,7 @@ Las tres entradas de "Aprende colaborando" que estaban en el mapa sin pantalla. 
 
 ## Nota de implementación: incremento 7 (25 de noviembre de 2026)
 
-Dos partes: la lección de autoevaluación y activar o desactivar cuentas desde el panel (ADM-02). La integración con actividades (INT-01, B6) queda pendiente hasta acordarla con Actividades.
+Tres partes: la lección de autoevaluación, activar o desactivar cuentas desde el panel (ADM-02) y la formación de una actividad (INT-01, B6).
 
 ### Decisiones
 
@@ -964,10 +964,19 @@ Dos partes: la lección de autoevaluación y activar o desactivar cuentas desde 
 - **Editor:** el mismo para el panel y la autoría. La vista previa de revisión muestra las preguntas con su respuesta correcta y la retroalimentación.
 - **Cuentas (ADM-02):** `PATCH /api/admin/usuarios/:id` con `{ estadoCuenta }`. Desactivar cierra las sesiones en la misma transacción y no borra nada. Nadie cambia el estado de su propia cuenta. Se bloquean las dos filas (quien actúa y la cuenta afectada, en orden de id) y, con ellas bloqueadas, se comprueba que quien actúa siga siendo un administrador activo: dos administradores que se desactivan a la vez no dejan la plataforma sin administradores. El inicio de sesión y cada petición ya rechazaban una cuenta desactivada.
 
+- **Formación de una actividad (INT-01):** quien organiza, o un co-organizador con `configurar_actividad`, asigna cursos publicados a **todo el grupo** (hasta 5) o a **una persona** (hasta 5 más por persona), como **requeridos** (se espera que los terminen) o **sugeridos**. La acción nueva `configurar_formacion` vive en la tabla única de capacidades de Actividades, en todas las fases salvo archivada. **No bloquea nada** de la actividad: ni etapas ni calificación.
+  - Quien participa ve en `/actividades/:id/formacion` los cursos del grupo y los suyos ("Para ti"), con su propio estado (sin empezar, en curso, terminado); nunca los asignados a otra persona.
+  - Quien organiza ve, por curso, quién lo terminó y cuándo. Nada más: ni avance dentro del curso, ni respuestas, ni reflexiones. A quien participa se le dice en pantalla.
+  - Fronteras: la tabla es de Formación (`services/formacion/actividad.service.ts`); de Actividades solo se usan `exigirAccion`, `autorizarAccion` y `listarParticipantes`. Todas las escrituras de una actividad se forman detrás de un candado consultivo por actividad, para que dos asignaciones a la vez no repitan un curso ni pasen el límite (su prueba falla sin él).
+  - Un curso que ya es del grupo no se asigna a una persona; asignarlo al grupo absorbe las asignaciones individuales de ese curso. Quitar una asignación no borra el progreso de nadie. Un curso retirado queda como "Ya no disponible".
+  - Sin versiones de curso (VER-01 está fuera), la referencia es al curso y no a una versión concreta.
+  - En la barra de la actividad, "Formación" va en Creación para quien organiza y en Desarrollo para quien participa.
+
 ### Modelo
 
 - `tipo_leccion` agrega `autoevaluacion`; `lecciones_curso.cuestionario` (JSONB, anulable) guarda el cuestionario completo.
 - `resultados_autoevaluacion` (id_inscripcion, id_leccion, intentos, mejor_porcentaje, aprobada, fecha_aprobacion, fecha_ultimo), privado y con borrado en cascada desde la inscripción y la lección.
+- `cursos_de_actividad` (id_asignacion, id_actividad, id_curso, id_membresia nulo para el grupo, requerido, fecha_asignacion), con borrado en cascada desde la actividad, el curso y la membresía.
 
 ### API
 
@@ -975,8 +984,11 @@ Dos partes: la lección de autoevaluación y activar o desactivar cuentas desde 
 | ------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
 | POST   | /api/cursos/:id/lecciones/:idLeccion/autoevaluacion | Con sesión: califica un intento `{ respuestas }` (índice por pregunta) |
 | PATCH  | /api/admin/usuarios/:id                             | Administrador: `{ estadoCuenta: 'activa' \| 'desactivada' }`           |
+| GET    | /api/actividades/:id/formacion                      | Miembro: la formación de la actividad tal como la ve quien consulta    |
+| POST   | /api/actividades/:id/formacion                      | `configurar_formacion`: `{ idCurso, requerido, idMembresia? }`         |
+| PATCH  | /api/actividades/:id/formacion/:idAsignacion        | `configurar_formacion`: `{ requerido }`                                |
+| DELETE | /api/actividades/:id/formacion/:idAsignacion        | `configurar_formacion`: quita la asignación                            |
 
 ### Pendiente
 
-- Integración con actividades (INT-01, B6): por acordar con Actividades.
 - Lecciones con objetivo, desarrollo, recursos de apoyo y actividad de aprendizaje (observaciones del 12 de noviembre).

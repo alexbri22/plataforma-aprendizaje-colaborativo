@@ -1,0 +1,307 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { AppShell } from '../../components/AppShell'
+import { AvisoError, Badge, Button, Card, IconoCargando } from '../../components/ui'
+import type { CursoAsignado, EstadoEnCurso, FormacionDeActividad } from './formacion.api'
+import { formatoFecha } from './formato'
+import { IconoFlecha } from './iconos'
+import { ModalAsignarCurso } from './ModalAsignarCurso'
+import {
+  useCambiarRequerido,
+  useFormacionDeActividad,
+  useQuitarAsignacion,
+} from './useFormacionActividad'
+import styles from './FormacionActividad.module.css'
+
+/*
+ * Formación de una actividad (INT-01, incremento 7;
+ * docs/diseno-desarrollo-formacion.md, nota del incremento 7). Quien
+ * organiza asigna cursos publicados a todo el grupo o a una persona, como
+ * requeridos o sugeridos, y ve quién los terminó; quien participa ve los
+ * suyos con su estado. No bloquea nada de la actividad. Confirmed Green para
+ * "Terminado", como el resto del progreso de Formación.
+ */
+export function PantallaFormacionActividad() {
+  const { id = '' } = useParams<{ id: string }>()
+  const consulta = useFormacionDeActividad(id)
+  const contexto = { idActividad: id, seccion: 'formacion' } as const
+
+  return (
+    <AppShell seccionActiva="actividades" titulo="Formación" contexto={contexto}>
+      <div className={styles.contenido}>
+        {consulta.isPending ? (
+          <div className={styles.estado} role="status" aria-label="Cargando la formación">
+            <IconoCargando size={24} />
+          </div>
+        ) : consulta.isError ? (
+          <AvisoError mensaje={consulta.error.message} />
+        ) : consulta.data.vista === 'organiza' ? (
+          <VistaOrganiza idActividad={id} formacion={consulta.data} />
+        ) : (
+          <VistaParticipa formacion={consulta.data} />
+        )}
+      </div>
+    </AppShell>
+  )
+}
+
+function minutos(c: CursoAsignado['curso']): string {
+  return `${c.numLecciones} ${c.numLecciones === 1 ? 'lección' : 'lecciones'} · ${c.duracionMin} min`
+}
+
+function EtiquetaRequerido({ requerido }: { requerido: boolean }) {
+  return requerido ? (
+    <Badge variant="primary">Requerido</Badge>
+  ) : (
+    <Badge variant="neutral">Sugerido</Badge>
+  )
+}
+
+function TituloCurso({ curso }: { curso: CursoAsignado['curso'] }) {
+  return (
+    <h3 className={styles.titulo}>
+      {curso.disponible ? (
+        <Link to={`/cursos/${curso.idCurso}`}>{curso.titulo}</Link>
+      ) : (
+        curso.titulo
+      )}
+    </h3>
+  )
+}
+
+// ---- Quien organiza ----
+
+function VistaOrganiza({
+  idActividad,
+  formacion,
+}: {
+  idActividad: string
+  formacion: FormacionDeActividad
+}) {
+  const [asignando, setAsignando] = useState(false)
+  const delGrupo = formacion.asignaciones.filter((a) => a.destinatario === null)
+  const individuales = formacion.asignaciones.filter((a) => a.destinatario !== null)
+  const participantes = formacion.participantes ?? []
+
+  return (
+    <>
+      <div className={styles.introduccion}>
+        <p>
+          Asigna cursos del Centro de formación a todo el grupo o a una persona.{' '}
+          <strong>Requerido</strong>: se espera que lo termine. <strong>Sugerido</strong>: es
+          opcional. Ninguno bloquea las etapas de la actividad.
+        </p>
+        <p className={styles.nota}>
+          Aquí ves quién terminó cada curso y cuándo; nada de lo que cada persona hace dentro del
+          curso.
+        </p>
+        {formacion.puedeConfigurar ? (
+          <div>
+            <Button onClick={() => setAsignando(true)}>Asignar un curso</Button>
+          </div>
+        ) : null}
+      </div>
+
+      <section className={styles.seccion} aria-labelledby="titulo-grupo">
+        <h2 id="titulo-grupo" className={styles.tituloSeccion}>
+          Para todo el grupo
+        </h2>
+        {delGrupo.length === 0 ? (
+          <p className={styles.nota}>Todavía no hay cursos para todo el grupo.</p>
+        ) : (
+          <ul className={styles.lista}>
+            {delGrupo.map((a) => (
+              <li key={a.idAsignacion}>
+                <TarjetaOrganiza
+                  idActividad={idActividad}
+                  asignacion={a}
+                  puedeConfigurar={formacion.puedeConfigurar}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className={styles.seccion} aria-labelledby="titulo-individuales">
+        <h2 id="titulo-individuales" className={styles.tituloSeccion}>
+          Para una persona
+        </h2>
+        <p className={styles.nota}>Solo la persona a quien se asigna lo ve en su actividad.</p>
+        {individuales.length === 0 ? (
+          <p className={styles.nota}>Todavía no hay cursos asignados a una sola persona.</p>
+        ) : (
+          <ul className={styles.lista}>
+            {individuales.map((a) => (
+              <li key={a.idAsignacion}>
+                <TarjetaOrganiza
+                  idActividad={idActividad}
+                  asignacion={a}
+                  puedeConfigurar={formacion.puedeConfigurar}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {asignando ? (
+        <ModalAsignarCurso
+          idActividad={idActividad}
+          participantes={participantes}
+          idsDelGrupo={new Set(delGrupo.map((a) => a.curso.idCurso))}
+          onCerrar={() => setAsignando(false)}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function TarjetaOrganiza({
+  idActividad,
+  asignacion: a,
+  puedeConfigurar,
+}: {
+  idActividad: string
+  asignacion: CursoAsignado
+  puedeConfigurar: boolean
+}) {
+  const cambiar = useCambiarRequerido(idActividad)
+  const quitar = useQuitarAsignacion(idActividad)
+  const avance = a.avance ?? []
+  const terminaron = avance.filter((p) => p.fechaFinalizacion !== null).length
+  const ocupado = cambiar.isPending || quitar.isPending
+
+  return (
+    <Card className={styles.tarjeta}>
+      <div className={styles.meta}>
+        <span className={styles.insignias}>
+          <EtiquetaRequerido requerido={a.requerido} />
+          {a.curso.disponible ? null : <Badge variant="warning">Ya no disponible</Badge>}
+        </span>
+        <span>{minutos(a.curso)}</span>
+      </div>
+      <TituloCurso curso={a.curso} />
+      {a.destinatario ? <p className={styles.nota}>Para {a.destinatario.nombre}</p> : null}
+
+      <details className={styles.avance}>
+        <summary>
+          {avance.length === 0
+            ? 'Todavía no hay participantes'
+            : `${terminaron} de ${avance.length} ${avance.length === 1 ? 'lo terminó' : 'lo terminaron'}`}
+        </summary>
+        <ul className={styles.personas}>
+          {avance.map((p) => (
+            <li key={p.idMembresia}>
+              <span>{p.nombre}</span>
+              {p.fechaFinalizacion ? (
+                <span className={styles.terminado}>
+                  Terminó el {formatoFecha(p.fechaFinalizacion)}
+                </span>
+              ) : (
+                <span className={styles.nota}>Pendiente</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+
+      {cambiar.isError || quitar.isError ? (
+        <AvisoError mensaje={(cambiar.error ?? quitar.error)?.message ?? ''} />
+      ) : null}
+
+      {puedeConfigurar ? (
+        <div className={styles.accionesTarjeta}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={ocupado}
+            onClick={() =>
+              cambiar.mutate({ idAsignacion: a.idAsignacion, requerido: !a.requerido })
+            }
+          >
+            {a.requerido ? 'Cambiar a sugerido' : 'Cambiar a requerido'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={ocupado}
+            aria-label={`Quitar «${a.curso.titulo}»${a.destinatario ? ` de ${a.destinatario.nombre}` : ''}`}
+            onClick={() => quitar.mutate(a.idAsignacion)}
+          >
+            Quitar
+          </Button>
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
+// ---- Quien participa ----
+
+const ETIQUETAS_ESTADO: Record<EstadoEnCurso, string> = {
+  sin_empezar: 'Sin empezar',
+  en_curso: 'En curso',
+  terminado: 'Terminado',
+}
+
+function VistaParticipa({ formacion }: { formacion: FormacionDeActividad }) {
+  return (
+    <>
+      <div className={styles.introduccion}>
+        <p>
+          Los cursos que quien organiza te pide (<strong>requeridos</strong>) o te recomienda (
+          <strong>sugeridos</strong>) para esta actividad.
+        </p>
+        <p className={styles.nota}>
+          Quien organiza ve si terminaste estos cursos y cuándo; no tus respuestas ni tus
+          reflexiones.
+        </p>
+      </div>
+
+      {formacion.asignaciones.length === 0 ? (
+        <p className={styles.nota}>Esta actividad todavía no tiene cursos para ti.</p>
+      ) : (
+        <ul className={styles.lista} aria-label="Mis cursos de la actividad">
+          {formacion.asignaciones.map((a) => (
+            <li key={a.idAsignacion}>
+              <Card className={styles.tarjeta}>
+                <div className={styles.meta}>
+                  <span className={styles.insignias}>
+                    <EtiquetaRequerido requerido={a.requerido} />
+                    {a.destinatario ? <Badge variant="neutral">Para ti</Badge> : null}
+                    {a.miEstado === 'terminado' ? (
+                      <Badge variant="success">
+                        <span aria-hidden="true">✓ </span>Terminado
+                      </Badge>
+                    ) : a.miEstado ? (
+                      <Badge variant="neutral">{ETIQUETAS_ESTADO[a.miEstado]}</Badge>
+                    ) : null}
+                  </span>
+                  <span>{minutos(a.curso)}</span>
+                </div>
+                <TituloCurso curso={a.curso} />
+                {a.curso.resumen ? <p className={styles.nota}>{a.curso.resumen}</p> : null}
+                <div className={styles.accionesTarjeta}>
+                  {a.curso.disponible ? (
+                    <Link to={`/cursos/${a.curso.idCurso}`} className={styles.enlace}>
+                      {a.miEstado === 'en_curso'
+                        ? 'Continuar'
+                        : a.miEstado === 'terminado'
+                          ? 'Ver el curso'
+                          : 'Ir al curso'}{' '}
+                      <IconoFlecha className={styles.flecha} />
+                      <span className={styles.srOnly}>: {a.curso.titulo}</span>
+                    </Link>
+                  ) : (
+                    <span className={styles.nota}>Este curso ya no está disponible.</span>
+                  )}
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}

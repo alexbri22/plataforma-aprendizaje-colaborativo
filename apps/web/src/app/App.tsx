@@ -41,6 +41,7 @@ import {
   PantallaPropuestaRecurso,
   PantallaRecurso,
   PantallaRecursos,
+  PantallaFormacionActividad,
   PantallaMisDiplomas,
   PantallaPlantillas,
   PantallaRuta,
@@ -299,6 +300,15 @@ export function App() {
               element={
                 <RutaProtegida>
                   <PantallaMiFormacion />
+                </RutaProtegida>
+              }
+            />
+            {/* Formación de la actividad (INT-01, incremento 7 de Formación). */}
+            <Route
+              path="/actividades/:id/formacion"
+              element={
+                <RutaProtegida>
+                  <PantallaFormacionActividad />
                 </RutaProtegida>
               }
             />

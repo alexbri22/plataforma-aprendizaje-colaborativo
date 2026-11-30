@@ -1275,3 +1275,88 @@ export async function decidirRevision(
   )
   return estatus
 }
+
+// ---- Formación de una actividad (INT-01, incremento 7) ----
+
+export type EstadoEnCurso = 'sin_empezar' | 'en_curso' | 'terminado'
+
+export interface CursoAsignado {
+  idAsignacion: string
+  requerido: boolean
+  fechaAsignacion: string
+  /** Null: para todo el grupo. */
+  destinatario: { idMembresia: string; nombre: string } | null
+  curso: {
+    idCurso: string
+    titulo: string
+    resumen: string
+    duracionMin: number
+    numLecciones: number
+    /** False si el curso se retiró del catálogo. */
+    disponible: boolean
+  }
+  /** Solo para quien participa: su propio estado. */
+  miEstado?: EstadoEnCurso
+  /** Solo para quien organiza: quién lo terminó y cuándo, nada más. */
+  avance?: { idMembresia: string; nombre: string; fechaFinalizacion: string | null }[]
+}
+
+export interface FormacionDeActividad {
+  vista: 'organiza' | 'participa'
+  puedeConfigurar: boolean
+  asignaciones: CursoAsignado[]
+  /** Solo para quien organiza: a quién se le puede asignar un curso. */
+  participantes?: { idMembresia: string; nombre: string }[]
+}
+
+export interface DatosAsignacion {
+  idCurso: string
+  requerido: boolean
+  /** Null: para todo el grupo. */
+  idMembresia: string | null
+}
+
+function rutaFormacionActividad(idActividad: string): string {
+  return `/api/actividades/${encodeURIComponent(idActividad)}/formacion`
+}
+
+export function obtenerFormacionDeActividad(idActividad: string): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    rutaFormacionActividad(idActividad),
+    'No pudimos cargar los cursos de la actividad. Intenta de nuevo.',
+  )
+}
+
+export function asignarCursoActividad(
+  idActividad: string,
+  datos: DatosAsignacion,
+): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    rutaFormacionActividad(idActividad),
+    'No pudimos asignar el curso. Intenta de nuevo.',
+    json('POST', datos),
+  )
+}
+
+export function cambiarRequeridoActividad(
+  idActividad: string,
+  idAsignacion: string,
+  requerido: boolean,
+): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    `${rutaFormacionActividad(idActividad)}/${encodeURIComponent(idAsignacion)}`,
+    'No pudimos cambiar el curso. Intenta de nuevo.',
+    json('PATCH', { requerido }),
+  )
+}
+
+export function quitarAsignacionActividad(
+  idActividad: string,
+  idAsignacion: string,
+): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    `${rutaFormacionActividad(idActividad)}/${encodeURIComponent(idAsignacion)}`,
+    'No pudimos quitar el curso. Intenta de nuevo.',
+    { method: 'DELETE' },
+  )
+}

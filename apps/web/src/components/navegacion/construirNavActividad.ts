@@ -36,6 +36,8 @@ export type SeccionActividad =
   | 'bitacora'
   | 'bitacoras'
   | 'bitacora-integrante'
+  // Formación de la actividad (INT-01, incremento 7 de Formación).
+  | 'formacion'
 
 /** Dónde está la persona: dentro de una actividad, o dentro de un equipo
  * (que cuelga de una actividad). */
@@ -321,6 +323,14 @@ export function construirNavActividad({
                     ),
                   ]
                 : []),
+              // Los cursos que quien organiza asigna al grupo o a una persona
+              // (INT-01); se configura junto con la planeación.
+              item(
+                'formacion',
+                'Formación',
+                `/actividades/${id}/formacion`,
+                seccion === 'formacion',
+              ),
               item(
                 'inscripcion',
                 'Inscripción',
@@ -411,6 +421,8 @@ export function construirNavActividad({
   }
   const autogestionada = actividad.configuracion?.formacion_equipos !== 'manual'
   desarrollo.push(
+    // Los cursos que le asignaron: al grupo o solo a esta persona (INT-01).
+    item('formacion', 'Formación', `/actividades/${id}/formacion`, seccion === 'formacion'),
     item('operacion', 'Operación de la planeación', operacion, seccion === 'operacion'),
     item('equipos', 'Equipos', equipos, seccionPropia === 'equipos'),
     // La retroalimentación que ha recibido su equipo; su calificación se

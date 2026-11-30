@@ -284,6 +284,8 @@ model Actividad {
   equipos          Equipo[]
   componentes      ComponenteCalificacion[]
   eventosHistorial Historial[]
+  // Formación de la actividad (INT-01, incremento 7 de Formación).
+  cursosAsignados  CursoDeActividad[]
 
   @@map("actividades")
 }
@@ -314,6 +316,8 @@ model Membresia {
   puntajesCapturados    PuntajeCapturado[]      @relation("puntajeCapturado")
   publicaciones         PublicacionProyecto[]
   comentarios           Comentario[]
+  // Cursos asignados solo a esta persona (INT-01).
+  cursosAsignados       CursoDeActividad[]
 
   @@unique([idActividad, idUsuario])
   @@map("membresias")
@@ -785,6 +789,7 @@ model Curso {
   lecciones     LeccionCurso[]
   inscripciones InscripcionCurso[]
   rutas         CursoRuta[]
+  actividades   CursoDeActividad[]
 
   @@index([estatus, orden])
   @@index([idUsuarioAutor, origen])
@@ -1259,4 +1264,31 @@ model RevisionContenido {
 
   @@index([tipoContenido, idContenido, fecha])
   @@map("revisiones_contenido")
+}
+
+// Formación de una actividad (INT-01, incremento 7 de Formación): un curso
+// publicado que quien organiza asigna, como requerido o sugerido, a todo el
+// grupo (id_membresia nulo) o a un solo participante. Es de Formación: la
+// lee y escribe services/formacion/actividad.service.ts, que pide a
+// Actividades la autorización (exigirAccion) y los participantes
+// (listarParticipantes) en lugar de leer sus tablas. Nunca bloquea nada de la
+// actividad. Que un curso no se repita para el mismo destinatario lo
+// garantiza el servicio con la actividad bloqueada.
+model CursoDeActividad {
+  idAsignacion    String   @id @default(uuid()) @map("id_asignacion")
+  idActividad     String   @map("id_actividad")
+  idCurso         String   @map("id_curso")
+  // Nulo: para todo el grupo. Con valor: solo para ese participante.
+  idMembresia     String?  @map("id_membresia")
+  requerido       Boolean  @default(true)
+  fechaAsignacion DateTime @default(now()) @map("fecha_asignacion")
+
+  actividad Actividad  @relation(fields: [idActividad], references: [idActividad], onDelete: Cascade)
+  curso     Curso      @relation(fields: [idCurso], references: [idCurso], onDelete: Cascade)
+  membresia Membresia? @relation(fields: [idMembresia], references: [idMembresia], onDelete: Cascade)
+
+  @@index([idActividad])
+  @@index([idCurso])
+  @@index([idMembresia])
+  @@map("cursos_de_actividad")
 }

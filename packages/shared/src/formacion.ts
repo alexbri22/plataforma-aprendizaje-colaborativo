@@ -379,6 +379,12 @@ export const LIMITES_AUTOEVALUACION = {
   retroalimentacion: 400,
 } as const
 
+// ---- Formación de una actividad (INT-01, incremento 7) ----
+
+/** Cuántos cursos puede asignar una actividad: a todo el grupo, y a cada
+ * participante además de esos. */
+export const MAX_CURSOS_ACTIVIDAD = { paraTodos: 5, porParticipante: 5 } as const
+
 /** Porcentaje de aciertos, hacia abajo: 100 solo con todo bien. */
 export function porcentajeAciertos(aciertos: number, total: number): number {
   return total === 0 ? 0 : Math.floor((aciertos * 100) / total)

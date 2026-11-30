@@ -80,6 +80,8 @@ const PERMISO_REQUERIDO_POR_ACCION: Readonly<Record<AccionActividad, PermisoCoor
     // Como escribir_bitacora: la decide ACCIONES_EXCLUSIVAS_DE_PARTICIPANTE.
     responder_instrumento: null,
     capturar_puntaje: 'calificar_y_comentar',
+    // Asignar cursos a la actividad es configurarla (INT-01).
+    configurar_formacion: 'configurar_actividad',
   }
 
 // Acciones abiertas además a los participantes, sobre sí mismos (elegir
@@ -191,6 +193,15 @@ const FASES_POR_ACCION: Readonly<Record<AccionActividad, readonly EstadoActivida
   // (nucleo §10.3, "Modificación posterior").
   capturar_puntaje: ['desarrollo', 'cierre'],
   configurar_calificacion: [
+    'configuracion',
+    'inscripcion',
+    'formacion_equipos',
+    'desarrollo',
+    'cierre',
+  ],
+  // Formación de la actividad (INT-01): en cualquier fase hasta que se
+  // archive. Nunca bloquea otra acción, así que no depende de la fase.
+  configurar_formacion: [
     'configuracion',
     'inscripcion',
     'formacion_equipos',
