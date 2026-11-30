@@ -746,6 +746,8 @@ enum TipoLeccion {
   lectura
   practica
   reflexion
+  // Incremento 7: un cuestionario que hay que aprobar.
+  autoevaluacion
 
   @@map("tipo_leccion")
 }
@@ -797,20 +799,26 @@ model Curso {
 // La unicidad (curso, orden) obliga a reordenar en dos pasos dentro de una
 // transacción (ver reordenarLecciones en cursos.service.ts).
 model LeccionCurso {
-  idLeccion   String      @id @default(uuid()) @map("id_leccion")
-  idCurso     String      @map("id_curso")
-  orden       Int
-  titulo      String      @default("")
-  tipo        TipoLeccion
-  idRecurso   String?     @map("id_recurso")
-  contenido   String      @default("")
-  obligatoria Boolean     @default(true)
-  duracionMin Int?        @map("duracion_min")
+  idLeccion    String      @id @default(uuid()) @map("id_leccion")
+  idCurso      String      @map("id_curso")
+  orden        Int
+  titulo       String      @default("")
+  tipo         TipoLeccion
+  idRecurso    String?     @map("id_recurso")
+  contenido    String      @default("")
+  obligatoria  Boolean     @default(true)
+  duracionMin  Int?        @map("duracion_min")
+  // Solo en una lección de autoevaluación: { minimoAprobatorio, preguntas },
+  // con la opción correcta y la retroalimentación de cada pregunta
+  // (CuestionarioAutoevaluacion en packages/shared). Nunca sale entero hacia
+  // quien responde.
+  cuestionario Json?
 
-  curso       Curso                @relation(fields: [idCurso], references: [idCurso], onDelete: Cascade)
-  recurso     RecursoFormativo?    @relation(fields: [idRecurso], references: [idRecurso], onDelete: Restrict)
+  curso       Curso                     @relation(fields: [idCurso], references: [idCurso], onDelete: Cascade)
+  recurso     RecursoFormativo?         @relation(fields: [idRecurso], references: [idRecurso], onDelete: Restrict)
   progresos   ProgresoLeccion[]
   reflexiones ReflexionFormativa[]
+  resultados  ResultadoAutoevaluacion[]
 
   @@unique([idCurso, orden])
   @@index([idRecurso])
@@ -1020,12 +1028,13 @@ model InscripcionCurso {
   // Para "Continúa aprendiendo": el curso que se tocó más recientemente.
   fechaUltimaActividad DateTime  @default(now()) @map("fecha_ultima_actividad")
 
-  usuario     Usuario              @relation(fields: [idUsuario], references: [idUsuario], onDelete: Cascade)
+  usuario     Usuario                   @relation(fields: [idUsuario], references: [idUsuario], onDelete: Cascade)
   // RESTRICT: un curso con inscripciones no se elimina, solo se retira, para
   // no borrar el progreso de nadie.
-  curso       Curso                @relation(fields: [idCurso], references: [idCurso], onDelete: Restrict)
+  curso       Curso                     @relation(fields: [idCurso], references: [idCurso], onDelete: Restrict)
   progresos   ProgresoLeccion[]
   reflexiones ReflexionFormativa[]
+  resultados  ResultadoAutoevaluacion[]
 
   @@unique([idUsuario, idCurso])
   @@index([idCurso])
@@ -1061,6 +1070,27 @@ model ReflexionFormativa {
   @@id([idInscripcion, idLeccion])
   @@index([idLeccion])
   @@map("reflexiones_formativas")
+}
+
+// Resultado de una persona en una lección de autoevaluación (incremento 7).
+// Privado, como la reflexión: solo lo ve la persona. Se guarda el mejor
+// porcentaje y si alguna vez aprobó; aprobar deja la lección completada
+// (progreso_leccion) y eso ya no se pierde aunque un intento posterior baje.
+model ResultadoAutoevaluacion {
+  idInscripcion   String    @map("id_inscripcion")
+  idLeccion       String    @map("id_leccion")
+  intentos        Int       @default(0)
+  mejorPorcentaje Int       @default(0) @map("mejor_porcentaje")
+  aprobada        Boolean   @default(false)
+  fechaAprobacion DateTime? @map("fecha_aprobacion")
+  fechaUltimo     DateTime  @default(now()) @map("fecha_ultimo")
+
+  inscripcion InscripcionCurso @relation(fields: [idInscripcion], references: [idInscripcion], onDelete: Cascade)
+  leccion     LeccionCurso     @relation(fields: [idLeccion], references: [idLeccion], onDelete: Cascade)
+
+  @@id([idInscripcion, idLeccion])
+  @@index([idLeccion])
+  @@map("resultados_autoevaluacion")
 }
 
 // Biblioteca personal: guardar no inicia un curso ni genera medición.

@@ -1,23 +1,40 @@
 import { Router } from 'express'
 import { exigirAdministrador } from '../middleware/sesion.js'
-import { listarUsuarios, restablecerContrasena } from '../services/cuentas/admin.service.js'
+import type { UsuarioPublico } from '../services/cuentas/cuentas.service.js'
+import {
+  cambiarEstadoCuenta,
+  listarUsuarios,
+  restablecerContrasena,
+} from '../services/cuentas/admin.service.js'
 import {
   aprobarSolicitud,
   listarSolicitudesPendientes,
   rechazarSolicitud,
 } from '../services/cuentas/solicitudesNombre.service.js'
-import { validarNuevaContrasena, validarRechazoSolicitud } from '../services/cuentas/validacion.js'
+import {
+  validarEstadoCuenta,
+  validarNuevaContrasena,
+  validarRechazoSolicitud,
+} from '../services/cuentas/validacion.js'
 
-// Panel de administración (docs/diseno-desarrollo-nucleo.md §6.5). Solo las
-// dos operaciones en alcance: listar cuentas y restablecer contraseña. La
-// activación/desactivación (PATCH /api/admin/usuarios/{id}) queda documentada
-// pero fuera de este incremento.
+// Panel de administración (docs/diseno-desarrollo-nucleo.md §6.5): listar
+// cuentas, restablecer contraseña y activar o desactivar una cuenta (ADM-02,
+// incremento 7 de Formación).
 export const adminRouter = Router()
 
 // GET /api/admin/usuarios: lista de cuentas con su estado.
 adminRouter.get('/usuarios', exigirAdministrador, async (_req, res) => {
   const usuarios = await listarUsuarios()
   res.status(200).json({ usuarios })
+})
+
+// PATCH /api/admin/usuarios/:id: { estadoCuenta: 'activa' | 'desactivada' }.
+// Desactivar cierra las sesiones de esa cuenta; nadie cambia la suya.
+adminRouter.patch('/usuarios/:id', exigirAdministrador, async (req, res) => {
+  const { estadoCuenta } = validarEstadoCuenta(req.body)
+  const actor = req.actor as UsuarioPublico
+  const usuario = await cambiarEstadoCuenta(actor.idUsuario, req.params.id as string, estadoCuenta)
+  res.status(200).json({ usuario })
 })
 
 // POST /api/admin/usuarios/:id/contrasena: restablece la contraseña y cierra

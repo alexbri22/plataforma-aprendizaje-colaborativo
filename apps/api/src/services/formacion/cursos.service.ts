@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import {
   ETIQUETAS_TIPO_LECCION,
   MAX_LECCIONES_CURSO,
@@ -6,6 +6,8 @@ import {
   normalizarBusqueda,
   textoDeBusquedaCatalogo,
   type AreaHabilidad,
+  type CuestionarioAutoevaluacion,
+  type CuestionarioParaResponder,
   type ElementoColaboracion,
   type EstatusCurso,
   type EstatusRecurso,
@@ -81,6 +83,9 @@ export interface LeccionAdmin {
   duracionMin: number | null
   duracionEfectivaMin: number | null
   recurso: RecursoDeLeccion | null
+  /** Solo en una autoevaluación, con la opción correcta: lo ve quien arma el
+   * curso (administrador o autor) y quien lo revisa. */
+  cuestionario: CuestionarioAutoevaluacion | null
 }
 
 export interface ResumenCursoAdmin {
@@ -154,7 +159,7 @@ const INCLUIR_INDICE = {
   autor: { select: { nombre: true, apellidoPaterno: true } },
   lecciones: {
     orderBy: { orden: 'asc' },
-    omit: { contenido: true },
+    omit: { contenido: true, cuestionario: true },
     include: { recurso: { select: SELECT_RECURSO_DE_LECCION } },
   },
 } satisfies Prisma.CursoInclude
@@ -187,7 +192,34 @@ function aLeccion(fila: FilaLeccion): LeccionAdmin {
     duracionMin: fila.duracionMin,
     duracionEfectivaMin: duracionDe(fila),
     recurso: fila.recurso,
+    cuestionario: cuestionarioDe(fila.cuestionario),
   }
+}
+
+/** El JSON guardado, con la forma que ya validó cursos.validacion.ts. */
+export function cuestionarioDe(valor: Prisma.JsonValue | null): CuestionarioAutoevaluacion | null {
+  return valor && typeof valor === 'object'
+    ? (valor as unknown as CuestionarioAutoevaluacion)
+    : null
+}
+
+/** Lo que ve quien responde: las preguntas y sus opciones, sin la correcta ni
+ * la retroalimentación (llegan al calificar, ver progreso.service.ts). */
+function paraResponder(c: CuestionarioAutoevaluacion): CuestionarioParaResponder {
+  return {
+    minimoAprobatorio: c.minimoAprobatorio,
+    preguntas: c.preguntas.map((p) => ({
+      enunciado: p.enunciado,
+      opciones: p.opciones.map((o) => ({ texto: o.texto })),
+    })),
+  }
+}
+
+/** Para escribir la columna: Prisma pide JsonNull en lugar de null. */
+function columnaCuestionario(
+  c: CuestionarioAutoevaluacion | null,
+): Prisma.InputJsonValue | typeof Prisma.JsonNull {
+  return c ? (c as unknown as Prisma.InputJsonValue) : Prisma.JsonNull
 }
 
 function aResumen(fila: FilaResumen): ResumenCursoAdmin {
@@ -292,6 +324,11 @@ function validarPublicable(
       const seExige = recursosAExigir === 'todos' || recursosAExigir.includes(l.idLeccion)
       if (seExige && l.recurso?.estatus !== 'publicado') {
         detalle[clave] = 'El recurso de esta lección no está publicado.'
+      }
+    } else if (l.tipo === 'autoevaluacion') {
+      // Las instrucciones son opcionales; las preguntas, no.
+      if (!l.titulo || l.duracionMin === null || !cuestionarioDe(l.cuestionario)) {
+        detalle[clave] = 'La autoevaluación necesita título, duración y sus preguntas.'
       }
     } else if (!l.titulo || !l.contenido || l.duracionMin === null) {
       detalle[clave] = 'La lección necesita título, contenido y duración.'
@@ -590,7 +627,7 @@ export async function eliminarCurso(idCurso: string, acceso: Acceso = ADMIN): Pr
 
 // ---- Lecciones ----
 
-type LeccionCombinada = Pick<DatosLeccion, 'tipo' | 'idRecurso' | 'titulo'>
+type LeccionCombinada = Pick<DatosLeccion, 'tipo' | 'idRecurso' | 'titulo' | 'cuestionario'>
 
 /** Reglas de una lección que no dependen del estatus del curso: la de
  * recurso apunta a un recurso que existe; la propia no apunta a ninguno y
@@ -623,6 +660,9 @@ async function validarLeccion(
   const detalle: Record<string, string> = {}
   if (l.idRecurso) detalle.idRecurso = 'Solo una lección de recurso apunta a la biblioteca.'
   if (!l.titulo) detalle.titulo = 'La lección necesita un título.'
+  if (l.tipo === 'autoevaluacion' && !l.cuestionario) {
+    detalle.cuestionario = 'La autoevaluación necesita sus preguntas.'
+  }
   if (Object.keys(detalle).length > 0) throw new ErrorValidacion(detalle)
 }
 
@@ -651,10 +691,13 @@ export async function agregarLeccion(
       })
     }
 
+    const tipo = datos.tipo as TipoLeccion
     const leccion = {
-      tipo: datos.tipo as TipoLeccion,
+      tipo,
       idRecurso: datos.idRecurso ?? null,
       titulo: datos.titulo ?? '',
+      // Solo una autoevaluación guarda cuestionario.
+      cuestionario: tipo === 'autoevaluacion' ? (datos.cuestionario ?? null) : null,
     }
     await validarLeccion(tx, leccion, acceso)
 
@@ -668,6 +711,7 @@ export async function agregarLeccion(
         contenido: datos.contenido ?? '',
         obligatoria: datos.obligatoria ?? true,
         duracionMin: datos.duracionMin ?? null,
+        cuestionario: columnaCuestionario(leccion.cuestionario),
       },
       select: { idLeccion: true },
     })
@@ -686,10 +730,19 @@ export async function actualizarLeccion(
     const actual = await tx.leccionCurso.findFirst({ where: { idLeccion, idCurso } })
     if (!actual) throw new ErrorLeccionNoEncontrada()
 
+    const tipo = cambios.tipo ?? actual.tipo
     const final = {
-      tipo: cambios.tipo ?? actual.tipo,
+      tipo,
       idRecurso: cambios.idRecurso !== undefined ? cambios.idRecurso : actual.idRecurso,
       titulo: cambios.titulo ?? actual.titulo,
+      // Solo una autoevaluación guarda cuestionario: cambiar a otro tipo lo
+      // descarta.
+      cuestionario:
+        tipo !== 'autoevaluacion'
+          ? null
+          : cambios.cuestionario !== undefined
+            ? cambios.cuestionario
+            : cuestionarioDe(actual.cuestionario),
     }
     // Al cambiar a una lección propia, el recurso deja de aplicar.
     if (cambios.tipo && cambios.tipo !== 'recurso' && cambios.idRecurso === undefined) {
@@ -699,7 +752,11 @@ export async function actualizarLeccion(
 
     await tx.leccionCurso.update({
       where: { idLeccion },
-      data: { ...cambios, idRecurso: final.idRecurso },
+      data: {
+        ...cambios,
+        idRecurso: final.idRecurso,
+        cuestionario: columnaCuestionario(final.cuestionario),
+      },
     })
     return cerrarCambioDeLecciones(tx, idCurso, idLeccion)
   })
@@ -783,6 +840,8 @@ export interface CursoPublico extends ResumenCursoPublico {
 
 export interface LeccionPublica extends LeccionEnIndice {
   contenido: string
+  /** Solo en una autoevaluación: las preguntas sin la respuesta correcta. */
+  cuestionario: CuestionarioParaResponder | null
   recurso: RecursoPublico | null
   anterior: { idLeccion: string; titulo: string } | null
   siguiente: { idLeccion: string; titulo: string } | null
@@ -883,17 +942,19 @@ export async function obtenerLeccionPublica(
 
   const fila = curso.lecciones[posicion]
   const indice = aIndice(fila)
-  // El contenido se pide aparte y solo de esta lección.
-  const { contenido } = await prisma.leccionCurso.findUniqueOrThrow({
+  // El contenido y el cuestionario se piden aparte y solo de esta lección.
+  const { contenido, cuestionario } = await prisma.leccionCurso.findUniqueOrThrow({
     where: { idLeccion },
-    select: { contenido: true },
+    select: { contenido: true, cuestionario: true },
   })
+  const preguntas = fila.tipo === 'autoevaluacion' ? cuestionarioDe(cuestionario) : null
   const vecina = (l: LeccionDeIndice | undefined) =>
     l ? { idLeccion: l.idLeccion, titulo: aIndice(l).titulo } : null
 
   return {
     ...indice,
     contenido,
+    cuestionario: preguntas ? paraResponder(preguntas) : null,
     recurso:
       indice.disponible && fila.idRecurso ? await obtenerRecursoPublicado(fila.idRecurso) : null,
     anterior: vecina(curso.lecciones[posicion - 1]),

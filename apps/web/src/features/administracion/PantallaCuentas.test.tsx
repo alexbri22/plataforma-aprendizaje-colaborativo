@@ -3,10 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { obtenerSesionActual } from '../cuentas/api'
 import { PantallaCuentas } from './PantallaCuentas'
 import {
   ErrorAdmin,
   aprobarSolicitudNombre,
+  cambiarEstadoCuenta,
   listarCuentas,
   listarSolicitudesNombre,
   rechazarSolicitudNombre,
@@ -20,6 +22,7 @@ vi.mock('./api', async () => {
   return {
     ...real,
     listarCuentas: vi.fn(),
+    cambiarEstadoCuenta: vi.fn(),
     restablecerContrasena: vi.fn(),
     listarSolicitudesNombre: vi.fn(),
     aprobarSolicitudNombre: vi.fn(),
@@ -84,6 +87,7 @@ describe('PantallaCuentas', () => {
     vi.mocked(listarSolicitudesNombre).mockReset().mockResolvedValue([])
     vi.mocked(aprobarSolicitudNombre).mockReset()
     vi.mocked(rechazarSolicitudNombre).mockReset()
+    vi.mocked(cambiarEstadoCuenta).mockReset()
   })
 
   it('sin solicitudes de cambio de nombre no muestra la sección', async () => {
@@ -233,5 +237,87 @@ describe('PantallaCuentas', () => {
     expect(await within(dialogo).findByText('Las contraseñas no coinciden.')).toBeInTheDocument()
 
     expect(restablecerContrasena).not.toHaveBeenCalled()
+  })
+
+  // ADM-02 (incremento 7 de Formación).
+  describe('activar y desactivar cuentas', () => {
+    it('desactivar pide confirmación, explica el efecto y vuelve a cargar la tabla', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
+      vi.mocked(cambiarEstadoCuenta).mockResolvedValue({
+        ...CUENTA_ACTIVA,
+        estadoCuenta: 'desactivada',
+      })
+      renderPantalla()
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Desactivar la cuenta de Ada Lovelace Byron' }),
+      )
+      const dialogo = screen.getByRole('dialog', { name: 'Desactivar cuenta' })
+      expect(within(dialogo).getByText(/No se borra nada/)).toBeInTheDocument()
+      expect(cambiarEstadoCuenta).not.toHaveBeenCalled()
+
+      await user.click(within(dialogo).getByRole('button', { name: 'Sí, desactivar' }))
+      expect(cambiarEstadoCuenta).toHaveBeenCalledWith('u1', 'desactivada')
+      expect(await within(dialogo).findByText('Cuenta desactivada.')).toBeInTheDocument()
+      await waitFor(() => expect(listarCuentas).toHaveBeenCalledTimes(2))
+    })
+
+    it('una cuenta desactivada se puede activar', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_DESACTIVADA])
+      vi.mocked(cambiarEstadoCuenta).mockResolvedValue({
+        ...CUENTA_DESACTIVADA,
+        estadoCuenta: 'activa',
+      })
+      renderPantalla()
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Activar la cuenta de Alan Turing Mathison' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Sí, activar' }))
+      expect(cambiarEstadoCuenta).toHaveBeenCalledWith('u2', 'activa')
+    })
+
+    it('si falla, lo dice sin cerrar el diálogo', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
+      vi.mocked(cambiarEstadoCuenta).mockRejectedValue(
+        new ErrorAdmin('Tu cuenta ya no puede administrar cuentas.'),
+      )
+      renderPantalla()
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Desactivar la cuenta de Ada Lovelace Byron' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Sí, desactivar' }))
+      expect(
+        await screen.findByText('Tu cuenta ya no puede administrar cuentas.'),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Desactivar cuenta' })).toBeInTheDocument()
+    })
+
+    it('la propia cuenta no ofrece desactivarse', async () => {
+      vi.mocked(obtenerSesionActual).mockResolvedValueOnce({
+        idUsuario: 'u1',
+        nombre: 'Ada',
+        apellidoPaterno: 'Lovelace',
+        apellidoMaterno: 'Byron',
+        correo: 'ada@ejemplo.com',
+        tipoCuenta: 'administrador',
+        fotoUrl: null,
+      })
+      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA, CUENTA_DESACTIVADA])
+      renderPantalla()
+
+      expect(
+        await screen.findByRole('button', { name: 'Activar la cuenta de Alan Turing Mathison' }),
+      ).toBeInTheDocument()
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Desactivar la cuenta de Ada Lovelace Byron' }),
+        ).not.toBeInTheDocument(),
+      )
+    })
   })
 })

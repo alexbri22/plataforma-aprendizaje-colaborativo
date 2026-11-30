@@ -251,3 +251,12 @@ export function validarRechazoSolicitud(cuerpo: unknown): { motivo: string | nul
   }
   return { motivo: motivo || null }
 }
+
+/** PATCH /api/admin/usuarios/:id (ADM-02): solo el estado de la cuenta. */
+export function validarEstadoCuenta(cuerpo: unknown): { estadoCuenta: 'activa' | 'desactivada' } {
+  const datos = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as Record<string, unknown>
+  if (datos.estadoCuenta !== 'activa' && datos.estadoCuenta !== 'desactivada') {
+    throw new ErrorValidacion({ estadoCuenta: 'El estado debe ser «activa» o «desactivada».' })
+  }
+  return { estadoCuenta: datos.estadoCuenta }
+}

@@ -2,12 +2,14 @@ import {
   DURACION_MAXIMA_RECURSO_MIN,
   LARGO_MAXIMO_CURSO,
   LARGO_MAXIMO_LECCION,
+  LIMITES_AUTOEVALUACION,
   esAreaHabilidad,
   esElementoColaboracion,
   esEstatusEditorial,
   esNivelCurso,
   esTipoLeccion,
   type AreaHabilidad,
+  type CuestionarioAutoevaluacion,
   type ElementoColaboracion,
   type EstatusCurso,
   type NivelCurso,
@@ -49,6 +51,8 @@ export interface DatosLeccion {
   contenido: string
   obligatoria: boolean
   duracionMin: number | null
+  /** Solo en una autoevaluación; null en las demás. */
+  cuestionario: CuestionarioAutoevaluacion | null
 }
 
 type Detalle = Record<string, string>
@@ -179,8 +183,107 @@ export function validarDatosLeccion(cuerpo: unknown, parcial: boolean): Partial<
   const minutos = duracion(datos.duracionMin, detalle)
   if (minutos !== undefined) resultado.duracionMin = minutos
 
+  if (datos.cuestionario !== undefined) {
+    if (datos.cuestionario === null) resultado.cuestionario = null
+    else {
+      const cuestionario = validarCuestionario(datos.cuestionario, detalle)
+      if (cuestionario) resultado.cuestionario = cuestionario
+    }
+  }
+
   if (Object.keys(detalle).length > 0) throw new ErrorValidacion(detalle)
   return resultado
+}
+
+/** El cuestionario de una autoevaluación (incremento 7). Cada error va a su
+ * campo (`cuestionario.preguntas.0.opciones.1`) para que el editor lo señale
+ * junto a la pregunta. Se guarda limpio: solo los campos conocidos, con los
+ * textos recortados. */
+function validarCuestionario(
+  valor: unknown,
+  detalle: Detalle,
+): CuestionarioAutoevaluacion | undefined {
+  const L = LIMITES_AUTOEVALUACION
+  const errores = Object.keys(detalle).length
+  if (!valor || typeof valor !== 'object') {
+    detalle.cuestionario = 'El cuestionario no es válido.'
+    return undefined
+  }
+  const datos = valor as Record<string, unknown>
+
+  const minimo = datos.minimoAprobatorio ?? L.minimoAprobatorio.porDefecto
+  if (
+    typeof minimo !== 'number' ||
+    !Number.isInteger(minimo) ||
+    minimo < L.minimoAprobatorio.min ||
+    minimo > L.minimoAprobatorio.max
+  ) {
+    detalle['cuestionario.minimoAprobatorio'] =
+      `El mínimo para aprobar debe ser un entero entre ${L.minimoAprobatorio.min} y ${L.minimoAprobatorio.max} %.`
+  }
+
+  const preguntas = datos.preguntas
+  if (
+    !Array.isArray(preguntas) ||
+    preguntas.length < L.preguntas.min ||
+    preguntas.length > L.preguntas.max
+  ) {
+    detalle['cuestionario.preguntas'] =
+      `El cuestionario lleva entre ${L.preguntas.min} y ${L.preguntas.max} preguntas.`
+    return undefined
+  }
+
+  const limpias = preguntas.map((p, i) => {
+    const clave = `cuestionario.preguntas.${i}`
+    const pregunta = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>
+    const enunciado = typeof pregunta.enunciado === 'string' ? pregunta.enunciado.trim() : ''
+    if (!enunciado) detalle[clave] = 'Escribe la pregunta.'
+    else if (enunciado.length > L.enunciado) {
+      detalle[clave] = `La pregunta no puede pasar de ${L.enunciado} caracteres.`
+    }
+
+    const opciones = Array.isArray(pregunta.opciones) ? pregunta.opciones : []
+    if (opciones.length < L.opciones.min || opciones.length > L.opciones.max) {
+      detalle[`${clave}.opciones`] =
+        `Cada pregunta lleva entre ${L.opciones.min} y ${L.opciones.max} opciones.`
+    }
+    const limpiasOpciones = opciones.map((o, j) => {
+      const opcion = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>
+      const texto = typeof opcion.texto === 'string' ? opcion.texto.trim() : ''
+      const retro =
+        typeof opcion.retroalimentacion === 'string' ? opcion.retroalimentacion.trim() : ''
+      if (!texto) detalle[`${clave}.opciones.${j}`] = 'Escribe el texto de la opción.'
+      else if (texto.length > L.opcion) {
+        detalle[`${clave}.opciones.${j}`] = `La opción no puede pasar de ${L.opcion} caracteres.`
+      }
+      if (retro.length > L.retroalimentacion) {
+        detalle[`${clave}.opciones.${j}.retroalimentacion`] =
+          `La retroalimentación no puede pasar de ${L.retroalimentacion} caracteres.`
+      }
+      return { texto, correcta: opcion.correcta === true, retroalimentacion: retro }
+    })
+    if (!detalle[`${clave}.opciones`] && limpiasOpciones.filter((o) => o.correcta).length !== 1) {
+      detalle[`${clave}.correcta`] = 'Marca exactamente una opción correcta.'
+    }
+    return { enunciado, opciones: limpiasOpciones }
+  })
+
+  if (Object.keys(detalle).length > errores) return undefined
+  return { minimoAprobatorio: minimo as number, preguntas: limpias }
+}
+
+/** Cuerpo de POST .../autoevaluacion: el índice de la opción elegida en cada
+ * pregunta, en orden. Que coincida con el cuestionario lo revisa el servicio. */
+export function validarRespuestasAutoevaluacion(cuerpo: unknown): number[] {
+  const datos = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as Record<string, unknown>
+  const respuestas = datos.respuestas
+  if (
+    !Array.isArray(respuestas) ||
+    !respuestas.every((r) => typeof r === 'number' && Number.isInteger(r) && r >= 0)
+  ) {
+    throw new ErrorValidacion({ respuestas: 'Responde todas las preguntas.' })
+  }
+  return respuestas as number[]
 }
 
 /** Cuerpo de PUT .../lecciones/orden: la lista completa de ids en el orden

@@ -43,6 +43,7 @@ function progreso(parcial: Partial<MiProgresoCurso>): MiProgresoCurso {
     porcentaje: 0,
     siguiente: null,
     reflexiones: [],
+    autoevaluaciones: [],
     ...parcial,
   }
 }

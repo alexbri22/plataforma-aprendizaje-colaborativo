@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
+import { porcentajeAciertos } from '@plataforma/shared'
 import { prisma } from '../../data/prisma.js'
 import {
   ErrorCursoNoEncontrado,
@@ -13,6 +14,7 @@ import {
   leccionDisponible,
   type LeccionParaProgreso,
 } from './calculoProgreso.js'
+import { cuestionarioDe } from './cursos.service.js'
 import {
   emitirConstanciasDeCurso,
   emitirConstanciasDeRutas,
@@ -51,6 +53,27 @@ export interface MiProgresoCurso {
   porcentaje: number
   siguiente: { idLeccion: string; titulo: string } | null
   reflexiones: ReflexionPropia[]
+  /** Mis resultados en las autoevaluaciones del curso. Solo los veo yo. */
+  autoevaluaciones: MiAutoevaluacion[]
+}
+
+export interface MiAutoevaluacion {
+  idLeccion: string
+  intentos: number
+  mejorPorcentaje: number
+  aprobada: boolean
+}
+
+/** La respuesta a un intento: por pregunta, si acerté y la retroalimentación
+ * de la opción que elegí. La opción correcta solo se dice al aprobar, para
+ * que reintentar no sea adivinar por descarte. */
+export interface ResultadoAutoevaluacion extends ResultadoMarcar {
+  aciertos: number
+  total: number
+  porcentaje: number
+  minimoAprobatorio: number
+  aprobada: boolean
+  preguntas: { correcta: boolean; retroalimentacion: string; indiceCorrecto: number | null }[]
 }
 
 export interface ResultadoMarcar {
@@ -87,6 +110,9 @@ export interface MiFormacion {
 const INCLUIR_INSCRIPCION = {
   progresos: { select: { idLeccion: true } },
   reflexiones: { select: { idLeccion: true, texto: true, fechaActualizacion: true } },
+  resultados: {
+    select: { idLeccion: true, intentos: true, mejorPorcentaje: true, aprobada: true },
+  },
 } satisfies Prisma.InscripcionCursoInclude
 
 type FilaInscripcion = Prisma.InscripcionCursoGetPayload<{ include: typeof INCLUIR_INSCRIPCION }>
@@ -115,6 +141,12 @@ function aMiProgreso(
       idLeccion: r.idLeccion,
       texto: r.texto,
       fechaActualizacion: r.fechaActualizacion.toISOString(),
+    })),
+    autoevaluaciones: (inscripcion?.resultados ?? []).map((r) => ({
+      idLeccion: r.idLeccion,
+      intentos: r.intentos,
+      mejorPorcentaje: r.mejorPorcentaje,
+      aprobada: r.aprobada,
     })),
   }
 }
@@ -233,6 +265,12 @@ export async function marcarLeccion(
     idCurso,
     async (tx, idInscripcion, lecciones) => {
       const leccion = leccionDelCurso(lecciones, idLeccion)
+      // Una autoevaluación no se marca a mano: se completa al aprobarla.
+      if (leccion.tipo === 'autoevaluacion') {
+        throw new ErrorValidacion({
+          completada: 'Esta lección se completa al aprobar su autoevaluación.',
+        })
+      }
       if (completada) {
         if (!leccionDisponible(leccion)) throw new ErrorLeccionNoDisponible()
         await tx.progresoLeccion.createMany({
@@ -242,39 +280,152 @@ export async function marcarLeccion(
       } else {
         await tx.progresoLeccion.deleteMany({ where: { idInscripcion, idLeccion } })
       }
+      return cerrarAvance(tx, idUsuario, idCurso, idInscripcion, lecciones)
+    },
+  )
+  return resultado
+}
 
-      const antes = await tx.inscripcionCurso.findUniqueOrThrow({
-        where: { idInscripcion },
-        select: { fechaFinalizacion: true },
+/**
+ * Después de cambiar las lecciones completadas de una inscripción (ya
+ * bloqueada): fija la finalización la primera vez que están todas las que
+ * cuentan y emite las constancias. Lo comparten marcar una lección y aprobar
+ * una autoevaluación, para que las dos terminen el curso igual.
+ */
+async function cerrarAvance(
+  tx: Prisma.TransactionClient,
+  idUsuario: string,
+  idCurso: string,
+  idInscripcion: string,
+  lecciones: LeccionParaProgreso[],
+): Promise<ResultadoMarcar> {
+  const antes = await tx.inscripcionCurso.findUniqueOrThrow({
+    where: { idInscripcion },
+    select: { fechaFinalizacion: true },
+  })
+  const progreso = await leerProgreso(tx, idCurso, idInscripcion, lecciones)
+  const terminaAhora =
+    antes.fechaFinalizacion === null &&
+    progreso.total > 0 &&
+    progreso.completadas === progreso.total
+  const ahora = new Date()
+  await tx.inscripcionCurso.update({
+    where: { idInscripcion },
+    data: {
+      fechaUltimaActividad: ahora,
+      ...(terminaAhora ? { fechaFinalizacion: ahora } : {}),
+    },
+  })
+  // La constancia del curso, con la inscripción ya bloqueada; las de sus
+  // rutas al final, porque su candado es lo último que se pide.
+  const constanciasNuevas = terminaAhora
+    ? [
+        ...(await emitirConstanciasDeCurso(tx, [idInscripcion])),
+        ...(await emitirConstanciasDeRutas(tx, {
+          idsCurso: [idCurso],
+          idsUsuario: [idUsuario],
+        })),
+      ]
+    : []
+  return {
+    progreso: terminaAhora ? { ...progreso, fechaFinalizacion: ahora.toISOString() } : progreso,
+    cursoCompletadoAhora: terminaAhora,
+    constanciasNuevas,
+  }
+}
+
+/**
+ * Califica un intento de autoevaluación (incremento 7). La calificación es
+ * del servidor: el cuestionario completo nunca sale hacia quien responde.
+ * Intentos ilimitados; se guarda el mejor porcentaje y si alguna vez aprobó.
+ * Aprobar completa la lección y, si era lo último, termina el curso con su
+ * constancia, por el mismo camino que marcar una lección. Corre con la
+ * inscripción bloqueada (conInscripcion), así que dos intentos de la misma
+ * persona se forman y no se pierde ninguno en el conteo.
+ */
+export async function responderAutoevaluacion(
+  idUsuario: string,
+  idCurso: string,
+  idLeccion: string,
+  respuestas: number[],
+): Promise<ResultadoAutoevaluacion> {
+  const { resultado } = await conInscripcion(
+    idUsuario,
+    idCurso,
+    async (tx, idInscripcion, lecciones) => {
+      const leccion = leccionDelCurso(lecciones, idLeccion)
+      if (leccion.tipo !== 'autoevaluacion') {
+        throw new ErrorValidacion({ respuestas: 'Esta lección no tiene autoevaluación.' })
+      }
+      const fila = await tx.leccionCurso.findUniqueOrThrow({
+        where: { idLeccion },
+        select: { cuestionario: true },
       })
-      const progreso = await leerProgreso(tx, idCurso, idInscripcion, lecciones)
-      const terminaAhora =
-        antes.fechaFinalizacion === null &&
-        progreso.total > 0 &&
-        progreso.completadas === progreso.total
+      const cuestionario = cuestionarioDe(fila.cuestionario)
+      if (!cuestionario) throw new ErrorLeccionNoDisponible()
+      if (
+        respuestas.length !== cuestionario.preguntas.length ||
+        respuestas.some((r, i) => r >= cuestionario.preguntas[i].opciones.length)
+      ) {
+        throw new ErrorValidacion({ respuestas: 'Responde todas las preguntas.' })
+      }
+
+      const revision = cuestionario.preguntas.map((p, i) => {
+        const elegida = p.opciones[respuestas[i]]
+        return {
+          correcta: elegida.correcta,
+          retroalimentacion: elegida.retroalimentacion,
+          indiceCorrecto: p.opciones.findIndex((o) => o.correcta),
+        }
+      })
+      const aciertos = revision.filter((r) => r.correcta).length
+      const total = revision.length
+      const porcentaje = porcentajeAciertos(aciertos, total)
+      const apruebaAhora = porcentaje >= cuestionario.minimoAprobatorio
+
+      const anterior = await tx.resultadoAutoevaluacion.findUnique({
+        where: { idInscripcion_idLeccion: { idInscripcion, idLeccion } },
+      })
       const ahora = new Date()
-      await tx.inscripcionCurso.update({
-        where: { idInscripcion },
-        data: {
-          fechaUltimaActividad: ahora,
-          ...(terminaAhora ? { fechaFinalizacion: ahora } : {}),
+      const aprobada = (anterior?.aprobada ?? false) || apruebaAhora
+      await tx.resultadoAutoevaluacion.upsert({
+        where: { idInscripcion_idLeccion: { idInscripcion, idLeccion } },
+        create: {
+          idInscripcion,
+          idLeccion,
+          intentos: 1,
+          mejorPorcentaje: porcentaje,
+          aprobada,
+          fechaAprobacion: apruebaAhora ? ahora : null,
+          fechaUltimo: ahora,
+        },
+        update: {
+          intentos: { increment: 1 },
+          mejorPorcentaje: Math.max(anterior?.mejorPorcentaje ?? 0, porcentaje),
+          aprobada,
+          fechaAprobacion: anterior?.fechaAprobacion ?? (apruebaAhora ? ahora : null),
+          fechaUltimo: ahora,
         },
       })
-      // La constancia del curso, con la inscripción ya bloqueada; las de sus
-      // rutas al final, porque su candado es lo último que se pide.
-      const constanciasNuevas = terminaAhora
-        ? [
-            ...(await emitirConstanciasDeCurso(tx, [idInscripcion])),
-            ...(await emitirConstanciasDeRutas(tx, {
-              idsCurso: [idCurso],
-              idsUsuario: [idUsuario],
-            })),
-          ]
-        : []
+      if (aprobada) {
+        await tx.progresoLeccion.createMany({
+          data: [{ idInscripcion, idLeccion }],
+          skipDuplicates: true,
+        })
+      }
+      const avance = await cerrarAvance(tx, idUsuario, idCurso, idInscripcion, lecciones)
       return {
-        progreso: terminaAhora ? { ...progreso, fechaFinalizacion: ahora.toISOString() } : progreso,
-        cursoCompletadoAhora: terminaAhora,
-        constanciasNuevas,
+        ...avance,
+        aciertos,
+        total,
+        porcentaje,
+        minimoAprobatorio: cuestionario.minimoAprobatorio,
+        aprobada: apruebaAhora,
+        preguntas: revision.map((r) => ({
+          correcta: r.correcta,
+          retroalimentacion: r.retroalimentacion,
+          indiceCorrecto: apruebaAhora ? r.indiceCorrecto : null,
+        })),
       }
     },
   )

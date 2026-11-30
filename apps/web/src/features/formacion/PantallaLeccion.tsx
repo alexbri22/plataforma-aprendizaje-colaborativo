@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ETIQUETAS_TIPO_LECCION, LARGO_MAXIMO_REFLEXION } from '@plataforma/shared'
 import { AvisoError, Button, IconoCargando, Textarea } from '../../components/ui'
 import { useSesion } from '../cuentas'
+import { AutoevaluacionLeccion } from './AutoevaluacionLeccion'
 import { BarraProgreso } from './BarraProgreso'
 import { CuerpoRecurso } from './CuerpoRecurso'
 import { etiquetaLeccion, formatoFecha, textoProgreso } from './formato'
@@ -391,7 +392,19 @@ function VisorLeccion() {
             <CuerpoLeccion leccion={l} idCurso={c.idCurso} progreso={conProgreso} />
           </div>
 
-          {conProgreso && l.disponible ? (
+          {/* Una autoevaluación no se marca a mano: se completa al aprobarla
+              (incremento 7). Sin sesión se ven las preguntas, sin responder. */}
+          {l.tipo === 'autoevaluacion' && l.cuestionario ? (
+            <AutoevaluacionLeccion
+              key={l.idLeccion}
+              idCurso={c.idCurso}
+              idLeccion={l.idLeccion}
+              cuestionario={l.cuestionario}
+              previo={conProgreso?.autoevaluaciones.find((a) => a.idLeccion === l.idLeccion)}
+              conSesion={conProgreso !== undefined}
+              alTerminarCurso={(constancias) => setTermino({ idLeccion: l.idLeccion, constancias })}
+            />
+          ) : conProgreso && l.disponible ? (
             <ControlCompletar
               key={l.idLeccion}
               idCurso={c.idCurso}

@@ -65,6 +65,7 @@ const PRACTICA: LeccionAdmin = {
   duracionMin: 10,
   duracionEfectivaMin: 10,
   recurso: null,
+  cuestionario: null,
 }
 
 const DE_RECURSO: LeccionAdmin = {
@@ -76,6 +77,7 @@ const DE_RECURSO: LeccionAdmin = {
   obligatoria: true,
   duracionMin: null,
   duracionEfectivaMin: 4,
+  cuestionario: null,
   recurso: {
     idRecurso: 'r1',
     titulo: 'Plantilla de acuerdos',

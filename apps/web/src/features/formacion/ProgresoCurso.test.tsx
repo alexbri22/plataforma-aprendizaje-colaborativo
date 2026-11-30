@@ -109,6 +109,7 @@ function progreso(parcial: Partial<MiProgresoCurso> = {}): MiProgresoCurso {
     porcentaje: 0,
     siguiente: { idLeccion: 'l1', titulo: 'Lee el caso' },
     reflexiones: [],
+    autoevaluaciones: [],
     ...parcial,
   }
 }
@@ -126,6 +127,7 @@ function leccion(parcial: Partial<LeccionPublica> = {}): LeccionPublica {
   return {
     ...LECCIONES[0],
     contenido: 'Lee esto primero',
+    cuestionario: null,
     recurso: null,
     anterior: null,
     siguiente: { idLeccion: 'l2', titulo: 'Redacta tu acuerdo' },

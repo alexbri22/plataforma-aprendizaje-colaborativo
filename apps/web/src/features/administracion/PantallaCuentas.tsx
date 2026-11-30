@@ -11,6 +11,8 @@ import {
   TableHeaderCell,
   TableRow,
 } from '../../components/ui'
+import { useSesion } from '../cuentas'
+import { ModalEstadoCuenta } from './ModalEstadoCuenta'
 import { ModalRestablecerContrasena } from './ModalRestablecerContrasena'
 import { SolicitudesNombre } from './SolicitudesNombre'
 import { listarCuentas, type CuentaAdmin } from './api'
@@ -28,6 +30,9 @@ function nombreCompleto(cuenta: CuentaAdmin): string {
 
 export function PantallaCuentas() {
   const [cuentaEnReset, setCuentaEnReset] = useState<CuentaAdmin | null>(null)
+  const [cuentaEnEstado, setCuentaEnEstado] = useState<CuentaAdmin | null>(null)
+  // La propia cuenta no se puede desactivar (ADM-02): su fila no ofrece el botón.
+  const { usuario } = useSesion()
 
   const { data, isPending, isError, error } = useQuery({
     queryKey: ['admin', 'cuentas'],
@@ -89,6 +94,16 @@ export function PantallaCuentas() {
                   </TableCell>
                   <TableCell>{FORMATO_FECHA.format(new Date(cuenta.fechaRegistro))}</TableCell>
                   <TableCell className={styles.celdaAccion}>
+                    {cuenta.idUsuario === usuario?.idUsuario ? null : (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setCuentaEnEstado(cuenta)}
+                        aria-label={`${cuenta.estadoCuenta === 'activa' ? 'Desactivar' : 'Activar'} la cuenta de ${nombreCompleto(cuenta)}`}
+                      >
+                        {cuenta.estadoCuenta === 'activa' ? 'Desactivar' : 'Activar'}
+                      </Button>
+                    )}
                     <Button variant="secondary" size="sm" onClick={() => setCuentaEnReset(cuenta)}>
                       Restablecer contraseña
                     </Button>
@@ -102,6 +117,13 @@ export function PantallaCuentas() {
 
       {/* key por cuenta: al abrir el modal para otra persona (o reabrirlo tras
           un restablecimiento) remonta con estado y mutación frescos. */}
+      <ModalEstadoCuenta
+        key={
+          cuentaEnEstado ? `${cuentaEnEstado.idUsuario}-${cuentaEnEstado.estadoCuenta}` : 'cerrado'
+        }
+        cuenta={cuentaEnEstado}
+        onCerrar={() => setCuentaEnEstado(null)}
+      />
       <ModalRestablecerContrasena
         key={cuentaEnReset?.idUsuario ?? 'cerrado'}
         cuenta={cuentaEnReset}

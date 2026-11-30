@@ -1,5 +1,10 @@
 import { useId, useState, type FormEvent } from 'react'
-import { ETIQUETAS_TIPO_LECCION, LARGO_MAXIMO_LECCION, type TipoLeccion } from '@plataforma/shared'
+import {
+  ETIQUETAS_TIPO_LECCION,
+  LARGO_MAXIMO_LECCION,
+  type CuestionarioAutoevaluacion,
+  type TipoLeccion,
+} from '@plataforma/shared'
 import {
   AvisoError,
   Button,
@@ -12,15 +17,23 @@ import {
 import { ErrorFormacion, type DatosLeccion, type LeccionAdmin } from '../formacion.api'
 import { Markdown } from '../Markdown'
 import { BarraFormato } from './BarraFormato'
+import { cuestionarioNuevo } from './cuestionario'
+import { EditorCuestionario } from './EditorCuestionario'
 import styles from './ModalLeccion.module.css'
 
-const TIPOS_PROPIOS: Exclude<TipoLeccion, 'recurso'>[] = ['lectura', 'practica', 'reflexion']
+const TIPOS_PROPIOS: Exclude<TipoLeccion, 'recurso'>[] = [
+  'lectura',
+  'practica',
+  'reflexion',
+  'autoevaluacion',
+]
 
 const ETIQUETA_CONTENIDO: Record<TipoLeccion, string> = {
   recurso: 'Introducción (opcional)',
   lectura: 'Contenido de la lectura',
   practica: 'Instrucciones de la práctica',
   reflexion: 'Pregunta para reflexionar',
+  autoevaluacion: 'Instrucciones (opcional)',
 }
 
 export interface ModalLeccionProps {
@@ -34,8 +47,13 @@ export interface ModalLeccionProps {
 
 // Los errores que tienen un control en este formulario. El resto (los
 // mínimos de un curso publicado: `lecciones`, `lecciones.<id>`) no tiene dónde
-// mostrarse junto a un campo y va en el aviso de arriba.
+// mostrarse junto a un campo y va en el aviso de arriba. Los del cuestionario
+// (`cuestionario…`) los muestra el editor de preguntas junto a su lugar.
 const CAMPOS_DEL_MODAL = ['tipo', 'titulo', 'contenido', 'duracionMin']
+
+function tieneControl(campo: string): boolean {
+  return CAMPOS_DEL_MODAL.includes(campo) || campo.startsWith('cuestionario')
+}
 
 // Se monta solo cuando está abierto: cada apertura empieza con el formulario
 // limpio o con los datos de la lección.
@@ -56,6 +74,9 @@ export function ModalLeccion({
       : String(leccion.duracionMin),
   )
   const [obligatoria, setObligatoria] = useState(leccion?.obligatoria ?? true)
+  const [cuestionario, setCuestionario] = useState<CuestionarioAutoevaluacion>(
+    () => leccion?.cuestionario ?? cuestionarioNuevo(),
+  )
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [vistaPrevia, setVistaPrevia] = useState(false)
@@ -73,12 +94,14 @@ export function ModalLeccion({
         contenido,
         obligatoria,
         duracionMin: duracion.trim() === '' ? null : Number(duracion),
+        // Solo una autoevaluación lleva preguntas.
+        cuestionario: tipo === 'autoevaluacion' ? cuestionario : null,
       })
     } catch (error) {
       if (error instanceof ErrorFormacion && error.detallePorCampo) {
         setErrores(error.detallePorCampo)
         const sinControl = Object.entries(error.detallePorCampo)
-          .filter(([campo]) => !CAMPOS_DEL_MODAL.includes(campo))
+          .filter(([campo]) => !tieneControl(campo))
           .map(([, texto]) => texto)
         if (sinControl.length > 0) setMensaje(sinControl.join(' '))
       } else {
@@ -156,7 +179,7 @@ export function ModalLeccion({
           maxLength={LARGO_MAXIMO_LECCION.contenido}
           onChange={(e) => setContenido(e.target.value)}
           error={errores.contenido}
-          rows={esRecurso || tipo === 'reflexion' ? 3 : 10}
+          rows={esRecurso || tipo === 'reflexion' || tipo === 'autoevaluacion' ? 3 : 10}
         />
         {contenido ? (
           <div>
@@ -174,6 +197,10 @@ export function ModalLeccion({
               </div>
             ) : null}
           </div>
+        ) : null}
+
+        {tipo === 'autoevaluacion' ? (
+          <EditorCuestionario valor={cuestionario} onCambiar={setCuestionario} errores={errores} />
         ) : null}
 
         <div className={styles.fila}>

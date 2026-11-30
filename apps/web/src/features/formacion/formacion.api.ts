@@ -2,6 +2,8 @@ import type {
   AccionRevision,
   AreaHabilidad,
   CriterioPublicacion,
+  CuestionarioAutoevaluacion,
+  CuestionarioParaResponder,
   DecisionRevision,
   ElementoColaboracion,
   EstatusCurso,
@@ -123,6 +125,8 @@ export interface LeccionAdmin {
   duracionMin: number | null
   duracionEfectivaMin: number | null
   recurso: RecursoDeLeccion | null
+  /** Solo en una autoevaluación, con la opción correcta de cada pregunta. */
+  cuestionario: CuestionarioAutoevaluacion | null
 }
 
 export interface ResumenCursoAdmin {
@@ -167,6 +171,8 @@ export interface DatosLeccion {
   contenido: string
   obligatoria: boolean
   duracionMin: number | null
+  /** Solo en una autoevaluación; null en las demás. */
+  cuestionario: CuestionarioAutoevaluacion | null
 }
 
 export interface ResumenCursoPublico {
@@ -201,6 +207,8 @@ export interface CursoPublico extends ResumenCursoPublico {
 
 export interface LeccionPublica extends LeccionEnIndice {
   contenido: string
+  /** Solo en una autoevaluación: las preguntas, sin la respuesta correcta. */
+  cuestionario: CuestionarioParaResponder | null
   recurso: RecursoPublico | null
   anterior: { idLeccion: string; titulo: string } | null
   siguiente: { idLeccion: string; titulo: string } | null
@@ -556,6 +564,15 @@ export interface MiProgresoCurso {
   porcentaje: number
   siguiente: SiguienteLeccion | null
   reflexiones: ReflexionPropia[]
+  /** Mis resultados en las autoevaluaciones del curso; solo los veo yo. */
+  autoevaluaciones: MiAutoevaluacion[]
+}
+
+export interface MiAutoevaluacion {
+  idLeccion: string
+  intentos: number
+  mejorPorcentaje: number
+  aprobada: boolean
 }
 
 export interface ResultadoMarcar {
@@ -613,6 +630,29 @@ export async function guardarReflexion(
     json('PUT', { texto }),
   )
   return reflexion
+}
+
+/** Un intento calificado. La opción correcta (indiceCorrecto) solo llega al
+ * aprobar; antes, solo si acertaste y la retroalimentación de lo que elegiste. */
+export interface ResultadoAutoevaluacion extends ResultadoMarcar {
+  aciertos: number
+  total: number
+  porcentaje: number
+  minimoAprobatorio: number
+  aprobada: boolean
+  preguntas: { correcta: boolean; retroalimentacion: string; indiceCorrecto: number | null }[]
+}
+
+export function responderAutoevaluacion(
+  idCurso: string,
+  idLeccion: string,
+  respuestas: number[],
+): Promise<ResultadoAutoevaluacion> {
+  return pedir<ResultadoAutoevaluacion>(
+    `${rutaCursoPublico(idCurso)}/lecciones/${encodeURIComponent(idLeccion)}/autoevaluacion`,
+    'No pudimos revisar tus respuestas. Intenta de nuevo.',
+    json('POST', { respuestas }),
+  )
 }
 
 export interface MiCurso {

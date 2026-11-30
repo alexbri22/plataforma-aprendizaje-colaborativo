@@ -162,3 +162,113 @@ describe('POST /api/admin/usuarios/:id/contrasena', () => {
     expect(respuesta.body.detallePorCampo.contrasena).toBeDefined()
   })
 })
+
+// ADM-02 (incremento 7 de Formación).
+describe('PATCH /api/admin/usuarios/:id', () => {
+  const DATOS_OTRO_ADMIN = { ...DATOS_ADMIN, nombre: 'Margaret', correo: 'margaret@ejemplo.com' }
+
+  async function promover(datos: typeof DATOS_USUARIO) {
+    const cuenta = await registrar(datos)
+    await prisma.usuario.update({
+      where: { idUsuario: cuenta.id },
+      data: { tipoCuenta: 'administrador' },
+    })
+    return cuenta
+  }
+
+  function cambiar(cookie: string, id: string, estadoCuenta: unknown) {
+    return request(app)
+      .patch(`/api/admin/usuarios/${id}`)
+      .set('Cookie', cookie)
+      .send({ estadoCuenta })
+  }
+
+  it('responde 403 a una cuenta de usuario', async () => {
+    const usuario = await registrar(DATOS_USUARIO)
+    const otro = await registrar({ ...DATOS_USUARIO, correo: 'otra@ejemplo.com' })
+    const respuesta = await cambiar(usuario.cookie, otro.id, 'desactivada')
+    expect(respuesta.status).toBe(403)
+    expect(respuesta.body.codigo).toBe('no_autorizado')
+  })
+
+  it('desactiva: cierra sus sesiones, no puede entrar y conserva sus datos; luego se reactiva', async () => {
+    const usuario = await registrar(DATOS_USUARIO)
+    const admin = await registrarAdministrador()
+
+    const desactivar = await cambiar(admin.cookie, usuario.id, 'desactivada')
+    expect(desactivar.status).toBe(200)
+    expect(desactivar.body.usuario).toMatchObject({
+      idUsuario: usuario.id,
+      estadoCuenta: 'desactivada',
+    })
+    expect(desactivar.body.usuario.contrasena).toBeUndefined()
+
+    expect(await prisma.sesion.count({ where: { idUsuario: usuario.id } })).toBe(0)
+    expect((await request(app).get('/api/sesion').set('Cookie', usuario.cookie)).status).toBe(401)
+    const ingreso = await request(app)
+      .post('/api/sesion')
+      .send({ correo: DATOS_USUARIO.correo, contrasena: DATOS_USUARIO.contrasena })
+    expect(ingreso.body.codigo).toBe('cuenta_desactivada')
+    // La cuenta no se borra.
+    expect(await prisma.usuario.count({ where: { idUsuario: usuario.id } })).toBe(1)
+
+    const activar = await cambiar(admin.cookie, usuario.id, 'activa')
+    expect(activar.status).toBe(200)
+    expect(activar.body.usuario.estadoCuenta).toBe('activa')
+    expect(
+      (
+        await request(app)
+          .post('/api/sesion')
+          .send({ correo: DATOS_USUARIO.correo, contrasena: DATOS_USUARIO.contrasena })
+      ).status,
+    ).toBe(200)
+  })
+
+  it('no permite cambiar el estado de la propia cuenta', async () => {
+    const admin = await registrarAdministrador()
+    const respuesta = await cambiar(admin.cookie, admin.id, 'desactivada')
+    expect(respuesta.status).toBe(400)
+    expect(respuesta.body.detallePorCampo.estadoCuenta).toBeDefined()
+    expect(
+      (await prisma.usuario.findUniqueOrThrow({ where: { idUsuario: admin.id } })).estadoCuenta,
+    ).toBe('activa')
+  })
+
+  it('valida el estado y responde 404 si la cuenta no existe', async () => {
+    const admin = await registrarAdministrador()
+    const usuario = await registrar(DATOS_USUARIO)
+    expect((await cambiar(admin.cookie, usuario.id, 'borrada')).status).toBe(400)
+    expect((await cambiar(admin.cookie, usuario.id, undefined)).status).toBe(400)
+    const inexistente = await cambiar(
+      admin.cookie,
+      '00000000-0000-0000-0000-000000000000',
+      'activa',
+    )
+    expect(inexistente.status).toBe(404)
+  })
+
+  // Con el bloqueo de las dos filas, el segundo encuentra a su autor ya
+  // desactivado: la plataforma nunca se queda sin administradores activos.
+  it('dos administradores que se desactivan a la vez no quedan los dos desactivados', async () => {
+    for (let intento = 0; intento < 5; intento++) {
+      await prisma.sesion.deleteMany()
+      await prisma.usuario.deleteMany()
+      const a = await promover(DATOS_ADMIN)
+      const b = await promover(DATOS_OTRO_ADMIN)
+
+      const [ra, rb] = await Promise.all([
+        cambiar(a.cookie, b.id, 'desactivada'),
+        cambiar(b.cookie, a.id, 'desactivada'),
+      ])
+      const activos = await prisma.usuario.count({
+        where: { tipoCuenta: 'administrador', estadoCuenta: 'activa' },
+      })
+      expect(activos).toBe(1)
+      // Una gana; la otra llega cuando su autor ya está desactivado: 403 si
+      // ya pasó la revisión de sesión, 401 si su sesión ya se había cerrado.
+      const estados = [ra.status, rb.status].sort()
+      expect(estados[0]).toBe(200)
+      expect([401, 403]).toContain(estados[1])
+    }
+  })
+})

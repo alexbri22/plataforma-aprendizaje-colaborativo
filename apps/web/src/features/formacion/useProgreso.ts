@@ -15,6 +15,7 @@ import {
   inscribirse,
   listarRecursosGuardados,
   marcarLeccion,
+  responderAutoevaluacion,
   obtenerMiFormacion,
   obtenerMiProgreso,
   obtenerMisConstancias,
@@ -102,6 +103,24 @@ export function useMarcarLeccion(idCurso: string) {
   return useMutation({
     mutationFn: ({ idLeccion, completada }: { idLeccion: string; completada: boolean }) =>
       marcarLeccion(idCurso, idLeccion, completada),
+    onMutate: anotar,
+    onSuccess: (resultado, _variables, dueno) => {
+      guardarProgreso(queryClient, dueno?.idUsuario ?? '', resultado.progreso)
+      if (dueno?.idUsuario && resultado.constanciasNuevas.length > 0) {
+        void queryClient.invalidateQueries({ queryKey: claves(dueno.idUsuario).constancias })
+      }
+    },
+  })
+}
+
+/** Un intento de autoevaluación (incremento 7). Igual que marcar: guarda el
+ * progreso que devuelve y, si terminó el curso, relee las constancias. */
+export function useResponderAutoevaluacion(idCurso: string) {
+  const queryClient = useQueryClient()
+  const anotar = useAnotarDueno()
+  return useMutation({
+    mutationFn: ({ idLeccion, respuestas }: { idLeccion: string; respuestas: number[] }) =>
+      responderAutoevaluacion(idCurso, idLeccion, respuestas),
     onMutate: anotar,
     onSuccess: (resultado, _variables, dueno) => {
       guardarProgreso(queryClient, dueno?.idUsuario ?? '', resultado.progreso)

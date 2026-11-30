@@ -53,7 +53,10 @@ export function requisitosParaPublicar(
       cumplido: lecciones.every((l) =>
         l.tipo === 'recurso'
           ? l.recurso?.estatus === 'publicado'
-          : Boolean(l.titulo && l.contenido && l.duracionMin !== null),
+          : l.tipo === 'autoevaluacion'
+            ? // Las instrucciones son opcionales; las preguntas, no.
+              Boolean(l.titulo && l.cuestionario && l.duracionMin !== null)
+            : Boolean(l.titulo && l.contenido && l.duracionMin !== null),
       ),
     },
   ]

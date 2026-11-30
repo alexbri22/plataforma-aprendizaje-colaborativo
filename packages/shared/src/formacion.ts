@@ -283,8 +283,15 @@ export const ETIQUETAS_NIVEL_CURSO: Readonly<Record<NivelCurso, string>> = {
 }
 
 /** Una lección o reutiliza un recurso de la biblioteca (`recurso`) o es
- * contenido propio del curso: lectura, práctica guiada o reflexión (§5.2). */
-export const TIPOS_LECCION = ['recurso', 'lectura', 'practica', 'reflexion'] as const
+ * contenido propio del curso: lectura, práctica guiada, reflexión (§5.2) o
+ * autoevaluación (incremento 7: un cuestionario que hay que aprobar). */
+export const TIPOS_LECCION = [
+  'recurso',
+  'lectura',
+  'practica',
+  'reflexion',
+  'autoevaluacion',
+] as const
 export type TipoLeccion = (typeof TIPOS_LECCION)[number]
 
 export const ETIQUETAS_TIPO_LECCION: Readonly<Record<TipoLeccion, string>> = {
@@ -292,6 +299,7 @@ export const ETIQUETAS_TIPO_LECCION: Readonly<Record<TipoLeccion, string>> = {
   lectura: 'Lectura',
   practica: 'Práctica',
   reflexion: 'Reflexión',
+  autoevaluacion: 'Autoevaluación',
 }
 
 /** Un curso del MVP tiene entre dos y cinco lecciones (§2.4). El máximo se
@@ -331,6 +339,50 @@ export const MAX_ELEMENTOS_PREFERIDOS = 2
 
 /** Respuesta privada a una lección de reflexión (CUR-03). */
 export const LARGO_MAXIMO_REFLEXION = 5_000
+
+// ---- Autoevaluación (incremento 7) ----
+
+/** Una opción de una pregunta. La retroalimentación se muestra al elegirla:
+ * explica por qué es o no la adecuada, para que equivocarse enseñe algo. */
+export interface OpcionAutoevaluacion {
+  texto: string
+  correcta: boolean
+  retroalimentacion: string
+}
+
+export interface PreguntaAutoevaluacion {
+  enunciado: string
+  opciones: OpcionAutoevaluacion[]
+}
+
+/** El cuestionario de una lección de autoevaluación, tal como lo guarda quien
+ * hace el curso. Cada pregunta tiene exactamente una opción correcta. */
+export interface CuestionarioAutoevaluacion {
+  /** Porcentaje de aciertos para aprobar, de 50 a 100. */
+  minimoAprobatorio: number
+  preguntas: PreguntaAutoevaluacion[]
+}
+
+/** Lo que ve quien responde: sin decir cuál es la correcta ni la
+ * retroalimentación, que solo llegan después de enviar. */
+export interface CuestionarioParaResponder {
+  minimoAprobatorio: number
+  preguntas: { enunciado: string; opciones: { texto: string }[] }[]
+}
+
+export const LIMITES_AUTOEVALUACION = {
+  preguntas: { min: 1, max: 10 },
+  opciones: { min: 2, max: 5 },
+  minimoAprobatorio: { min: 50, max: 100, porDefecto: 70 },
+  enunciado: 300,
+  opcion: 200,
+  retroalimentacion: 400,
+} as const
+
+/** Porcentaje de aciertos, hacia abajo: 100 solo con todo bien. */
+export function porcentajeAciertos(aciertos: number, total: number): number {
+  return total === 0 ? 0 : Math.floor((aciertos * 100) / total)
+}
 
 // ---- Constancias de finalización (nota del incremento 5) ----
 

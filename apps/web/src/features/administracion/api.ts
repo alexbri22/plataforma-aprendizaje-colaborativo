@@ -57,6 +57,38 @@ export async function listarCuentas(): Promise<CuentaAdmin[]> {
   return []
 }
 
+// PATCH /api/admin/usuarios/{id} (ADM-02): activa o desactiva una cuenta.
+// Desactivar cierra sus sesiones; el servidor no deja cambiar la propia.
+export async function cambiarEstadoCuenta(
+  idUsuario: string,
+  estadoCuenta: EstadoCuenta,
+): Promise<CuentaAdmin> {
+  let respuesta: Response
+  try {
+    respuesta = await fetch(`${BASE_URL}/api/admin/usuarios/${encodeURIComponent(idUsuario)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ estadoCuenta }),
+    })
+  } catch {
+    throw new ErrorAdmin(MENSAJE_SIN_CONEXION)
+  }
+
+  if (!respuesta.ok) {
+    throw new ErrorAdmin(
+      await leerMensajeError(
+        respuesta,
+        estadoCuenta === 'desactivada'
+          ? 'No pudimos desactivar la cuenta. Intenta de nuevo.'
+          : 'No pudimos activar la cuenta. Intenta de nuevo.',
+      ),
+    )
+  }
+  const { usuario } = (await respuesta.json()) as { usuario: CuentaAdmin }
+  return usuario
+}
+
 // POST /api/admin/usuarios/{id}/contrasena (docs/diseno-desarrollo-nucleo.md
 // §6.5): restablece la contraseña. El servidor cierra las sesiones del usuario
 // afectado.

@@ -454,17 +454,17 @@ El panel es una superficie de trabajo densa y sobria, del mismo tipo que el rest
 
 Todos los endpoints exigen sesión de administrador, verificada en el servidor antes de ejecutar cualquier lógica. Los de cuentas y umbrales los expone el módulo dueño para que el panel no escriba sobre sus tablas.
 
-| Método | Ruta                                | Propósito                                                     | Estado                  |
-| ------ | ----------------------------------- | ------------------------------------------------------------- | ----------------------- |
-| GET    | /admin/usuarios                     | Lista de cuentas con su estado.                               | Implementado            |
-| POST   | /admin/usuarios/:id/contrasena      | Restablece la contraseña y cierra sesiones.                   | Implementado            |
-| PATCH  | /admin/usuarios/:id                 | Activa o desactiva la cuenta; al desactivar elimina sesiones. | Especificado, pendiente |
-| GET    | /admin/revisiones-contenido         | Cola de revisión.                                             | Especificado en 9.3     |
-| POST   | /admin/versiones-curso/:id/decision | Registra la decisión editorial con motivo.                    | Especificado en 9.3     |
-| POST   | /admin/recursos                     | Alta de recurso publicado por el administrador.               | Nuevo, propuesto        |
-| PATCH  | /admin/recursos/:id                 | Editar, reordenar o retirar un recurso.                       | Nuevo, propuesto        |
-| GET    | /admin/umbrales-insignias           | Lee requisitos y escala vigentes.                             | Nuevo, propuesto        |
-| PUT    | /admin/umbrales-insignias           | Reemplaza los parámetros tras validar la escala.              | Nuevo, propuesto        |
+| Método | Ruta                                | Propósito                                                     | Estado                      |
+| ------ | ----------------------------------- | ------------------------------------------------------------- | --------------------------- |
+| GET    | /admin/usuarios                     | Lista de cuentas con su estado.                               | Implementado                |
+| POST   | /admin/usuarios/:id/contrasena      | Restablece la contraseña y cierra sesiones.                   | Implementado                |
+| PATCH  | /admin/usuarios/:id                 | Activa o desactiva la cuenta; al desactivar elimina sesiones. | Implementado (incremento 7) |
+| GET    | /admin/revisiones-contenido         | Cola de revisión.                                             | Especificado en 9.3         |
+| POST   | /admin/versiones-curso/:id/decision | Registra la decisión editorial con motivo.                    | Especificado en 9.3         |
+| POST   | /admin/recursos                     | Alta de recurso publicado por el administrador.               | Nuevo, propuesto            |
+| PATCH  | /admin/recursos/:id                 | Editar, reordenar o retirar un recurso.                       | Nuevo, propuesto            |
+| GET    | /admin/umbrales-insignias           | Lee requisitos y escala vigentes.                             | Nuevo, propuesto            |
+| PUT    | /admin/umbrales-insignias           | Reemplaza los parámetros tras validar la escala.              | Nuevo, propuesto            |
 
 ### 12.7 Requisitos funcionales y pruebas
 
@@ -661,7 +661,7 @@ Progreso del alumno: inscripción, lecciones completadas, reflexión privada, "C
 
 ### Modelo implementado
 
-`inscripciones_curso`, `progreso_leccion`, `reflexiones_formativas` y `recursos_guardados`. El detalle está en el documento general, §4.4 y §5.5.
+`inscripciones_curso`, `progreso_leccion`, `reflexiones_formativas`, `resultados_autoevaluacion` (incremento 7) y `recursos_guardados`. El detalle está en el documento general, §4.4 y §5.5.
 
 ### API implementada (con sesión)
 
@@ -949,3 +949,34 @@ Las tres entradas de "Aprende colaborando" que estaban en el mapa sin pantalla. 
 ### Pendiente
 
 - Orden del submenú y nombre "diploma" o "constancia": por acordarse.
+
+## Nota de implementación: incremento 7 (25 de noviembre de 2026)
+
+Dos partes: la lección de autoevaluación y activar o desactivar cuentas desde el panel (ADM-02). La integración con actividades (INT-01, B6) queda pendiente hasta acordarla con Actividades.
+
+### Decisiones
+
+- **Autoevaluación**, un tipo de lección nuevo: preguntas de opción múltiple (de 1 a 10, cada una con 2 a 5 opciones y exactamente una correcta) con retroalimentación por opción, para que equivocarse enseñe algo. Se aprueba con un mínimo de aciertos que define quien hace el curso (de 50 a 100 %, 70 por omisión). Intentos ilimitados.
+- **La calificación es del servidor.** La lección pública trae las preguntas sin la opción correcta ni la retroalimentación; al enviar, cada pregunta dice si se acertó y la retroalimentación de lo elegido. La opción correcta solo se revela al aprobar, para que reintentar no sea adivinar por descarte.
+- **Aprobar completa la lección**; una autoevaluación no se marca a mano (el API lo rechaza). Si es obligatoria, el curso no termina ni da constancia sin aprobarla. Marcar y aprobar terminan el curso por el mismo camino (`cerrarAvance` en `progreso.service.ts`).
+- **El resultado es privado**, como la reflexión: intentos, mejor porcentaje y si aprobó. Un intento peor después de aprobar no quita la aprobación.
+- **No se exige** una autoevaluación para publicar un curso: es opcional por curso, y los cursos y constancias existentes no cambian. Para publicarla hacen falta título, duración y preguntas; las instrucciones son opcionales.
+- **Editor:** el mismo para el panel y la autoría. La vista previa de revisión muestra las preguntas con su respuesta correcta y la retroalimentación.
+- **Cuentas (ADM-02):** `PATCH /api/admin/usuarios/:id` con `{ estadoCuenta }`. Desactivar cierra las sesiones en la misma transacción y no borra nada. Nadie cambia el estado de su propia cuenta. Se bloquean las dos filas (quien actúa y la cuenta afectada, en orden de id) y, con ellas bloqueadas, se comprueba que quien actúa siga siendo un administrador activo: dos administradores que se desactivan a la vez no dejan la plataforma sin administradores. El inicio de sesión y cada petición ya rechazaban una cuenta desactivada.
+
+### Modelo
+
+- `tipo_leccion` agrega `autoevaluacion`; `lecciones_curso.cuestionario` (JSONB, anulable) guarda el cuestionario completo.
+- `resultados_autoevaluacion` (id_inscripcion, id_leccion, intentos, mejor_porcentaje, aprobada, fecha_aprobacion, fecha_ultimo), privado y con borrado en cascada desde la inscripción y la lección.
+
+### API
+
+| Método | Ruta                                                | Qué hace                                                               |
+| ------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| POST   | /api/cursos/:id/lecciones/:idLeccion/autoevaluacion | Con sesión: califica un intento `{ respuestas }` (índice por pregunta) |
+| PATCH  | /api/admin/usuarios/:id                             | Administrador: `{ estadoCuenta: 'activa' \| 'desactivada' }`           |
+
+### Pendiente
+
+- Integración con actividades (INT-01, B6): por acordar con Actividades.
+- Lecciones con objetivo, desarrollo, recursos de apoyo y actividad de aprendizaje (observaciones del 12 de noviembre).
