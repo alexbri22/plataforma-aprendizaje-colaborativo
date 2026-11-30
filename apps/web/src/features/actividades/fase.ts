@@ -7,9 +7,9 @@ interface InfoFase {
 }
 
 // Cada fase alcanzable tiene su propio color, para distinguirlas de un
-// vistazo en "Mis actividades" y en el resumen. 'configuracion' comparte
+// vistazo en las tarjetas de Actividades y en el resumen. 'configuracion' comparte
 // variant con 'inscripcion' porque ninguna actividad pasa hoy por ella (nace
-// directamente en inscripción, ver la nota de ORDEN_FASES) y por eso no
+// directamente en inscripción) y por eso no
 // compite por un color propio. La fase de cierre usa 'warning' porque
 // requiere una acción próxima de quien organiza (calificar, evaluar); la
 // archivada usa 'accent' porque el cierre o archivado es uno de los dos
@@ -27,17 +27,3 @@ const INFO_POR_FASE: Record<FaseActividad, InfoFase> = {
 export function infoFase(fase: FaseActividad): InfoFase {
   return INFO_POR_FASE[fase]
 }
-
-// Orden de las opciones del filtro por estado en "Mis actividades". Cada
-// opción usa la misma etiqueta que la píldora de la tarjeta (infoFase()),
-// así que lo que se filtra coincide con lo que se ve. Sin 'configuracion':
-// las actividades nacen en 'inscripcion' y ninguna pasa por ahí todavía
-// (docs/diseno-desarrollo-general.md §5.1); agregarla cuando exista la
-// transición manual.
-export const ORDEN_FASES: FaseActividad[] = [
-  'inscripcion',
-  'formacion_equipos',
-  'desarrollo',
-  'cierre',
-  'archivada',
-]

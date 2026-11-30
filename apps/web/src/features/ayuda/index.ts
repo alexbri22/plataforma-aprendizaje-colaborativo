@@ -1,4 +1,5 @@
 export { BotonAyuda } from './BotonAyuda'
-export { Bienvenida } from './Bienvenida'
+export { GuiaInicio } from './GuiaInicio'
+export { reiniciarGuiaDeSesion, useGuiaInicio } from './useGuiaInicio'
 export { usePistas } from './usePistas'
 export type { PistaDePantalla } from './catalogo'

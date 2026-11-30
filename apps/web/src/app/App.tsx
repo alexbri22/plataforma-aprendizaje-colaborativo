@@ -1,7 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import {
-  EntradaActividades,
+  INFO_CONSULTA,
+  ORDEN_CONSULTAS,
   PantallaConfiguracion,
   PantallaOperacion,
   PantallaConfirmarCierre,
@@ -77,34 +78,35 @@ export function App() {
             <Route path="/caracteristicas" element={<PantallaCaracteristicas />} />
             <Route path="/ingresar" element={<PantallaIngresar />} />
             <Route path="/registrarse" element={<PantallaRegistrarse />} />
-            {/* Organizo y Participo son ramificaciones propias del mapa del sitio
-              (barra lateral), no pestañas de una misma pantalla: cada una
-              tiene su única acción posible (crear / unirse con clave). La
-                ruta sin ramificación elige la rama que la persona usa
-                (EntradaActividades). */}
+            {/* Actividades y sus consultas (reunión de noviembre): /actividades
+                muestra todas; cada consulta es una ruta propia de la barra
+                lateral. Organizo y Participo eran las consultas anteriores. */}
             <Route
               path="/actividades"
               element={
                 <RutaProtegida>
-                  <EntradaActividades />
+                  <PantallaMisActividades consulta="todas" />
                 </RutaProtegida>
               }
             />
+            {ORDEN_CONSULTAS.map((consulta) => (
+              <Route
+                key={consulta}
+                path={INFO_CONSULTA[consulta].ruta}
+                element={
+                  <RutaProtegida>
+                    <PantallaMisActividades consulta={consulta} />
+                  </RutaProtegida>
+                }
+              />
+            ))}
             <Route
               path="/actividades/organizo"
-              element={
-                <RutaProtegida>
-                  <PantallaMisActividades rol="organizo" />
-                </RutaProtegida>
-              }
+              element={<Navigate to={INFO_CONSULTA.creacion.ruta} replace />}
             />
             <Route
               path="/actividades/participo"
-              element={
-                <RutaProtegida>
-                  <PantallaMisActividades rol="participo" />
-                </RutaProtegida>
-              }
+              element={<Navigate to={INFO_CONSULTA.participacion.ruta} replace />}
             />
             <Route
               path="/actividades/nueva"

@@ -3,7 +3,9 @@ import type { Equipo } from '@plataforma/shared'
 import {
   SECCIONES_ESPACIO_EQUIPO,
   TAREAS_PROCESO_COLABORATIVO,
+  INFO_CONSULTA,
   bitacoraPropiaHabilitada,
+  consultaDeActividad,
   estaHabilitada,
   formatearFecha,
   type Actividad,
@@ -88,7 +90,7 @@ export interface NavActividad {
   nombreActividad: string
   /** La única flecha dentro de una actividad, en la barra lateral: siempre
    * al nivel de arriba, no a la pantalla anterior. La actividad sube a
-   * Organizo o Participo; un equipo que se revisa, a Equipos. */
+   * la consulta de Actividades en que aparece; un equipo que se revisa, a Equipos. */
   volver: { etiqueta: string; to: string }
   /** Encabezado: el nombre de la actividad (o del equipo, en el nivel 3). */
   titulo: string
@@ -135,6 +137,13 @@ const ETAPA_POR_FASE: Record<FaseActividad, Etapa | null> = {
 }
 
 /** La etapa en curso, o null si la actividad ya se archivó. */
+// La flecha de la barra regresa a la consulta en que aparece la actividad
+// (En supervisión, En participación, Archivadas...).
+function volverAConsulta(actividad: Actividad) {
+  const { titulo, ruta } = INFO_CONSULTA[consultaDeActividad(actividad)]
+  return { etiqueta: titulo, to: ruta }
+}
+
 export function etapaDeActividad(actividad: Actividad): Etapa | null {
   return ETAPA_POR_FASE[actividad.fase]
 }
@@ -302,7 +311,7 @@ export function construirNavActividad({
     return {
       rama: 'organizo',
       nombreActividad,
-      volver: { etiqueta: 'Organizo', to: '/actividades/organizo' },
+      volver: volverAConsulta(actividad),
       titulo: nombreActividad,
       subtitulos: cierre ? [cierre] : [],
       secciones: [
@@ -426,7 +435,7 @@ export function construirNavActividad({
   return {
     rama: 'participo',
     nombreActividad,
-    volver: { etiqueta: 'Participo', to: '/actividades/participo' },
+    volver: volverAConsulta(actividad),
     titulo: nombreActividad,
     subtitulos: [
       ...(actividad.nombreOrganizador ? [`Organiza ${actividad.nombreOrganizador}`] : []),

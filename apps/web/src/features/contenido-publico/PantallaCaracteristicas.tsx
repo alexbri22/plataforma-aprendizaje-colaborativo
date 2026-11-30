@@ -11,7 +11,7 @@ const FUNCIONES = [
   {
     id: 'organizo',
     titulo: 'Organizo',
-    to: '/actividades/organizo',
+    to: '/actividades/en-creacion',
     textos: [
       'Esta función permite organizar y dar seguimiento a las actividades de trabajo en equipo. Desde aquí se pueden definir los periodos de desarrollo y evaluación, seleccionar los instrumentos de evaluación y ofrecer retroalimentación a los equipos y sus integrantes.',
       'También permite consultar las actividades según su etapa (Inscripción, Formación de equipos, Desarrollo y Cierre), realizar las acciones correspondientes a cada una y archivar las actividades creadas.',
@@ -20,7 +20,7 @@ const FUNCIONES = [
   {
     id: 'participo',
     titulo: 'Participo',
-    to: '/actividades/participo',
+    to: '/actividades/en-participacion',
     textos: [
       'Esta función está dirigida a los integrantes del equipo que participan en una actividad. Desde aquí podrán acceder a los espacios Proyecto colaborativo y Proceso colaborativo, donde podrán registrar el desarrollo de la actividad, evaluar su experiencia y reflexionar sobre las habilidades colaborativas que pusieron en práctica.',
     ],

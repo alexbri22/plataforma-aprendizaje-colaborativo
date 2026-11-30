@@ -1,6 +1,6 @@
 import type { IdPista } from '@plataforma/shared'
 
-type PistaDePantalla = Exclude<IdPista, 'bienvenida'>
+type PistaDePantalla = Exclude<IdPista, 'guia-inicio'>
 
 interface TextoPista {
   titulo: string

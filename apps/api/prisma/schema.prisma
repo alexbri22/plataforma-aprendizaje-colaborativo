@@ -175,8 +175,8 @@ model Usuario {
   @@map("usuarios")
 }
 
-// Ayudas de primera vez que la persona ya vio: la bienvenida y el "?" de
-// cada pantalla (@plataforma/shared, IDS_PISTA). En el servidor y no en el
+// Ayudas que la persona ya vio: el "?" de cada pantalla, y la guía de
+// inicio cuando pidió no volver a verla (@plataforma/shared, IDS_PISTA). En el servidor y no en el
 // navegador para que no reaparezcan en otro dispositivo. id_pista es texto
 // libre y no un enum: agregar una ayuda nueva no requiere migración.
 model PistaVista {

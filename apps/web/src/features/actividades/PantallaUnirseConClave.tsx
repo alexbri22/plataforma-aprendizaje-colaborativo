@@ -59,9 +59,9 @@ export function PantallaUnirseConClave() {
 
   return (
     <AppShell
-      seccionActiva="actividades-participo"
+      seccionActiva="actividades-participacion"
       titulo="Unirse con clave"
-      volverA={'/actividades/participo'}
+      volverA={'/actividades/en-participacion'}
     >
       <Card className={styles.card}>
         {claveConsultada === null || vistaPreviaQuery.isError ? (

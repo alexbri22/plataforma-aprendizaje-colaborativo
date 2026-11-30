@@ -351,7 +351,7 @@
   }
 }
 
-/* La flecha al nivel de arriba (Organizo, Participo o Equipos) conserva el
+/* La flecha al nivel de arriba (una consulta de Actividades o Equipos) conserva el
    color de la rama, sin fondo: el único ítem con fondo es la pantalla actual. */
 .navItemAncestro {
   color: var(--color-primary);

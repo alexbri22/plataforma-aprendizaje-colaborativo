@@ -179,9 +179,9 @@ export function PantallaCrearActividad() {
 
   return (
     <AppShell
-      seccionActiva="actividades-organizo"
+      seccionActiva="actividades-creacion"
       titulo="Crear actividad"
-      volverA={'/actividades/organizo'}
+      volverA={'/actividades/en-creacion'}
     >
       <Card className={styles.card}>
         <form className={styles.formulario} onSubmit={manejarEnvio} noValidate>

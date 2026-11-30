@@ -27,11 +27,24 @@
   border-color: var(--color-border-strong);
 }
 
+/* La etiqueta de estado va a la derecha del nombre, alineada con su primer
+   renglón, y nunca se parte. */
+.cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cabecera > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Título y descripción se distinguen por tamaño y peso, no por color (DESIGN.md,
    "The One-Face Rule": la jerarquía viene de tamaño y peso, nunca de una
-   segunda tipografía). Sin la píldora de estado encima, nombre y objetivo
-   quedaban demasiado parecidos: el nombre sube a font-size-lg para que se lea
-   como título a primera vista. */
+   segunda tipografía). El nombre va en font-size-lg para que se lea como
+   título a primera vista y no se confunda con el objetivo. */
 .nombre {
   min-width: 0;
   overflow-wrap: anywhere;

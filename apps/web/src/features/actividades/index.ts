@@ -1,4 +1,3 @@
-export { EntradaActividades } from './EntradaActividades'
 export { PantallaMisActividades } from './PantallaMisActividades'
 export { PantallaCrearActividad } from './PantallaCrearActividad'
 export { PantallaResumenActividad } from './PantallaResumenActividad'
@@ -23,3 +22,9 @@ export {
 export { TAREAS_PROCESO_COLABORATIVO } from './configuracionFunciones'
 export { FUNCIONES_SIMPLES } from './configuracionFunciones'
 export { infoFase } from './fase'
+export {
+  INFO_CONSULTA,
+  ORDEN_CONSULTAS,
+  consultaDeActividad,
+  type ConsultaActividades,
+} from './consultas'

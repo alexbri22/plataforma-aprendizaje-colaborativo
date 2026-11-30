@@ -1,7 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCerrarSesionMutation, useSesion } from '../features/cuentas'
-import { Bienvenida, BotonAyuda, usePistas, type PistaDePantalla } from '../features/ayuda'
+import {
+  BotonAyuda,
+  GuiaInicio,
+  reiniciarGuiaDeSesion,
+  useGuiaInicio,
+  type PistaDePantalla,
+} from '../features/ayuda'
+import { INFO_CONSULTA, ORDEN_CONSULTAS } from '../features/actividades/consultas'
 import { PanelHistorial } from '../features/historial'
 import { GrupoNav } from './GrupoNav'
 import { useMarcasNav } from './marcasNav'
@@ -17,12 +24,17 @@ import styles from './AppShell.module.css'
 
 // 'actividades' es el valor genérico para las pantallas dentro de una
 // actividad puntual (resumen, configuración, equipos...): no pertenecen a
-// Organizo ni a Participo, así que el grupo se muestra abierto/activo pero
-// sin marcar ninguno de los dos sub-ítems.
+// ninguna consulta, así que el grupo se muestra abierto/activo pero sin
+// marcar ninguna. 'actividades-todas' es la lista completa (la etiqueta del
+// grupo).
 export type SeccionApp =
   | 'actividades'
-  | 'actividades-organizo'
-  | 'actividades-participo'
+  | 'actividades-todas'
+  | 'actividades-creacion'
+  | 'actividades-supervision'
+  | 'actividades-cierre'
+  | 'actividades-participacion'
+  | 'actividades-archivadas'
   | 'perfil'
   | 'recursos'
   | 'mi-formacion'
@@ -42,7 +54,7 @@ interface ItemNav {
   Icono?: () => ReactNode
 }
 
-function IconoConsultas() {
+function IconoActividades() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
       <rect
@@ -84,36 +96,6 @@ function IconoConsultas() {
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
-      />
-    </svg>
-  )
-}
-
-function IconoOrganizo() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path
-        d="M5.5 17V3M5.5 3.3c1.7-1 3.5-1 5.2 0s3.5 1 5.2 0v7.2c-1.7 1-3.5 1-5.2 0s-3.5-1-5.2 0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function IconoParticipo() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M4 17c.8-3.5 3-5.3 6-5.3s5.2 1.8 6 5.3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
       />
     </svg>
   )
@@ -230,28 +212,16 @@ function IconoSalir() {
   )
 }
 
-// Consultas es la primera ramificación de la barra: Organizo y Participo son
-// destinos propios (cada uno con su única acción posible), no pestañas de una
-// misma pantalla. "Actividades" no es una entrada del menú: en el mapa de
-// navegación es el espacio interno de una actividad concreta (Creación,
-// Desarrollo, Cierre), al que se entra eligiendo una desde Organizo o
-// Participo, y ese nivel reemplaza a la barra global. El resto de las pantallas de una actividad
-// puntual (resumen, configuración, equipos...) siguen usando el valor
-// genérico 'actividades' y no marcan ninguno de los dos.
-const ITEMS_NAV_CONSULTAS: ItemNav[] = [
-  {
-    id: 'actividades-organizo',
-    etiqueta: 'Organizo',
-    to: '/actividades/organizo',
-    Icono: IconoOrganizo,
-  },
-  {
-    id: 'actividades-participo',
-    etiqueta: 'Participo',
-    to: '/actividades/participo',
-    Icono: IconoParticipo,
-  },
-]
+// Actividades es la primera ramificación de la barra (reunión de noviembre):
+// su etiqueta muestra todas y sus consultas reparten las que organizo por
+// etapa, las que participo y las archivadas (features/actividades/consultas).
+// Dentro de una actividad concreta, su nivel (Creación, Desarrollo, Cierre)
+// reemplaza a la barra global.
+const ITEMS_NAV_ACTIVIDADES: ItemNav[] = ORDEN_CONSULTAS.map((consulta) => ({
+  id: `actividades-${consulta}`,
+  etiqueta: INFO_CONSULTA[consulta].titulo,
+  to: INFO_CONSULTA[consulta].ruta,
+}))
 
 // Mi perfil no es un ítem de la navegación: se abre desde el nombre de la
 // cuenta, al pie del menú, que es donde se busca lo que es de uno. Los
@@ -503,7 +473,7 @@ export interface AppShellProps {
    * bitácora de alguien), para que nunca haya dos flechas. */
   volverA?: string
   /** Sin un destino fijo (un perfil se abre desde varios lugares): la flecha
-   * regresa a la pantalla anterior, o a Consultas si se llegó directo. */
+   * regresa a la pantalla anterior, o a Actividades si se llegó directo. */
   volverAlAnterior?: boolean
   /** Nombre de la pantalla a la que regresa la flecha, para lectores de
    * pantalla ("Volver a Participantes"). */
@@ -537,7 +507,7 @@ export function AppShell({
   const { usuario } = useSesion()
   const cerrarSesionMutacion = useCerrarSesionMutation()
   const navActividad = useNavActividad(contexto)
-  const pistas = usePistas()
+  const guia = useGuiaInicio()
   // Si la actividad no se pudo cargar, vuelve la navegación general: mejor
   // eso que una barra vacía.
   const nivelVisible = Boolean(contexto) && (navActividad.nav !== null || navActividad.cargando)
@@ -559,6 +529,7 @@ export function AppShell({
 
   async function manejarCerrarSesion() {
     await cerrarSesionMutacion.mutateAsync()
+    reiniciarGuiaDeSesion()
     navigate('/ingresar')
   }
 
@@ -601,16 +572,18 @@ export function AppShell({
           {nivelVisible ? null : (
             <nav className={styles.nav} aria-label="Principal">
               <GrupoNav
-                claveAlmacenamiento="co3.nav.consultas.abierto"
-                etiqueta="Consultas"
-                Icono={IconoConsultas}
+                claveAlmacenamiento="co3.nav.actividades.abierto"
+                etiqueta="Actividades"
+                Icono={IconoActividades}
+                to={INFO_CONSULTA.todas.ruta}
+                activo={seccionActiva === 'actividades-todas'}
                 contieneActivo={
-                  ITEMS_NAV_CONSULTAS.some((item) => item.id === seccionActiva) ||
+                  ITEMS_NAV_ACTIVIDADES.some((item) => item.id === seccionActiva) ||
                   seccionActiva === 'actividades'
                 }
                 variante="principal"
               >
-                {ITEMS_NAV_CONSULTAS.map((item) => (
+                {ITEMS_NAV_ACTIVIDADES.map((item) => (
                   <ItemNavLink key={item.id} item={item} activo={item.id === seccionActiva} />
                 ))}
               </GrupoNav>
@@ -729,7 +702,7 @@ export function AppShell({
                 key={ayuda}
                 idPista={ayuda}
                 organiza={navActividad.nav?.rama !== 'participo'}
-                enPausa={pistas.pendiente('bienvenida')}
+                enPausa={guia.visible}
               />
             ) : null}
           </div>
@@ -754,7 +727,7 @@ export function AppShell({
         </main>
       </div>
 
-      <Bienvenida />
+      <GuiaInicio />
 
       {navActividad.idActividad ? (
         <PanelHistorial
