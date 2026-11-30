@@ -118,8 +118,9 @@ describe('resolverSubetapa', () => {
     expect(resolverSubetapa(actividad(), 'creacion', 'planeacion', CERRADO).tipo).toBe('mostrar')
     expect(resolverSubetapa(actividad(), 'creacion', 'equipos', CERRADO).tipo).toBe('mostrar')
     expect(resolverSubetapa(actividad(), 'creacion', 'inscripcion', CERRADO).tipo).toBe('redirigir')
+    // Quien participa sí puede: es una etapa que ya pasó.
     const participante = actividad({ rol: 'participante' })
-    expect(resolverSubetapa(participante, 'creacion', 'equipos', CERRADO).tipo).toBe('redirigir')
+    expect(resolverSubetapa(participante, 'creacion', 'equipos', CERRADO).tipo).toBe('mostrar')
   })
 
   it('Proyecto y Proceso llevan al espacio del propio equipo', () => {
@@ -186,5 +187,29 @@ describe('etiquetaDeTarjeta', () => {
       'Inscripción',
     )
     expect(etiquetaDeTarjeta({ rol: 'organizador', fase: 'archivada' }, null)).toBeNull()
+  })
+})
+
+describe('etapas pasadas para quien participa', () => {
+  const p = actividad({ rol: 'participante', fase: 'cierre' })
+
+  it('puede regresar a una etapa que ya pasó', () => {
+    expect(resolverSubetapa(p, 'creacion', 'descripcion', CERRADO)).toEqual({
+      tipo: 'mostrar',
+      etapa: 'creacion',
+      subetapa: 'descripcion',
+    })
+  })
+
+  it('no puede adelantarse a una etapa futura', () => {
+    const enDesarrollo = actividad({ rol: 'participante', fase: 'desarrollo' })
+    expect(resolverSubetapa(enDesarrollo, 'cierre', 'calificaciones', CERRADO).tipo).toBe(
+      'redirigir',
+    )
+  })
+
+  it('quien organiza sigue sin poder abrir etapas pasadas', () => {
+    const o = actividad({ fase: 'cierre' })
+    expect(resolverSubetapa(o, 'creacion', 'descripcion', CERRADO).tipo).toBe('redirigir')
   })
 })

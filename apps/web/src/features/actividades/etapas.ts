@@ -38,6 +38,20 @@ export function etapaActual(actividad: Pick<Actividad, 'fase'>): EtapaActividad 
   return ETAPA_POR_FASE[actividad.fase]
 }
 
+export const ORDEN_ETAPAS: EtapaActividad[] = ['creacion', 'supervision', 'cierre']
+
+/** Quien participa puede regresar a una etapa que ya pasó (no adelantarse);
+ * quien organiza solo abre la etapa en curso. */
+export function etapaConsultable(
+  actividad: Pick<Actividad, 'fase' | 'rol'>,
+  etapa: EtapaActividad,
+): boolean {
+  const actual = etapaActual(actividad)
+  if (etapa === actual) return true
+  if (actividad.rol !== 'participante') return false
+  return ORDEN_ETAPAS.indexOf(etapa) < ORDEN_ETAPAS.indexOf(actual)
+}
+
 export type Subetapa =
   | 'descripcion'
   | 'planeacion'
@@ -231,7 +245,10 @@ export function resolverSubetapa(
 
   if (!esEtapa(etapaPedida)) return inicial()
 
-  if (etapaPedida !== actual) {
+  // Quien participa puede regresar a una etapa que ya pasó.
+  const etapa = etapaConsultable(actividad, etapaPedida) ? etapaPedida : actual
+
+  if (etapaPedida !== etapa) {
     const subetapa = subetapaPedida as Subetapa
     if (esAjusteDeCreacion(actividad, etapaPedida, subetapa)) {
       const permitida = subetapasDe(actividad, 'creacion', opciones).some(
@@ -242,12 +259,18 @@ export function resolverSubetapa(
     return inicial()
   }
 
-  const def = subetapasDe(actividad, actual, opciones).find((s) => s.clave === subetapaPedida)
-  if (!def || !def.disponible) return inicial()
-  if (def.clave === 'proyecto' || def.clave === 'proceso') {
-    return { tipo: 'redirigir', to: destinoSubetapa(actividad, actual, def.clave) }
+  const def = subetapasDe(actividad, etapa, opciones).find((s) => s.clave === subetapaPedida)
+  if (!def || !def.disponible) {
+    if (etapa === actual) return inicial()
+    return {
+      tipo: 'redirigir',
+      to: destinoSubetapa(actividad, etapa, subetapaInicial(actividad, etapa, opciones)),
+    }
   }
-  return { tipo: 'mostrar', etapa: actual, subetapa: def.clave }
+  if (def.clave === 'proyecto' || def.clave === 'proceso') {
+    return { tipo: 'redirigir', to: destinoSubetapa(actividad, etapa, def.clave) }
+  }
+  return { tipo: 'mostrar', etapa, subetapa: def.clave }
 }
 
 // Etiqueta de las tarjetas de Actividades (propuesta del 21 de noviembre).

@@ -4,21 +4,25 @@ import {
   SECCIONES_ESPACIO_EQUIPO,
   TAREAS_PROCESO_COLABORATIVO,
   bitacoraPropiaHabilitada,
+  ETIQUETA_ETAPA_PARTICIPA,
+  ORDEN_ETAPAS,
   consultaDeActividad,
   destinoSubetapa,
+  etapaConsultable,
   esAjusteDeCreacion,
   estaHabilitada,
   etapaActual,
   formatearFecha,
   organizaActividad,
   rutaSubetapa,
+  subetapaInicial,
   subetapasDe,
   type Actividad,
   type ConsultaActividades,
   type EtapaActividad,
   type Subetapa,
 } from '../../features/actividades'
-import type { PestanaNav } from '../ui'
+import type { PasoEtapa, PestanaNav } from '../ui'
 
 /** La pantalla de la actividad que se está viendo: decide qué pestaña queda
  * marcada. */
@@ -78,8 +82,12 @@ export interface NavActividad {
   /** Debajo del nombre: participantes (o quién organiza, y su equipo) y
    * fecha de cierre. */
   subtitulos: string[]
-  /** Las subetapas de la etapa en curso. */
+  /** Las subetapas de la etapa que se está viendo (la actual, o una pasada
+   * para quien participa). */
   pestanas: PestanaNav[]
+  /** Solo quien participa: las tres etapas en orden; las terminadas se
+   * abren para consultarlas y las futuras van sin enlace. */
+  etapas?: PasoEtapa[]
   /** La pestaña de la etapa en curso que se está viendo, para recordarla. */
   marcada?: { etapa: EtapaActividad; subetapa: Subetapa }
   /** Una pantalla fuera de las pestañas (un ajuste de Creación abierto en
@@ -183,6 +191,11 @@ function seccionesProceso(
 // subetapas de la etapa en curso como pestañas. El espacio de equipo se
 // recorre con dos menús, Proyecto y Proceso colaborativo. Función pura para
 // poder probarla sin renderizar.
+function estadoEtapa(etapa: EtapaActividad, actual: EtapaActividad): PasoEtapa['estado'] {
+  const diferencia = ORDEN_ETAPAS.indexOf(etapa) - ORDEN_ETAPAS.indexOf(actual)
+  return diferencia < 0 ? 'completada' : diferencia === 0 ? 'actual' : 'futura'
+}
+
 export function construirNavActividad({
   actividad,
   equipo,
@@ -207,6 +220,8 @@ export function construirNavActividad({
   const marcada: [EtapaActividad, Subetapa] | undefined = idEquipoAbierto
     ? ['supervision', enMiEquipo ? (enProceso ? 'proceso' : 'proyecto') : 'equipos']
     : SUBETAPA_POR_SECCION[seccion]
+  // Quien participa puede estar viendo una etapa que ya pasó.
+  const etapaVista = marcada && etapaConsultable(actividad, marcada[0]) ? marcada[0] : actual
   const esMarcada = (etapa: EtapaActividad, clave: Subetapa) =>
     marcada?.[0] === etapa && marcada[1] === clave
 
@@ -220,12 +235,12 @@ export function construirNavActividad({
         }
       : null
 
-  const pestanas: PestanaNav[] = subetapasDe(actividad, actual, opciones).map((s) => {
+  const pestanas: PestanaNav[] = subetapasDe(actividad, etapaVista, opciones).map((s) => {
     const pestana: PestanaNav = {
       clave: s.clave,
       etiqueta: s.etiqueta,
-      to: s.disponible ? destinoSubetapa(actividad, actual, s.clave) : undefined,
-      activo: esMarcada(actual, s.clave),
+      to: s.disponible ? destinoSubetapa(actividad, etapaVista, s.clave) : undefined,
+      activo: esMarcada(etapaVista, s.clave),
     }
     if (idMiEquipo && s.clave === 'proyecto') {
       pestana.menu = seccionesProyecto(actividad, idMiEquipo, enMiEquipo ? seccion : null)
@@ -292,6 +307,17 @@ export function construirNavActividad({
     consulta: consultaDeActividad(actividad),
     subtitulos: [quien, nombreMiEquipo, cierre].filter((s): s is string => Boolean(s)),
     pestanas,
+    etapas: organiza
+      ? undefined
+      : ORDEN_ETAPAS.map((etapa) => ({
+          clave: etapa,
+          etiqueta: ETIQUETA_ETAPA_PARTICIPA[etapa],
+          estado: estadoEtapa(etapa, actual),
+          to: etapaConsultable(actividad, etapa)
+            ? destinoSubetapa(actividad, etapa, subetapaInicial(actividad, etapa, opciones))
+            : undefined,
+          vista: etapa === etapaVista,
+        })),
     marcada:
       marcada && marcada[0] === actual ? { etapa: marcada[0], subetapa: marcada[1] } : undefined,
     volver,

@@ -15,7 +15,7 @@ import { GrupoNav } from './GrupoNav'
 import { useMarcasNav } from './marcasNav'
 import type { ContextoNav, DestinoVolver, NavActividad } from './navegacion/construirNavActividad'
 import { useNavActividad } from './navegacion/useNavActividad'
-import { Avatar, Button, MenuNav, PestanasNav } from './ui'
+import { Avatar, Button, IndicadorEtapas, MenuNav, PestanasNav } from './ui'
 import styles from './AppShell.module.css'
 
 // 'actividades' es el valor genérico para las pantallas dentro de una
@@ -326,6 +326,7 @@ function EncabezadoActividad({
         </div>
         {acciones ? <div className={styles.acciones}>{acciones}</div> : null}
       </div>
+      {nav.etapas ? <IndicadorEtapas label="Etapas" pasos={nav.etapas} /> : null}
       <PestanasNav label={nav.nombreActividad} items={nav.pestanas} />
     </header>
   )
