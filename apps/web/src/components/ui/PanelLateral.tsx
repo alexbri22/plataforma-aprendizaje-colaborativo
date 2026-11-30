@@ -9,6 +9,9 @@ export interface PanelLateralProps {
   descripcion?: string
   onCerrar: () => void
   children: ReactNode
+  /** 'amplio': para contenido con tablas (los ajustes de Planeación desde
+   * Supervisión). */
+  ancho?: 'normal' | 'amplio'
 }
 
 const ENFOCABLES =
@@ -24,6 +27,7 @@ export function PanelLateral({
   descripcion,
   onCerrar,
   children,
+  ancho = 'normal',
 }: PanelLateralProps) {
   const panel = useRef<HTMLDivElement>(null)
   const idTitulo = useId()
@@ -84,7 +88,9 @@ export function PanelLateral({
         aria-modal="true"
         aria-labelledby={idTitulo}
         tabIndex={-1}
-        className={styles.panel}
+        className={[styles.panel, ancho === 'amplio' ? styles.amplio : null]
+          .filter(Boolean)
+          .join(' ')}
         onKeyDown={manejarTeclado}
       >
         <div className={styles.encabezado}>

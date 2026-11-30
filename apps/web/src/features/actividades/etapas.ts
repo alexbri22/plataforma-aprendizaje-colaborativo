@@ -203,24 +203,6 @@ export function destinoSubetapa(
   return rutaSubetapa(actividad.id, etapa, subetapa)
 }
 
-// Ajustes de Creación que quien organiza sigue necesitando en Supervisión
-// (ajustar periodos, reasignar integrantes): se abren desde De la planeación
-// y De equipos, aunque Creación ya no sea la etapa en curso.
-const EXCEPCIONES_SUPERVISION: Subetapa[] = ['planeacion', 'equipos']
-
-export function esAjusteDeCreacion(
-  actividad: Actividad,
-  etapa: EtapaActividad,
-  subetapa: Subetapa,
-): boolean {
-  return (
-    organizaActividad(actividad) &&
-    etapa === 'creacion' &&
-    etapaActual(actividad) === 'supervision' &&
-    EXCEPCIONES_SUPERVISION.includes(subetapa)
-  )
-}
-
 export type ResolucionSubetapa =
   { tipo: 'mostrar'; etapa: EtapaActividad; subetapa: Subetapa } | { tipo: 'redirigir'; to: string }
 
@@ -248,16 +230,9 @@ export function resolverSubetapa(
   // Quien participa puede regresar a una etapa que ya pasó.
   const etapa = etapaConsultable(actividad, etapaPedida) ? etapaPedida : actual
 
-  if (etapaPedida !== etapa) {
-    const subetapa = subetapaPedida as Subetapa
-    if (esAjusteDeCreacion(actividad, etapaPedida, subetapa)) {
-      const permitida = subetapasDe(actividad, 'creacion', opciones).some(
-        (s) => s.clave === subetapa,
-      )
-      if (permitida) return { tipo: 'mostrar', etapa: etapaPedida, subetapa }
-    }
-    return inicial()
-  }
+  // Los ajustes de Creación durante la Supervisión se hacen en paneles
+  // laterales desde De la planeación y De equipos, no abriendo Creación.
+  if (etapaPedida !== etapa) return inicial()
 
   const def = subetapasDe(actividad, etapa, opciones).find((s) => s.clave === subetapaPedida)
   if (!def || !def.disponible) {

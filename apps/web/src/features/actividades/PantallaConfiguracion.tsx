@@ -16,6 +16,7 @@ import { SeccionProyectoColaborativo } from './SeccionProyectoColaborativo'
 import { PesosComponentes } from '../evaluacion/PesosComponentes'
 import { SeccionProcesoColaborativo } from '../evaluacion/SeccionProcesoColaborativo'
 import { usePonderacion } from '../evaluacion/usePonderacion'
+import type { Actividad } from './tipos'
 import { useActividad, useConfigurarFuncionMutation } from './useActividades'
 import styles from './PantallaConfiguracion.module.css'
 
@@ -45,6 +46,48 @@ const ESPACIO_EQUIPO_POR_DEFECTO: EstadoEspacioEquipo = {
 export function PantallaConfiguracion() {
   const { id = '' } = useParams<{ id: string }>()
   const actividadQuery = useActividad(id)
+  if (actividadQuery.isPending) {
+    return (
+      <AppShell
+        seccionActiva="actividades"
+        titulo="Planeación"
+        contexto={{ idActividad: id, seccion: 'planificar' }}
+      >
+        <div className={styles.cargando} role="status" aria-label="Cargando la configuración">
+          <IconoCargando size={24} />
+        </div>
+      </AppShell>
+    )
+  }
+
+  if (actividadQuery.isError || !actividadQuery.data) {
+    return (
+      <AppShell seccionActiva="actividades" titulo="Actividad no encontrada">
+        <p className={styles.texto}>No encontramos esta actividad, o ya no formas parte de ella.</p>
+      </AppShell>
+    )
+  }
+
+  return (
+    <AppShell
+      seccionActiva="actividades"
+      // El nombre de la entrada de la barra lateral por la que se llega en
+      // cada etapa (construirNavActividad).
+      titulo="Planeación"
+      contexto={{ idActividad: id, seccion: 'planificar' }}
+      ayuda="planificar"
+    >
+      <ContenidoPlaneacion actividad={actividadQuery.data} />
+    </AppShell>
+  )
+}
+
+// Lo que se planea de la actividad: la pestaña Planeación de Creación y,
+// durante la Supervisión, el panel de «Ajustar planeación» de De la
+// planeación (propuesta del 21 nov: los ajustes se hacen sin salir de la
+// etapa en curso).
+export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
+  const id = actividad.id
   const configurarMutacion = useConfigurarFuncionMutation(id)
   const [estados, setEstados] = useState<Record<string, EstadoCampo>>({})
   const ponderacionQuery = usePonderacion(id)
@@ -71,29 +114,6 @@ export function PantallaConfiguracion() {
     }
   }
 
-  if (actividadQuery.isPending) {
-    return (
-      <AppShell
-        seccionActiva="actividades"
-        titulo="Planeación"
-        contexto={{ idActividad: id, seccion: 'planificar' }}
-      >
-        <div className={styles.cargando} role="status" aria-label="Cargando la configuración">
-          <IconoCargando size={24} />
-        </div>
-      </AppShell>
-    )
-  }
-
-  if (actividadQuery.isError || !actividadQuery.data) {
-    return (
-      <AppShell seccionActiva="actividades" titulo="Actividad no encontrada">
-        <p className={styles.texto}>No encontramos esta actividad, o ya no formas parte de ella.</p>
-      </AppShell>
-    )
-  }
-
-  const actividad = actividadQuery.data
   const estadoEspacioEquipo =
     parsearEstadoEspacioEquipo(actividad.configuracion?.espacio_equipo ?? '') ??
     ESPACIO_EQUIPO_POR_DEFECTO
@@ -109,14 +129,7 @@ export function PantallaConfiguracion() {
   const puedeAjustarPeriodos = actividad.capacidades?.includes('ajustar_periodos') ?? false
 
   return (
-    <AppShell
-      seccionActiva="actividades"
-      // El nombre de la entrada de la barra lateral por la que se llega en
-      // cada etapa (construirNavActividad).
-      titulo="Planeación"
-      contexto={{ idActividad: id, seccion: 'planificar' }}
-      ayuda="planificar"
-    >
+    <>
       {!puedeConfigurar && !puedeAjustarPeriodos ? (
         <Card className={styles.seccionCard}>
           <p className={styles.texto}>No tienes permiso para planificar esta actividad.</p>
@@ -154,7 +167,7 @@ export function PantallaConfiguracion() {
                       <h3 className={styles.tituloCampo}>{definicion.titulo}</h3>
                       <p className={styles.descripcionCampo}>{definicion.descripcion}</p>
                       {/* Los porcentajes de los componentes, en la misma fila:
-                          se configuran donde se usan (DESIGN.md). */}
+                        se configuran donde se usan (DESIGN.md). */}
                       {definicion.funcion === 'calificacion' &&
                       valorActual === 'habilitada' &&
                       ponderacionQuery.data ? (
@@ -262,6 +275,6 @@ export function PantallaConfiguracion() {
           />
         </div>
       )}
-    </AppShell>
+    </>
   )
 }

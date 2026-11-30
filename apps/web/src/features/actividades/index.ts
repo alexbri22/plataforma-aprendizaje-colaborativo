@@ -35,7 +35,6 @@ export {
   etapaConsultable,
   subetapaInicial,
   destinoSubetapa,
-  esAjusteDeCreacion,
   etapaActual,
   organizaActividad,
   puedePlanificar,

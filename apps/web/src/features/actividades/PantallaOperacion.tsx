@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   IconoCargando,
+  PanelLateral,
   Paginacion,
   rebanar,
 } from '../../components/ui'
@@ -24,7 +25,8 @@ import {
   type ElementoConCalendario,
 } from '@plataforma/shared'
 import { estaHabilitada } from './espacioEquipo'
-import { organizaActividad, puedePlanificar, rutaSubetapa } from './etapas'
+import { organizaActividad, puedePlanificar } from './etapas'
+import { ContenidoPlaneacion } from './PantallaConfiguracion'
 import { formatearFecha } from './formato'
 import { useActividad, useEntregasPorPeriodo, usePeriodos } from './useActividades'
 import styles from './PantallaOperacion.module.css'
@@ -232,6 +234,7 @@ export function PantallaOperacion() {
   )
 
   const contexto = { idActividad: id, seccion: 'operacion' } as const
+  const [ajustesAbiertos, setAjustesAbiertos] = useState(false)
   const consultas = [
     actividadQuery,
     periodosQuery,
@@ -274,14 +277,14 @@ export function PantallaOperacion() {
         calificacionHabilitada,
       })
 
-  // Ajustar periodos sigue haciéndose en Planeación (Creación), aunque ya no
-  // sea la etapa en curso.
-  const ajustar =
-    organizaActividad(actividad) && puedePlanificar(actividad) ? (
-      <Button size="sm" to={rutaSubetapa(id, 'creacion', 'planeacion')}>
-        Ajustar planeación
-      </Button>
-    ) : undefined
+  // Los ajustes de la planeación (funciones, calendarios, calificación y
+  // fechas) se hacen en un panel lateral, sin salir de la Supervisión.
+  const puedeAjustar = organizaActividad(actividad) && puedePlanificar(actividad)
+  const ajustar = puedeAjustar ? (
+    <Button size="sm" onClick={() => setAjustesAbiertos(true)}>
+      Ajustar planeación
+    </Button>
+  ) : undefined
 
   return (
     <AppShell
@@ -306,6 +309,17 @@ export function PantallaOperacion() {
           secciones.map((seccion) => <Grupo key={seccion.grupo} seccion={seccion} hoy={hoy} />)
         )}
       </div>
+
+      {puedeAjustar ? (
+        <PanelLateral
+          abierto={ajustesAbiertos}
+          titulo="Ajustar planeación"
+          ancho="amplio"
+          onCerrar={() => setAjustesAbiertos(false)}
+        >
+          <ContenidoPlaneacion actividad={actividad} />
+        </PanelLateral>
+      ) : null}
     </AppShell>
   )
 }

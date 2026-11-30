@@ -460,11 +460,10 @@ export function AppShell({
   // En la barra lateral, una actividad marca la consulta en que aparece.
   const seccionBarra: SeccionApp = nav ? `actividades-${nav.consulta}` : seccionActiva
   // Dentro de una actividad, la flecha va junto al título de las pantallas
-  // que no son una pestaña: el destino explícito de un detalle, o la
-  // pestaña de la que sale un ajuste de Creación.
+  // que no son una pestaña (el destino explícito de un detalle).
   const volverDetalle: DestinoVolver | undefined = volverA
     ? { etiqueta: volverEtiqueta ?? 'Volver', to: volverA }
-    : nav?.volver
+    : undefined
   const refBarra = useDesplazamientoBarra()
 
   // Espera a saber el rol en la actividad: el texto cambia según se organice

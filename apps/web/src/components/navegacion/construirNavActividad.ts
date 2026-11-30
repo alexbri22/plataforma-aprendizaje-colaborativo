@@ -9,7 +9,6 @@ import {
   consultaDeActividad,
   destinoSubetapa,
   etapaConsultable,
-  esAjusteDeCreacion,
   estaHabilitada,
   etapaActual,
   formatearFecha,
@@ -90,9 +89,6 @@ export interface NavActividad {
   etapas?: PasoEtapa[]
   /** La pestaña de la etapa en curso que se está viendo, para recordarla. */
   marcada?: { etapa: EtapaActividad; subetapa: Subetapa }
-  /** Una pantalla fuera de las pestañas (un ajuste de Creación abierto en
-   * Supervisión): la pestaña a la que regresa. */
-  volver?: DestinoVolver
   equipo?: NavEquipo
 }
 
@@ -251,14 +247,6 @@ export function construirNavActividad({
     return pestana
   })
 
-  let volver: DestinoVolver | undefined
-  if (marcada && esAjusteDeCreacion(actividad, marcada[0], marcada[1])) {
-    volver =
-      marcada[1] === 'planeacion'
-        ? { etiqueta: 'De la planeación', to: rutaSubetapa(id, 'supervision', 'planeacion') }
-        : { etiqueta: 'De equipos', to: rutaSubetapa(id, 'supervision', 'equipos') }
-  }
-
   let navEquipo: NavEquipo | undefined
   if (idEquipoAbierto && !enMiEquipo) {
     const menus: PestanaNav[] = [
@@ -320,7 +308,6 @@ export function construirNavActividad({
         })),
     marcada:
       marcada && marcada[0] === actual ? { etapa: marcada[0], subetapa: marcada[1] } : undefined,
-    volver,
     equipo: navEquipo,
   }
 }

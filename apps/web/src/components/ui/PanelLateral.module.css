@@ -18,6 +18,10 @@
   font-family: var(--font-family-base);
 }
 
+.amplio {
+  width: min(1120px, 100%);
+}
+
 .panel:focus {
   outline: none;
 }

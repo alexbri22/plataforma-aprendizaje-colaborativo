@@ -16,9 +16,10 @@ import {
   IconoCargando,
   Input,
   Paginacion,
+  PanelLateral,
   rebanar,
 } from '../../components/ui'
-import { organizaActividad, rutaSubetapa, useActividad, type Actividad } from '../actividades'
+import { organizaActividad, useActividad, type Actividad } from '../actividades'
 import { AsignacionManual } from './AsignacionManual'
 import { BarraFormacion } from './BarraFormacion'
 import { PanelAjustesFormacion } from './PanelAjustesFormacion'
@@ -161,6 +162,7 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
   const eliminar = useEliminarEquipoMutation(id)
   const intercambiar = useIntercambiarIntegrantesMutation(id)
   const [intercambioAbierto, setIntercambioAbierto] = useState(false)
+  const [ajusteAbierto, setAjusteAbierto] = useState(false)
   const [errorIntercambio, setErrorIntercambio] = useState<string | null>(null)
 
   if (actividadQuery.isPending || equiposQuery.isPending) {
@@ -186,6 +188,9 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
   // En Equipos no se edita nada: las acciones quedan en Conformación.
   const capacidades: readonly AccionActividad[] = conformacion ? (actividad.capacidades ?? []) : []
   const puede = (accion: AccionActividad) => capacidades.includes(accion)
+  // Los paneles (editar un equipo, intercambiar, Ajustar equipos) se abren
+  // también desde De equipos: ahí sí cuentan las capacidades de la persona.
+  const puedeAjustar = (accion: AccionActividad) => (actividad.capacidades ?? []).includes(accion)
 
   if (equiposQuery.isError || !equiposQuery.data) {
     return (
@@ -221,14 +226,44 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
     setIdEquipoEnEdicion(equipo.id)
   }
 
-  // Reasignar integrantes sigue haciéndose en Creación de equipos, aunque
-  // Creación ya no sea la etapa en curso.
-  const reasignar =
-    !conformacion && organizaActividad(actividad) && actividad.fase === 'desarrollo' ? (
-      <Button size="sm" to={rutaSubetapa(id, 'creacion', 'equipos')}>
-        Ajustar equipos
-      </Button>
-    ) : undefined
+  // Durante la Supervisión, mover integrantes y editar un equipo se hace en
+  // un panel lateral desde De equipos, sin volver a Creación.
+  const conAjuste =
+    !conformacion &&
+    organizaActividad(actividad) &&
+    (puedeAjustar('asignar_integrantes') || puedeAjustar('editar_equipo')) &&
+    equipos.length > 0
+  const reasignar = conAjuste ? (
+    <Button
+      size="sm"
+      onClick={() => {
+        setError(null)
+        setAjusteAbierto(true)
+      }}
+    >
+      Ajustar equipos
+    </Button>
+  ) : undefined
+  const asignacion = (
+    <AsignacionManual
+      equipos={equipos}
+      sinEquipo={sinEquipo}
+      enFormacion={enFormacion}
+      ocupado={ocupado}
+      onIntercambiar={() => {
+        setErrorIntercambio(null)
+        setIntercambioAbierto(true)
+      }}
+      onAsignar={(idEquipo, idMembresia) => {
+        setError(null)
+        asignar.mutate({ idEquipo, idMembresia }, { onError: alFallar })
+      }}
+      onRetirar={(idEquipo, idMembresia) => {
+        setError(null)
+        retirar.mutate({ idEquipo, idMembresia }, { onError: alFallar })
+      }}
+    />
+  )
 
   return (
     <AppShell
@@ -297,24 +332,7 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
         )}
 
         {puede('asignar_integrantes') && equipos.length > 0 ? (
-          <AsignacionManual
-            equipos={equipos}
-            sinEquipo={sinEquipo}
-            enFormacion={enFormacion}
-            ocupado={ocupado}
-            onIntercambiar={() => {
-              setErrorIntercambio(null)
-              setIntercambioAbierto(true)
-            }}
-            onAsignar={(idEquipo, idMembresia) => {
-              setError(null)
-              asignar.mutate({ idEquipo, idMembresia }, { onError: alFallar })
-            }}
-            onRetirar={(idEquipo, idMembresia) => {
-              setError(null)
-              retirar.mutate({ idEquipo, idMembresia }, { onError: alFallar })
-            }}
-          />
+          asignacion
         ) : sinEquipo.length > 0 ? (
           <Card className={styles.seccion}>
             <h2 className={styles.tituloSeccion}>Sin equipo ({sinEquipo.length})</h2>
@@ -337,11 +355,53 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
         ) : null}
       </div>
 
+      {conAjuste ? (
+        <PanelLateral
+          abierto={ajusteAbierto}
+          titulo="Ajustar equipos"
+          onCerrar={() => setAjusteAbierto(false)}
+        >
+          <div className={styles.ajuste}>
+            {error ? <AvisoError mensaje={error} /> : null}
+            {puedeAjustar('editar_equipo') ? (
+              <section className={styles.ajusteSeccion} aria-labelledby="ajuste-equipos">
+                <h3 id="ajuste-equipos" className={styles.tituloSeccion}>
+                  Equipos
+                </h3>
+                <ul className={styles.listaAjuste}>
+                  {equipos.map((equipo) => (
+                    <li key={equipo.id} className={styles.filaAjuste}>
+                      <span className={styles.nombreAjuste}>
+                        {equipo.nombre}
+                        <span className={styles.texto}>
+                          {' '}
+                          · {equipo.integrantes.length}{' '}
+                          {equipo.integrantes.length === 1 ? 'integrante' : 'integrantes'}
+                        </span>
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={ocupado}
+                        onClick={() => abrirPanel(equipo)}
+                      >
+                        Editar
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {puedeAjustar('asignar_integrantes') ? asignacion : null}
+          </div>
+        </PanelLateral>
+      ) : null}
+
       <PanelEditarEquipo
         equipo={equipoEnEdicion}
         sinEquipo={sinEquipo}
-        puedeEditar={puede('editar_equipo')}
-        puedeAsignar={puede('asignar_integrantes')}
+        puedeEditar={puedeAjustar('editar_equipo')}
+        puedeAsignar={puedeAjustar('asignar_integrantes')}
         puedeEliminar={puede('formar_equipos')}
         enFormacion={enFormacion}
         ocupado={ocupado}
