@@ -52,6 +52,9 @@ export function PantallaReconocer() {
   }
 
   const { contexto, reconocimientos } = ritual.data
+  // Sin presupuesto es quien organiza o co-organiza: ve a toda la actividad,
+  // no a "su equipo".
+  const organiza = contexto.presupuesto === null
   const cierre = FORMATO_FECHA.format(fechaLocal(contexto.fechaLimite))
 
   const onGuardar = (borradores: readonly ReconocimientoBorrador[]) =>
@@ -73,8 +76,10 @@ export function PantallaReconocer() {
       <div className={styles.encabezado}>
         <Badge variant="accent">Periodo de cierre</Badge>
         <p className={styles.lede}>
-          <strong>{contexto.actividad.nombre}</strong> terminó. Antes de que cierre, reparte tus
-          reconocimientos entre los compañeros del equipo. Toma dos o tres minutos.
+          <strong>{contexto.actividad.nombre}</strong> terminó.{' '}
+          {organiza
+            ? 'Antes de que cierre, reconoce a los participantes que destacaron en cada equipo.'
+            : 'Antes de que cierre, reparte tus reconocimientos entre los compañeros del equipo. Toma dos o tres minutos.'}
         </p>
       </div>
 
@@ -90,12 +95,20 @@ export function PantallaReconocer() {
             el {cierre}.
           </p>
         ) : contexto.companeros.length === 0 ? (
-          <p className={styles.aviso}>Todavía no hay compañeros a quienes reconocer.</p>
+          <p className={styles.aviso}>
+            {organiza
+              ? 'Todavía no hay participantes a quienes reconocer.'
+              : 'Todavía no hay compañeros a quienes reconocer.'}
+          </p>
         ) : (
           <>
             {guardar.isError ? <AvisoError mensaje={guardar.error.message} /> : null}
             <RitualReconocimiento
-              companeros={contexto.companeros.map((c) => ({ id: c.idMembresia, nombre: c.nombre }))}
+              companeros={contexto.companeros.map((c) => ({
+                id: c.idMembresia,
+                nombre: c.nombre,
+                equipo: c.equipo,
+              }))}
               presupuesto={contexto.presupuesto}
               reconocimientosIniciales={reconocimientos.map((r) => ({
                 integranteId: r.idMembresiaReceptor,

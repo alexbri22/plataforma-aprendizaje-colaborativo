@@ -54,8 +54,6 @@ export function PantallaBitacoraDeParticipante() {
         seccionActiva="bitacora-integrante"
         idMembresia={idMembresia}
         titulo={titulo}
-        volverA={`/equipos/${idEquipo}/bitacoras`}
-        volverEtiqueta="Bitácoras"
       >
         <div className={styles.cargando} role="status" aria-label="Cargando la bitácora">
           <IconoCargando size={24} />
@@ -71,8 +69,6 @@ export function PantallaBitacoraDeParticipante() {
         seccionActiva="bitacora-integrante"
         idMembresia={idMembresia}
         titulo={titulo}
-        volverA={`/equipos/${idEquipo}/bitacoras`}
-        volverEtiqueta="Bitácoras"
       >
         <AvisoError mensaje="No encontramos esta actividad, o ya no formas parte de ella." />
       </AppShellEquipo>
@@ -88,8 +84,6 @@ export function PantallaBitacoraDeParticipante() {
       seccionActiva="bitacora-integrante"
       idMembresia={idMembresia}
       titulo={titulo}
-      volverA={`/equipos/${idEquipo}/bitacoras`}
-      volverEtiqueta="Bitácoras"
       ayuda="bitacora"
     >
       <div className={styles.contenido}>

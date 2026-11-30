@@ -14,6 +14,9 @@ const FRASE_PROPIA = 'propia'
 export interface IntegranteEquipo {
   readonly id: string
   readonly nombre: string
+  /** Su equipo, cuando quien reconoce ve a toda la actividad (quien
+   * organiza): la lista se agrupa por equipo. */
+  readonly equipo?: string | null
 }
 
 export interface ReconocimientoBorrador {
@@ -158,6 +161,161 @@ export function RitualReconocimiento({
     )
   }
 
+  // Quien organiza ve a toda la actividad: la lista va por equipo, en el
+  // orden en que aparecen. Quien participa ve solo a su equipo, sin título.
+  const grupos: { equipo: string | null; companeros: IntegranteEquipo[] }[] = []
+  for (const companero of companeros) {
+    const equipo = companero.equipo ?? null
+    const grupo = grupos.find((g) => g.equipo === equipo)
+    if (grupo) grupo.companeros.push(companero)
+    else grupos.push({ equipo, companeros: [companero] })
+  }
+
+  function renderCompanero(companero: IntegranteEquipo) {
+    const suyos = reconocimientos.filter((r) => r.integranteId === companero.id)
+    const estaAbierto = abierto === companero.id
+    const idPanel = `${idBase}-${companero.id}`
+
+    return (
+      <li key={companero.id} className={styles.companero}>
+        <div className={styles.cabecera}>
+          <span className={styles.nombre}>{companero.nombre}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            type="button"
+            id={idDisparador(companero.id)}
+            onClick={() => abrir(companero.id)}
+            disabled={restantes <= 0 && !estaAbierto && !reconocidos.has(companero.id)}
+            aria-expanded={estaAbierto}
+            aria-controls={idPanel}
+            aria-label={
+              estaAbierto
+                ? `Cancelar el reconocimiento a ${companero.nombre}`
+                : `Reconocer a ${companero.nombre}`
+            }
+          >
+            {estaAbierto ? 'Cancelar' : 'Reconocer'}
+          </Button>
+        </div>
+
+        {suyos.length > 0 ? (
+          <ul className={styles.otorgados}>
+            {suyos.map((r) => (
+              <li key={clave(r)} className={styles.otorgado}>
+                <IconoCategoria categoria={r.categoria} className={styles.emblemaChico} />
+                <span className={styles.otorgadoTexto}>
+                  <strong>{definicionCategoria(r.categoria).nombre}</strong>
+                  <span className={styles.frase}>“{r.frase}”</span>
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onClick={() => quitar(r)}
+                  aria-label={`Quitar ${definicionCategoria(r.categoria).nombre} de ${companero.nombre}`}
+                >
+                  Quitar
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {estaAbierto ? (
+          <div className={styles.panel} id={idPanel}>
+            <fieldset className={styles.opciones}>
+              <legend className={styles.leyenda}>Qué reconoces — puedes marcar varias</legend>
+              {CATALOGO_INSIGNIAS.map((definicion) => {
+                const marcada = seleccion.includes(definicion.id)
+                // Lo único que bloquea una casilla es haberle dado ya esa
+                // insignia a esta persona: el presupuesto limita a cuánta
+                // gente reconoces, no cuánto le reconoces a cada quien.
+                const bloqueada = yaOtorgada(companero.id, definicion.id)
+
+                return (
+                  <label
+                    key={definicion.id}
+                    className={[styles.opcion, bloqueada ? styles.opcionRepetida : null]
+                      .filter(Boolean)
+                      .join(' ')}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={marcada}
+                      disabled={bloqueada}
+                      onChange={() => alternar(definicion.id)}
+                    />
+                    <IconoCategoria categoria={definicion.id} className={styles.emblema} />
+                    <span className={styles.opcionNombre}>{definicion.nombre}</span>
+                    <span className={styles.opcionQue}>{definicion.queReconoce}</span>
+                  </label>
+                )
+              })}
+            </fieldset>
+
+            {CATALOGO_INSIGNIAS.filter((d) => seleccion.includes(d.id)).map((definicion) => {
+              const elegida = elegidas[definicion.id] ?? FRASES_SUGERIDAS[definicion.id][0]
+              return (
+                <div key={definicion.id} className={styles.frases}>
+                  <Select
+                    label={`Por qué — ${definicion.nombre}`}
+                    value={elegida}
+                    onChange={(evento) =>
+                      setElegidas((previas) => ({
+                        ...previas,
+                        [definicion.id]: evento.target.value,
+                      }))
+                    }
+                  >
+                    {FRASES_SUGERIDAS[definicion.id].map((sugerencia) => (
+                      <option key={sugerencia} value={sugerencia}>
+                        {sugerencia}
+                      </option>
+                    ))}
+                    <option value={FRASE_PROPIA}>Escribir la mía…</option>
+                  </Select>
+
+                  {elegida === FRASE_PROPIA ? (
+                    <Input
+                      label={`Tu frase — ${definicion.nombre}`}
+                      value={propias[definicion.id] ?? ''}
+                      maxLength={140}
+                      onChange={(evento) =>
+                        setPropias((previas) => ({
+                          ...previas,
+                          [definicion.id]: evento.target.value,
+                        }))
+                      }
+                    />
+                  ) : null}
+                </div>
+              )
+            })}
+
+            {/* Verbo distinto al del disparador a propósito: uno abre el
+                      formulario y el otro lo confirma, y llamarlos igual deja a
+                      quien navega por controles sin saber cuál hace qué. */}
+            <Button
+              type="button"
+              onClick={() => agregar(companero.id)}
+              disabled={!completo}
+              aria-label={
+                seleccion.length > 1
+                  ? `Confirmar ${seleccion.length} insignias para ${companero.nombre}`
+                  : `Confirmar reconocimiento a ${companero.nombre}`
+              }
+            >
+              {seleccion.length > 1
+                ? `Confirmar ${seleccion.length} insignias`
+                : 'Confirmar reconocimiento'}
+            </Button>
+          </div>
+        ) : null}
+      </li>
+    )
+  }
+
   return (
     <div className={styles.ritual}>
       {sinLimite ? (
@@ -180,152 +338,16 @@ export function RitualReconocimiento({
         Es anónimo: quien reciba una insignia verá cuál es y por qué, pero no quién se la dio.
       </p>
 
-      <ul className={styles.companeros}>
-        {companeros.map((companero) => {
-          const suyos = reconocimientos.filter((r) => r.integranteId === companero.id)
-          const estaAbierto = abierto === companero.id
-          const idPanel = `${idBase}-${companero.id}`
-
-          return (
-            <li key={companero.id} className={styles.companero}>
-              <div className={styles.cabecera}>
-                <span className={styles.nombre}>{companero.nombre}</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  id={idDisparador(companero.id)}
-                  onClick={() => abrir(companero.id)}
-                  disabled={restantes <= 0 && !estaAbierto && !reconocidos.has(companero.id)}
-                  aria-expanded={estaAbierto}
-                  aria-controls={idPanel}
-                  aria-label={
-                    estaAbierto
-                      ? `Cancelar el reconocimiento a ${companero.nombre}`
-                      : `Reconocer a ${companero.nombre}`
-                  }
-                >
-                  {estaAbierto ? 'Cancelar' : 'Reconocer'}
-                </Button>
-              </div>
-
-              {suyos.length > 0 ? (
-                <ul className={styles.otorgados}>
-                  {suyos.map((r) => (
-                    <li key={clave(r)} className={styles.otorgado}>
-                      <IconoCategoria categoria={r.categoria} className={styles.emblemaChico} />
-                      <span className={styles.otorgadoTexto}>
-                        <strong>{definicionCategoria(r.categoria).nombre}</strong>
-                        <span className={styles.frase}>“{r.frase}”</span>
-                      </span>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        type="button"
-                        onClick={() => quitar(r)}
-                        aria-label={`Quitar ${definicionCategoria(r.categoria).nombre} de ${companero.nombre}`}
-                      >
-                        Quitar
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-
-              {estaAbierto ? (
-                <div className={styles.panel} id={idPanel}>
-                  <fieldset className={styles.opciones}>
-                    <legend className={styles.leyenda}>Qué reconoces — puedes marcar varias</legend>
-                    {CATALOGO_INSIGNIAS.map((definicion) => {
-                      const marcada = seleccion.includes(definicion.id)
-                      // Lo único que bloquea una casilla es haberle dado ya esa
-                      // insignia a esta persona: el presupuesto limita a cuánta
-                      // gente reconoces, no cuánto le reconoces a cada quien.
-                      const bloqueada = yaOtorgada(companero.id, definicion.id)
-
-                      return (
-                        <label
-                          key={definicion.id}
-                          className={[styles.opcion, bloqueada ? styles.opcionRepetida : null]
-                            .filter(Boolean)
-                            .join(' ')}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={marcada}
-                            disabled={bloqueada}
-                            onChange={() => alternar(definicion.id)}
-                          />
-                          <IconoCategoria categoria={definicion.id} className={styles.emblema} />
-                          <span className={styles.opcionNombre}>{definicion.nombre}</span>
-                          <span className={styles.opcionQue}>{definicion.queReconoce}</span>
-                        </label>
-                      )
-                    })}
-                  </fieldset>
-
-                  {CATALOGO_INSIGNIAS.filter((d) => seleccion.includes(d.id)).map((definicion) => {
-                    const elegida = elegidas[definicion.id] ?? FRASES_SUGERIDAS[definicion.id][0]
-                    return (
-                      <div key={definicion.id} className={styles.frases}>
-                        <Select
-                          label={`Por qué — ${definicion.nombre}`}
-                          value={elegida}
-                          onChange={(evento) =>
-                            setElegidas((previas) => ({
-                              ...previas,
-                              [definicion.id]: evento.target.value,
-                            }))
-                          }
-                        >
-                          {FRASES_SUGERIDAS[definicion.id].map((sugerencia) => (
-                            <option key={sugerencia} value={sugerencia}>
-                              {sugerencia}
-                            </option>
-                          ))}
-                          <option value={FRASE_PROPIA}>Escribir la mía…</option>
-                        </Select>
-
-                        {elegida === FRASE_PROPIA ? (
-                          <Input
-                            label={`Tu frase — ${definicion.nombre}`}
-                            value={propias[definicion.id] ?? ''}
-                            maxLength={140}
-                            onChange={(evento) =>
-                              setPropias((previas) => ({
-                                ...previas,
-                                [definicion.id]: evento.target.value,
-                              }))
-                            }
-                          />
-                        ) : null}
-                      </div>
-                    )
-                  })}
-
-                  {/* Verbo distinto al del disparador a propósito: uno abre el
-                      formulario y el otro lo confirma, y llamarlos igual deja a
-                      quien navega por controles sin saber cuál hace qué. */}
-                  <Button
-                    type="button"
-                    onClick={() => agregar(companero.id)}
-                    disabled={!completo}
-                    aria-label={
-                      seleccion.length > 1
-                        ? `Confirmar ${seleccion.length} insignias para ${companero.nombre}`
-                        : `Confirmar reconocimiento a ${companero.nombre}`
-                    }
-                  >
-                    {seleccion.length > 1
-                      ? `Confirmar ${seleccion.length} insignias`
-                      : 'Confirmar reconocimiento'}
-                  </Button>
-                </div>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
+      {grupos.map((grupo) => (
+        <section key={grupo.equipo ?? ''} className={styles.grupo}>
+          {grupos.length > 1 || grupo.equipo ? (
+            <h3 className={styles.tituloGrupo}>{grupo.equipo ?? 'Sin equipo'}</h3>
+          ) : null}
+          <ul className={styles.companeros}>
+            {grupo.companeros.map((companero) => renderCompanero(companero))}
+          </ul>
+        </section>
+      ))}
 
       <div className={styles.cierre}>
         <Button type="button" onClick={() => onGuardar(reconocimientos)} disabled={!hayCambios}>

@@ -71,7 +71,7 @@ export function MenuNav({ etiqueta, items, apariencia = 'boton' }: MenuNavProps)
         aria-current={actual ? 'page' : undefined}
         onClick={() => setAbierto(!abierto)}
       >
-        {actual ? `${etiqueta}: ${actual.etiqueta}` : etiqueta}
+        {actual ? `${etiqueta}: ${actual.etiquetaActual ?? actual.etiqueta}` : etiqueta}
         <Chevron />
       </button>
       {abierto ? (

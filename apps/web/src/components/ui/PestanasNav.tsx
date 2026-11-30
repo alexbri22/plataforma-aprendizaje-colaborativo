@@ -9,6 +9,10 @@ export interface PestanaNav {
   /** Sin destino: se ve, pero todavía no se puede abrir. */
   to?: string
   activo: boolean
+  /** Cómo se nombra en el botón de un menú cuando es la abierta, si es más
+   * específico que su etiqueta ("Bitácora de Ana Soto" en vez de
+   * "Bitácoras"). */
+  etiquetaActual?: string
   /** Un grupo con secciones (Proyecto, Proceso colaborativo): la pestaña
    * abre un menú con ellas y dice cuál está abierta. */
   menu?: PestanaNav[]

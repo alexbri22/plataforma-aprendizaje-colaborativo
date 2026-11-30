@@ -205,6 +205,10 @@ export function construirNavActividad({
   const actual = etapaActual(actividad)
   const opciones = { ritualAbierto: Boolean(ritual?.abierto) }
   const idEquipoAbierto = 'idEquipo' in contexto ? contexto.idEquipo : null
+  const nombreIntegrante =
+    'idEquipo' in contexto && seccion === 'bitacora-integrante'
+      ? equipo?.integrantes.find((i) => i.idMembresia === contexto.idMembresia)?.nombre
+      : undefined
   const aspecto =
     'idEquipo' in contexto && seccion === 'proceso' ? (contexto.aspecto ?? null) : null
   const idMiEquipo = actividad.idMiEquipo ?? null
@@ -265,6 +269,9 @@ export function construirNavActividad({
             etiqueta: 'Bitácoras',
             to: `/equipos/${idEquipoAbierto}/bitacoras`,
             activo: seccion === 'bitacoras' || seccion === 'bitacora-integrante',
+            // En la bitácora de una persona, el menú dice de quién es: la
+            // pantalla ya no repite el nombre en un título propio.
+            etiquetaActual: nombreIntegrante ? `Bitácora de ${nombreIntegrante}` : undefined,
           }
         : null
       menus.push({

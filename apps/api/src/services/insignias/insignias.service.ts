@@ -15,6 +15,7 @@ import {
 } from '../actividades/actividades.service.js'
 import {
   listarIntegrantesDeEquipo,
+  listarEquipos,
   obtenerIdEquipoDeMembresia,
 } from '../equipos/equipos.service.js'
 
@@ -70,7 +71,9 @@ export interface ContextoReconocimiento {
   actividad: { id: string; nombre: string }
   rol: RolActividad
   idMembresiaActor: string
-  companeros: { idMembresia: string; nombre: string }[]
+  /** Con el nombre de su equipo, para agrupar la lista de quien organiza
+   * (nulo si no tiene equipo). */
+  companeros: { idMembresia: string; nombre: string; equipo: string | null }[]
   /** A cuánta gente puede reconocer. Null para organizador y co-organizador,
    * que no tienen presupuesto: su papel es compensar a quien los pares no
    * vieron, no competir con ellos. */
@@ -142,12 +145,24 @@ async function companerosDe(
   membresia: MembresiaEnActividad,
   rol: RolActividad,
   idActividad: string,
-): Promise<{ idMembresia: string; nombre: string }[]> {
+): Promise<{ idMembresia: string; nombre: string; equipo: string | null }[]> {
   if (rol !== 'participante') {
-    const participantes = await listarParticipantes(idActividad)
+    const [participantes, { equipos }] = await Promise.all([
+      listarParticipantes(idActividad),
+      listarEquipos(idActividad, membresia.idMembresia),
+    ])
+    const equipoDe = new Map<string, string>()
+    for (const equipo of equipos) {
+      for (const integrante of equipo.integrantes)
+        equipoDe.set(integrante.idMembresia, equipo.nombre)
+    }
     return participantes
       .filter((p) => p.idMembresia !== membresia.idMembresia)
-      .map(({ idMembresia, nombre }) => ({ idMembresia, nombre }))
+      .map(({ idMembresia, nombre }) => ({
+        idMembresia,
+        nombre,
+        equipo: equipoDe.get(idMembresia) ?? null,
+      }))
   }
 
   const idEquipo = await obtenerIdEquipoDeMembresia(membresia.idMembresia)
@@ -155,7 +170,7 @@ async function companerosDe(
   const integrantes = await listarIntegrantesDeEquipo(idEquipo, idActividad)
   return integrantes
     .filter((i) => i.rol === 'participante' && i.idMembresia !== membresia.idMembresia)
-    .map(({ idMembresia, nombre }) => ({ idMembresia, nombre }))
+    .map(({ idMembresia, nombre }) => ({ idMembresia, nombre, equipo: null }))
 }
 
 export async function contextoDeReconocimiento(

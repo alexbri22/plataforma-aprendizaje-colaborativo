@@ -90,6 +90,9 @@ export function TarjetaEquipo({
   // Espacio de equipo (nucleo §9.1, general §7.3): un participante solo entra
   // al suyo; quien organiza o co-organiza entra a cualquiera, a revisarlo.
   const mostrarEspacio = conEspacio && (miRol !== 'participante' || soyIntegrante)
+  // "Consultar →" solo para quien organiza: quien participa ya llega a su
+  // equipo por las pestañas Proyecto y Proceso (la tarjeta sigue llevando).
+  const mostrarConsultar = mostrarEspacio && organiza
 
   return (
     <Card
@@ -190,7 +193,7 @@ export function TarjetaEquipo({
         </ul>
       ) : null}
 
-      {mostrarUnirme || mostrarSalir || mostrarEditar || mostrarEspacio ? (
+      {mostrarUnirme || mostrarSalir || mostrarEditar || mostrarConsultar ? (
         <div className={styles.pie}>
           {mostrarUnirme || mostrarSalir || mostrarEditar ? (
             <div className={styles.acciones}>
@@ -224,9 +227,9 @@ export function TarjetaEquipo({
           {/* La tarjeta entera ya es el enlace (arriba); esto solo lo hace
               visible, para que nadie tenga que adivinar que se puede entrar.
               aria-hidden: el enlace ya lleva el mismo nombre accesible. */}
-          {mostrarEspacio ? (
+          {mostrarConsultar ? (
             <span className={styles.entrar} aria-hidden="true">
-              {organiza ? 'Consultar' : 'Entrar a mi equipo'} →
+              Consultar →
             </span>
           ) : null}
         </div>

@@ -6,7 +6,7 @@ import {
 import { Table, TableCell, TableHeaderCell, TableRow } from '../../components/ui'
 import { formatearFecha } from '../actividades'
 import { CampoPuntaje } from './CampoPuntaje'
-import { formatearPuntaje, textoDePuntaje } from './formatoPuntaje'
+import { formatearPorcentaje, formatearPuntaje, textoDePuntaje } from './formatoPuntaje'
 import { useCapturarPuntajeMutation } from './useCalificaciones'
 import styles from './DesgloseCalificacion.module.css'
 
@@ -67,7 +67,7 @@ export function DesgloseCalificacion({ idActividad, desglose, puedeCapturar }: D
       </span>
     )
   }
-  const cubre = `cubre ${formatearPuntaje(parcial.cubre)} % de la calificación`
+  const cubre = `cubre ${formatearPorcentaje(parcial.cubre)} % de la calificación`
   const principal = desglose.valor
   const nota =
     desglose.valor === null
@@ -94,7 +94,7 @@ export function DesgloseCalificacion({ idActividad, desglose, puedeCapturar }: D
             <span className={styles.dato}>
               {componente.valor === null
                 ? 'No aplica'
-                : `${formatearPuntaje(componente.valor)} · pesa ${formatearPuntaje(componente.pesoEfectivo)} %`}
+                : `${formatearPuntaje(componente.valor)} · pesa ${formatearPorcentaje(componente.pesoEfectivo)} %`}
             </span>
           </h2>
           <Table caption={componente.nombre}>
@@ -108,7 +108,7 @@ export function DesgloseCalificacion({ idActividad, desglose, puedeCapturar }: D
             <tbody>
               {componente.aspectos.map((aspecto) => {
                 const pesa =
-                  aspecto.valor === null ? '—' : `${formatearPuntaje(aspecto.pesoEfectivo)} %`
+                  aspecto.valor === null ? '—' : `${formatearPorcentaje(aspecto.pesoEfectivo)} %`
                 const unico = instrumentoUnico(aspecto)
                 if (unico) {
                   return (
@@ -142,7 +142,7 @@ export function DesgloseCalificacion({ idActividad, desglose, puedeCapturar }: D
                       <TableCell className={styles.instrumento}>{nombreDe(instrumento)}</TableCell>
                       <TableCell className={`${styles.numero} ${styles.apagado}`}>
                         {instrumento.pesoEfectivo > 0
-                          ? `${formatearPuntaje(instrumento.pesoEfectivo)} %`
+                          ? `${formatearPorcentaje(instrumento.pesoEfectivo)} %`
                           : '—'}
                       </TableCell>
                       <TableCell className={styles.numero}>

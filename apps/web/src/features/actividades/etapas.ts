@@ -314,5 +314,9 @@ export function etiquetaDeTarjeta(
   } else {
     subetapa = SUBETAPA_INICIAL_TARJETA[etapa]
   }
-  return { texto: etiquetas[subetapa] ?? '', indice: claves.indexOf(subetapa) }
+  // La etapa y la pestaña donde se quedó: "Supervisión · De equipos".
+  return {
+    texto: `${ETIQUETA_ETAPA[etapa]} · ${etiquetas[subetapa] ?? ''}`,
+    indice: claves.indexOf(subetapa),
+  }
 }
