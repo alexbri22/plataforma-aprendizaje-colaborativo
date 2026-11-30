@@ -11,6 +11,7 @@ export type CodigoError =
   | 'no_autorizado'
   | 'clave_invalida'
   | 'ya_es_miembro'
+  | 'inscripcion_cerrada'
   | 'actividad_no_encontrada'
   | 'accion_no_permitida'
   | 'fase_no_permite_accion'
@@ -60,6 +61,9 @@ export abstract class ErrorDominio extends Error {
   abstract readonly codigo: CodigoError
   abstract readonly status: number
   detallePorCampo?: Record<string, string>
+  /** Datos para que el cliente ofrezca una salida (p. ej. abrir la actividad
+   * en la que ya se está). */
+  datos?: Record<string, string>
 }
 
 export class ErrorValidacion extends ErrorDominio {
@@ -137,8 +141,24 @@ export class ErrorYaEsMiembro extends ErrorDominio {
   readonly codigo = 'ya_es_miembro' as const
   readonly status = 409
 
+  // Con la actividad, el cliente ofrece abrirla. Quien la organiza recibe un
+  // mensaje propio: no "ya estás", sino que la clave es para sus participantes.
+  constructor(opciones: { organiza?: boolean; idActividad?: string } = {}) {
+    super(
+      opciones.organiza
+        ? 'Eres quien organiza esta actividad: la clave es para tus participantes.'
+        : 'Ya estás en esta actividad.',
+    )
+    if (opciones.idActividad) this.datos = { idActividad: opciones.idActividad }
+  }
+}
+
+export class ErrorInscripcionCerrada extends ErrorDominio {
+  readonly codigo = 'inscripcion_cerrada' as const
+  readonly status = 409
+
   constructor() {
-    super('Ya formas parte de esta actividad.')
+    super('La inscripción a esta actividad ya cerró. Pide a quien la organiza que te agregue.')
   }
 }
 

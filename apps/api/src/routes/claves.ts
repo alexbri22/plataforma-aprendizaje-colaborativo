@@ -16,7 +16,8 @@ export const clavesRouter = Router()
 // Limitada por intentos en ambas rutas (§3.2/§3.3): la de unión también
 // permite deducir si una clave es válida por su resultado.
 clavesRouter.get('/claves/:clave', exigirSesion, limitadorClave, async (req, res) => {
-  const vistaPrevia = await buscarActividadPorClave(req.params.clave as string)
+  const actor = req.actor as UsuarioPublico
+  const vistaPrevia = await buscarActividadPorClave(req.params.clave as string, actor.idUsuario)
   res.status(200).json(vistaPrevia)
 })
 

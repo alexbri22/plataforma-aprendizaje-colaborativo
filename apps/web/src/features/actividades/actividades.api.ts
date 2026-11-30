@@ -13,10 +13,31 @@ const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 export class ErrorActividad extends Error {
   /** Un mensaje por campo cuando el servidor rechaza datos (400). */
   readonly detallePorCampo?: Record<string, string>
+  /** La actividad en la que ya se está, al intentar unirse con su clave. */
+  readonly idActividad?: string
 
-  constructor(mensaje: string, detallePorCampo?: Record<string, string>) {
+  constructor(mensaje: string, detallePorCampo?: Record<string, string>, idActividad?: string) {
     super(mensaje)
     this.detallePorCampo = detallePorCampo
+    this.idActividad = idActividad
+  }
+}
+
+// Los errores de la clave: el mensaje del servidor y, si ya se está en la
+// actividad, cuál es, para ofrecer abrirla.
+async function errorDeClave(respuesta: Response, mensajePorDefecto: string) {
+  try {
+    const cuerpo = (await respuesta.json()) as {
+      mensaje?: string
+      datos?: { idActividad?: string }
+    }
+    return new ErrorActividad(
+      cuerpo.mensaje?.trim() || mensajePorDefecto,
+      undefined,
+      cuerpo.datos?.idActividad,
+    )
+  } catch {
+    return new ErrorActividad(mensajePorDefecto)
   }
 }
 
@@ -181,9 +202,7 @@ export async function buscarActividadPorClave(clave: string): Promise<VistaPrevi
   const respuesta = await pedir(`/api/claves/${encodeURIComponent(clave)}`)
 
   if (!respuesta.ok) {
-    throw new ErrorActividad(
-      await leerMensajeError(respuesta, 'Esta clave no corresponde a ninguna actividad.'),
-    )
+    throw await errorDeClave(respuesta, 'Esta clave no corresponde a ninguna actividad.')
   }
 
   return (await respuesta.json()) as VistaPreviaActividad
@@ -197,9 +216,7 @@ export async function unirseConClave(clave: string): Promise<Actividad> {
   })
 
   if (!respuesta.ok) {
-    throw new ErrorActividad(
-      await leerMensajeError(respuesta, 'No pudimos unirte a esta actividad. Intenta de nuevo.'),
-    )
+    throw await errorDeClave(respuesta, 'No pudimos unirte a esta actividad. Intenta de nuevo.')
   }
 
   const { actividad } = (await respuesta.json()) as { actividad: Actividad }

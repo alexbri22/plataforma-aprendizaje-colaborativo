@@ -1349,6 +1349,19 @@ async function main() {
     },
     idPorCorreo,
   )
+  // Abierta y sin Olga: para probar "Unirse con clave" de principio a fin.
+  // Su clave se imprime al final.
+  const paraUnirse = await sembrar(
+    {
+      nombre: 'Para unirse con clave · Olga todavía no está',
+      organizador: 'profe',
+      participantes: a(1, 3),
+      estado: 'inscripcion',
+      formacion: 'autogestionado',
+      equiposEsperados: 2,
+    },
+    idPorCorreo,
+  )
   // Archivada: para que Archivadas tenga actividades de los dos roles y se
   // pueda regresar a etapas pasadas de una actividad que ya terminó.
   await sembrarRecorrido(
@@ -1380,7 +1393,14 @@ async function main() {
     idPorCorreo,
   )
 
+  const { claveIngreso } = await prisma.actividad.findUniqueOrThrow({
+    where: { idActividad: paraUnirse.idActividad },
+    select: { claveIngreso: true },
+  })
+
   console.log(`
+Clave para probar "Unirse con clave" con Olga: ${claveIngreso}
+
 Cuentas (contraseña: ${CONTRASENA})
   org${DOMINIO}      Olga, organiza el recorrido completo y los escenarios puntuales;
                      participa en las cinco "Olga como participante · …"

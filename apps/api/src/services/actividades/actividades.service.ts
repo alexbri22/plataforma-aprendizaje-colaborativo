@@ -27,6 +27,7 @@ import {
   ErrorClaveInvalida,
   ErrorFaseNoPermiteAccion,
   ErrorFuncionConDatos,
+  ErrorInscripcionCerrada,
   ErrorOrganizadorUnico,
   ErrorSinParticipantes,
   ErrorValidacion,
@@ -502,28 +503,39 @@ function inscripcionCerradaPorFecha(
   return fechaLimiteVencida(actividad, ahora) && tieneParticipantes(actividad)
 }
 
-// Busca la actividad que admite unión con esta clave, en la fase de
-// inscripción únicamente: una clave cuya actividad ya avanzó de fase "deja de
-// funcionar... y no se reactiva" (docs/diseno-desarrollo-nucleo.md §7.2), así
-// que se trata igual que una clave que no corresponde a nada (§7.2, ver
-// ErrorClaveInvalida). "Ya avanzó" incluye la que la fecha ya cerró aunque la
-// tarea programada no haya corrido todavía (inscripcionCerradaPorFecha).
-async function actividadJoinablePorClave(clave: string, ahora: Date = new Date()) {
-  const actividad = await prisma.actividad.findFirst({
-    where: { claveIngreso: clave, estado: 'inscripcion' },
-    include: { membresias: { select: { rol: true } } },
-  })
-  if (!actividad || inscripcionCerradaPorFecha(actividad, ahora)) return null
-  return actividad
-}
-
 // GET /api/claves/{clave} (docs/diseno-desarrollo-nucleo.md §7.7 y §3.3): la
 // única ruta de la API que no exige membresía, así que devuelve solo lo
 // mínimo para decidir si unirse — nombre, objetivo y quién organiza — y nada
 // que permita distinguir esta actividad de otra ajena.
-export async function buscarActividadPorClave(clave: string): Promise<VistaPreviaActividad> {
-  const actividad = await actividadJoinablePorClave(clave)
-  if (!actividad) throw new ErrorClaveInvalida()
+// Antes de unirse: por qué no se puede, cuando la clave sí es de una
+// actividad. Ya estar en ella (o organizarla) y que la inscripción haya
+// cerrado son casos distintos del de una clave que no existe, y quien los
+// vive necesita saber cuál es (revisión del 30 nov).
+async function exigirClaveParaUnirse(clave: string, idUsuario: string, ahora = new Date()) {
+  const actividad = await prisma.actividad.findFirst({
+    where: { claveIngreso: clave },
+    include: { membresias: { select: { rol: true, idUsuario: true, estado: true } } },
+  })
+  if (!actividad || actividad.estado === 'archivada') throw new ErrorClaveInvalida()
+
+  const mia = actividad.membresias.find((m) => m.idUsuario === idUsuario && m.estado === 'activa')
+  if (mia) {
+    throw new ErrorYaEsMiembro({
+      organiza: mia.rol !== 'participante',
+      idActividad: actividad.idActividad,
+    })
+  }
+  if (actividad.estado !== 'inscripcion' || inscripcionCerradaPorFecha(actividad, ahora)) {
+    throw new ErrorInscripcionCerrada()
+  }
+  return actividad
+}
+
+export async function buscarActividadPorClave(
+  clave: string,
+  idUsuario: string,
+): Promise<VistaPreviaActividad> {
+  const actividad = await exigirClaveParaUnirse(clave, idUsuario)
 
   return {
     nombre: actividad.nombre,
@@ -540,8 +552,7 @@ export async function unirseConClave(
   clave: string,
   idUsuario: string,
 ): Promise<ActividadRespuesta> {
-  const actividad = await actividadJoinablePorClave(clave)
-  if (!actividad) throw new ErrorClaveInvalida()
+  const actividad = await exigirClaveParaUnirse(clave, idUsuario)
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -695,7 +706,7 @@ async function escribirCierreInscripcion(
 // POST /api/actividades/{id}/inscripcion/cierre (docs/diseno-desarrollo-nucleo.md
 // §7.4 y §7.7): cierra la inscripción y pasa a formación de equipos. La
 // clave de ingreso deja de admitir uniones como efecto colateral del cambio
-// de estado (actividadJoinablePorClave solo busca en estado 'inscripcion'),
+// de estado (exigirClaveParaUnirse solo busca en estado 'inscripcion'),
 // no por una escritura aparte.
 export async function cerrarInscripcion(
   idActividad: string,
@@ -758,7 +769,7 @@ function plazoDeCierreVencido(
 // (equipos.service, cerrarSiNadieQuedaSinEquipo).
 //
 // Un disparo atrasado no deja abierta la inscripción: la búsqueda por clave
-// (actividadJoinablePorClave) aplica la misma condición al leer. Uno
+// (exigirClaveParaUnirse) aplica la misma condición al leer. Uno
 // duplicado no repite ninguna transición: cada UPDATE solo actúa sobre una
 // actividad aún en la etapa de origen. Se procesan en orden, así que una
 // actividad atrasada varios días (desarrollo con el plazo de cierre ya
