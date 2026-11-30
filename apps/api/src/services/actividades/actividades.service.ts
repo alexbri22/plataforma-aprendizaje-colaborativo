@@ -1014,7 +1014,6 @@ export interface ActividadEditada extends ActividadConCapacidades {
   calendariosSinRecalcular: string[]
 }
 
-const CAMPOS_DESCRIPCION = ['nombre', 'objetivo', 'informacionGeneral'] as const
 const CAMPOS_FECHA = [
   'fechaInicio',
   'fechaTermino',
@@ -1022,9 +1021,8 @@ const CAMPOS_FECHA = [
   'plazoCierreDias',
 ] as const
 
-// PATCH /api/actividades/{id}: la descripción (editar_descripcion, durante la
-// creación), los equipos esperados (configurar_funciones, antes del
-// desarrollo: solo sirven para sugerir equipos) y las fechas (ajustar_fechas,
+// PATCH /api/actividades/{id}: los equipos esperados (configurar_funciones,
+// antes del desarrollo: solo sirven para sugerir equipos) y las fechas (ajustar_fechas,
 // hasta el cierre, con la regla de validarCambioDeFechas). Si se mueve el
 // inicio o el término, los calendarios que dependen de ellos se recalculan
 // en la misma transacción.
@@ -1041,14 +1039,6 @@ export async function editarActividad(
   await prisma.$transaction(async (tx) => {
     const actividad = await bloquearActividadParaConfiguracion(tx, idActividad)
 
-    if (CAMPOS_DESCRIPCION.some((campo) => cambios[campo] !== undefined)) {
-      exigirAccion(
-        membresiaActor,
-        'editar_descripcion',
-        actividad.estado,
-        'La descripción ya no puede modificarse: los equipos ya están trabajando.',
-      )
-    }
     if (cambios.numeroEquiposEsperado !== undefined) {
       exigirAccion(
         membresiaActor,
@@ -1090,7 +1080,6 @@ export async function editarActividad(
       antes[campo] = anterior
       despues[campo] = nuevo
     }
-    for (const campo of CAMPOS_DESCRIPCION) registrar(campo, actividad[campo], cambios[campo])
     registrar(
       'numeroEquiposEsperado',
       actividad.numeroEquiposEsperado,
@@ -1102,9 +1091,6 @@ export async function editarActividad(
     await tx.actividad.update({
       where: { idActividad },
       data: {
-        nombre: cambios.nombre,
-        objetivo: cambios.objetivo,
-        informacionGeneral: cambios.informacionGeneral,
         numeroEquiposEsperado: cambios.numeroEquiposEsperado,
         fechaInicio: parsearFechaCalendario(nuevas.fechaInicio),
         fechaTermino: parsearFechaCalendario(nuevas.fechaTermino),

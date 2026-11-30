@@ -57,7 +57,8 @@
 .lista {
   display: flex;
   flex-direction: column;
-  max-width: 1100px;
+  /* El mismo ancho que Calendario y Equipos y cierre. */
+  max-width: 720px;
   padding: 0;
 }
 

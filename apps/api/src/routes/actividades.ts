@@ -67,8 +67,7 @@ actividadesRouter.get(
   },
 )
 
-// PATCH /api/actividades/{id}: corrige la descripción, los equipos esperados
-// o las fechas. Devuelve la actividad y los calendarios que no pudieron
+// PATCH /api/actividades/{id}: cambia los equipos esperados o las fechas. Devuelve la actividad y los calendarios que no pudieron
 // recalcularse al mover las fechas.
 actividadesRouter.patch(
   '/actividades/:id',

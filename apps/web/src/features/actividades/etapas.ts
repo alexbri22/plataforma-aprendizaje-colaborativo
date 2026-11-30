@@ -329,11 +329,13 @@ export function etiquetaDeTarjeta(
   }
   const etiquetas = ETIQUETA_SUBETAPA_ORGANIZA[etapa]
   const claves = Object.keys(etiquetas) as Subetapa[]
+  // La última pestaña abierta en la etapa en curso, en las tres etapas. Sin
+  // ella, en Creación la que corresponde a la fase y en las demás la primera.
   let subetapa: Subetapa
-  if (etapa === 'creacion') {
-    subetapa = SUBETAPA_POR_FASE_CREACION[actividad.fase] ?? 'descripcion'
-  } else if (ultima?.etapa === etapa && claves.includes(ultima.subetapa)) {
+  if (ultima?.etapa === etapa && claves.includes(ultima.subetapa)) {
     subetapa = ultima.subetapa
+  } else if (etapa === 'creacion') {
+    subetapa = SUBETAPA_POR_FASE_CREACION[actividad.fase] ?? 'descripcion'
   } else {
     subetapa = SUBETAPA_INICIAL_TARJETA[etapa]
   }

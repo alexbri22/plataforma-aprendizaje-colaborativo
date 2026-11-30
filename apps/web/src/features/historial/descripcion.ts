@@ -13,7 +13,7 @@ const DESCRIPCIONES: Partial<Record<string, (datos: Record<string, unknown>) => 
     if (campos.length > 0 && campos.every((c) => fechas.includes(c))) return 'Cambió las fechas'
     if (campos.length === 1 && campos[0] === 'numeroEquiposEsperado')
       return 'Cambió los equipos esperados'
-    return 'Editó la descripción de la actividad'
+    return 'Cambió la planeación de la actividad'
   },
   fase_avanzada: (d) => `Pasó a la etapa ${etiquetaEtapa(d.faseDestino)}`,
   configuracion_modificada: (d) =>

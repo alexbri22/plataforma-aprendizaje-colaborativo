@@ -132,12 +132,9 @@ export async function crearActividad(datos: DatosCrearActividad): Promise<Activi
   return actividad
 }
 
-// PATCH /api/actividades/{id}: la descripción, los equipos esperados o las
-// fechas; solo los campos que cambian.
+// PATCH /api/actividades/{id}: los equipos esperados o las fechas; solo los
+// campos que cambian.
 export interface CambiosActividad {
-  nombre?: string
-  objetivo?: string
-  informacionGeneral?: string
   numeroEquiposEsperado?: number
   fechaInicio?: string
   fechaTermino?: string

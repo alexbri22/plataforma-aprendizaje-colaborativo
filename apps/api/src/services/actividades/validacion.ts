@@ -54,7 +54,7 @@ export function validarDatosCrearActividad(cuerpo: unknown): DatosCrearActividad
   const datos = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as Record<string, unknown>
   const detallePorCampo: Record<string, string> = {}
 
-  const descripcion = validarDescripcion(datos, true, detallePorCampo)
+  const descripcion = validarDescripcion(datos, detallePorCampo)
   const opcionales = validarCamposDePlaneacion(datos, detallePorCampo)
 
   const { fechaInicio, fechaTermino, fechaLimiteInscripcion } = opcionales
@@ -83,16 +83,12 @@ const MENSAJES_DESCRIPCION = {
   informacionGeneral: 'La información general es requerida.',
 } as const
 
-// Al crear, los tres campos son obligatorios; al editar, solo se validan los
-// que llegan (y no pueden llegar vacíos).
 function validarDescripcion(
   datos: Record<string, unknown>,
-  obligatorios: boolean,
   detallePorCampo: Record<string, string>,
 ): Partial<Record<keyof typeof MENSAJES_DESCRIPCION, string>> {
   const resultado: Partial<Record<keyof typeof MENSAJES_DESCRIPCION, string>> = {}
   for (const campo of Object.keys(MENSAJES_DESCRIPCION) as (keyof typeof MENSAJES_DESCRIPCION)[]) {
-    if (!obligatorios && datos[campo] === undefined) continue
     const valor = requerido(datos[campo])
     if (valor) resultado[campo] = valor
     else detallePorCampo[campo] = MENSAJES_DESCRIPCION[campo]
@@ -140,22 +136,15 @@ function validarCamposDePlaneacion(
   return resultado
 }
 
-export interface CambiosActividad extends CamposDePlaneacion {
-  nombre?: string
-  objetivo?: string
-  informacionGeneral?: string
-}
+export type CambiosActividad = CamposDePlaneacion
 
-// PATCH /api/actividades/{id}: la descripción (pestaña Descripción) o las
-// fechas y equipos esperados (Planeación). Solo los campos que llegan; debe
-// llegar al menos uno.
+// PATCH /api/actividades/{id}: las fechas y los equipos esperados
+// (Planeación). Solo los campos que llegan; debe llegar al menos uno. La
+// descripción no se edita después de crear la actividad.
 export function validarDatosEditarActividad(cuerpo: unknown): CambiosActividad {
   const datos = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as Record<string, unknown>
   const detallePorCampo: Record<string, string> = {}
-  const cambios: CambiosActividad = {
-    ...validarDescripcion(datos, false, detallePorCampo),
-    ...validarCamposDePlaneacion(datos, detallePorCampo),
-  }
+  const cambios: CambiosActividad = validarCamposDePlaneacion(datos, detallePorCampo)
 
   if (Object.keys(detallePorCampo).length > 0) throw new ErrorValidacion(detallePorCampo)
   if (Object.keys(cambios).length === 0) {
