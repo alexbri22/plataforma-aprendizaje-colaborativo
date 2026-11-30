@@ -293,6 +293,10 @@ export interface UltimaSubetapa {
 export function etiquetaDeTarjeta(
   actividad: Pick<Actividad, 'rol' | 'fase'>,
   ultima: UltimaSubetapa | null,
+  /** Antepone la etapa ("Cierre · Publicación de proyectos"): en la vista
+   * general de Actividades, donde se mezclan las tres. En En creación, En
+   * supervisión y En cierre la etapa ya la dice la barra lateral. */
+  conEtapa = false,
 ): { texto: string; indice: number } | null {
   if (actividad.fase === 'archivada') return null
   const etapa = etapaActual(actividad)
@@ -314,9 +318,9 @@ export function etiquetaDeTarjeta(
   } else {
     subetapa = SUBETAPA_INICIAL_TARJETA[etapa]
   }
-  // La etapa y la pestaña donde se quedó: "Supervisión · De equipos".
+  const nombre = etiquetas[subetapa] ?? ''
   return {
-    texto: `${ETIQUETA_ETAPA[etapa]} · ${etiquetas[subetapa] ?? ''}`,
+    texto: conEtapa ? `${ETIQUETA_ETAPA[etapa]} · ${nombre}` : nombre,
     indice: claves.indexOf(subetapa),
   }
 }

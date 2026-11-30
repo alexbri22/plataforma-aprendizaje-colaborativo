@@ -12,9 +12,10 @@ const PARTICIPANTES_FORMATO = new Intl.NumberFormat('es-MX')
 export interface TarjetaActividadProps {
   actividad: Actividad
   /** 'subetapa': la subetapa en que va (quien organiza) o la etapa (quien
-   * participa). 'rol': organizo o participo, para Archivadas, donde todas
+   * participa). 'etapaYSubetapa': además la etapa, para la vista general de
+   * Actividades. 'rol': organizo o participo, para Archivadas, donde todas
    * comparten estado. */
-  etiqueta?: 'subetapa' | 'rol'
+  etiqueta?: 'subetapa' | 'etapaYSubetapa' | 'rol'
 }
 
 // Cada subetapa de una etapa con su color, como en la propuesta. Sin
@@ -29,7 +30,11 @@ function EtiquetaTarjeta({ actividad, etiqueta }: Required<TarjetaActividadProps
       <Badge variant="success">Participante</Badge>
     )
   }
-  const subetapa = etiquetaDeTarjeta(actividad, leerUltimaSubetapa(actividad.id))
+  const subetapa = etiquetaDeTarjeta(
+    actividad,
+    leerUltimaSubetapa(actividad.id),
+    etiqueta === 'etapaYSubetapa',
+  )
   if (!subetapa) {
     const { etiqueta: texto, variant } = infoFase(actividad.fase)
     return <Badge variant={variant}>{texto}</Badge>

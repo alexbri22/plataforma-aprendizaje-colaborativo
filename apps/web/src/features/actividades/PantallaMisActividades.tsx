@@ -131,7 +131,13 @@ export function PantallaMisActividades({ consulta }: PantallaMisActividadesProps
               <TarjetaActividad
                 key={actividad.id}
                 actividad={actividad}
-                etiqueta={consulta === 'archivadas' ? 'rol' : 'subetapa'}
+                etiqueta={
+                  consulta === 'archivadas'
+                    ? 'rol'
+                    : consulta === 'todas'
+                      ? 'etapaYSubetapa'
+                      : 'subetapa'
+                }
               />
             ))}
           </div>
