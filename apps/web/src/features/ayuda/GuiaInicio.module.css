@@ -1,3 +1,9 @@
+.indicador {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
 .texto {
   margin: 0;
   font-size: var(--font-size-base);
@@ -52,5 +58,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.botones {
+  display: flex;
   gap: var(--space-2);
 }

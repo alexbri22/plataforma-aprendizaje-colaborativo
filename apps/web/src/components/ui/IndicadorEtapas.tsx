@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './IndicadorEtapas.module.css'
 
@@ -19,13 +20,7 @@ export interface IndicadorEtapasProps {
 }
 
 function Marca({ estado }: { estado: PasoEtapa['estado'] }) {
-  // La bolita va sobre un tramo de línea a cada lado, que se une con el
-  // conector hacia el paso vecino.
-  return (
-    <span className={[styles.pista, styles[estado]].join(' ')} aria-hidden="true">
-      <span className={styles.marca} />
-    </span>
-  )
+  return <span className={[styles.marca, styles[estado]].join(' ')} aria-hidden="true" />
 }
 
 const TEXTO_ESTADO: Record<PasoEtapa['estado'], string> = {
@@ -37,9 +32,23 @@ const TEXTO_ESTADO: Record<PasoEtapa['estado'], string> = {
 // Etapas secuenciales (las de quien participa): una línea con lo terminado,
 // lo actual y lo que falta. Las terminadas se abren para consultarlas.
 export function IndicadorEtapas({ label, pasos }: IndicadorEtapasProps) {
+  // Hasta dónde va la línea azul: de la primera bolita a la de la etapa en
+  // curso (a la última si ya todas terminaron).
+  const actual = pasos.findIndex((paso) => paso.estado === 'actual')
+  const alcanzado = actual === -1 ? pasos.length - 1 : actual
+  const progreso = pasos.length > 1 ? alcanzado / (pasos.length - 1) : 0
+
   return (
     <nav aria-label={label}>
-      <ol className={styles.lista}>
+      <ol
+        className={styles.lista}
+        style={
+          {
+            '--pasos': pasos.length,
+            '--progreso': progreso,
+          } as CSSProperties
+        }
+      >
         {pasos.map((paso) => {
           const contenido = (
             <>
