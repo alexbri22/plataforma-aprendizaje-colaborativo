@@ -1,6 +1,5 @@
 import {
   CLAVES_COMPONENTE,
-  bitacoraHabilitada,
   sumaDePesosActivos,
   type AspectoDePonderacion,
   type ElementoConCalendario,
@@ -15,9 +14,7 @@ import { Button, Card, IconoCargando, Select } from '../../components/ui'
 import { ErrorActividad } from './actividades.api'
 import { inferirPeriodicidad, resumirCalendario } from './calendario'
 import {
-  BITACORA_UI,
   ELEMENTOS_ESPACIO_EQUIPO_UI,
-  OPCIONES_BITACORA,
   OPCIONES_ELEMENTO_ESPACIO_EQUIPO,
   OPCIONES_PERIODICIDAD,
   type OpcionEstado,
@@ -45,8 +42,6 @@ function NoAplica() {
 export interface SeccionProyectoColaborativoProps {
   idActividad: string
   estadoEspacioEquipo: EstadoEspacioEquipo
-  /** El estado de la función bitacora_individual. */
-  estadoBitacora: string
   /** configurar_funciones o ajustar_funciones: cambiar el estado de un elemento. */
   puedeConfigurar: boolean
   /** configurar_funciones: regenerar un calendario, que descarta los ajustes
@@ -67,7 +62,7 @@ export interface SeccionProyectoColaborativoProps {
   ) => Promise<boolean>
 }
 
-interface FilaElementoProps {
+export interface FilaElementoProps {
   idActividad: string
   elemento: ElementoConCalendario
   etiqueta: string
@@ -89,11 +84,15 @@ interface FilaElementoProps {
   estadoCampo: EstadoCampo | undefined
   onElegirEstado: (valor: string) => void
   onEditarCalendario: () => void
+  /** Sin las columnas de fecha de inicio y de cierre (la tabla del proceso
+   * colaborativo, donde va la bitácora). */
+  sinFechas?: boolean
 }
 
 // Una fila: el estado del elemento, su calendario de revisiones (cada
-// elemento el suyo) y su porcentaje del proyecto.
-function FilaElemento({
+// elemento el suyo) y su porcentaje del componente. La usan la tabla del
+// proyecto y, para la bitácora, la del proceso.
+export function FilaElemento({
   idActividad,
   elemento,
   etiqueta,
@@ -113,6 +112,7 @@ function FilaElemento({
   estadoCampo,
   onElegirEstado,
   onEditarCalendario,
+  sinFechas = false,
 }: FilaElementoProps) {
   const definirMutacion = useDefinirPeriodosMutation(idActividad)
   const [pendiente, setPendiente] = useState<PeriodicidadElegida | null>(null)
@@ -199,12 +199,16 @@ function FilaElemento({
           <IndicadorCampo estado={estadoCampo} />
         </td>
         <td className={styles.celdaControl}>{celdaPeriodicidad()}</td>
-        <td className={styles.celdaFecha}>
-          {habilitado && resumen.inicio ? formatearFecha(resumen.inicio) : <NoAplica />}
-        </td>
-        <td className={styles.celdaFecha}>
-          {habilitado && resumen.fin ? formatearFecha(resumen.fin) : <NoAplica />}
-        </td>
+        {sinFechas ? null : (
+          <>
+            <td className={styles.celdaFecha}>
+              {habilitado && resumen.inicio ? formatearFecha(resumen.inicio) : <NoAplica />}
+            </td>
+            <td className={styles.celdaFecha}>
+              {habilitado && resumen.fin ? formatearFecha(resumen.fin) : <NoAplica />}
+            </td>
+          </>
+        )}
         {conPorcentaje ? (
           <td className={styles.celdaPeso}>
             {aspecto ? (
@@ -254,13 +258,13 @@ function FilaElemento({
 }
 
 // Lo que comparten los equipos (Metas, Planeación, Avances, Materiales,
-// Producto) y la bitácora de cada participante. Cada uno tiene estado, su
-// propio calendario de revisiones, para que se sepa cuándo se va a revisar
-// (docs/diseno-desarrollo-nucleo.md §9.2), y su porcentaje del proyecto.
+// Producto). Cada uno tiene estado, su propio calendario de revisiones, para
+// que se sepa cuándo se va a revisar (docs/diseno-desarrollo-nucleo.md §9.2),
+// y su porcentaje del proyecto. La bitácora ya no está aquí: es parte del
+// proceso colaborativo (SeccionProcesoColaborativo).
 export function SeccionProyectoColaborativo({
   idActividad,
   estadoEspacioEquipo,
-  estadoBitacora,
   puedeConfigurar,
   puedeRegenerarCalendario,
   puedeAjustarPeriodos,
@@ -270,22 +274,21 @@ export function SeccionProyectoColaborativo({
   guardar,
 }: SeccionProyectoColaborativoProps) {
   const ponderacionQuery = usePonderacion(idActividad)
-  // Los aspectos del proyecto son los elementos del espacio de equipo y la
-  // bitácora, con la misma clave (P-40); uno deshabilitado vale 0.
+  // Los aspectos del proyecto son los elementos del espacio de equipo, con la
+  // misma clave (P-40); uno deshabilitado vale 0.
   const aspectosProyecto =
     ponderacionQuery.data?.componentes.find((c) => c.clave === CLAVES_COMPONENTE.proyecto)
       ?.aspectos ?? []
   const conPorcentaje = calificacionHabilitada && aspectosProyecto.length > 0
-  const bitacoraActiva = bitacoraHabilitada(estadoBitacora)
-  const habilitado = (elemento: ElementoConCalendario) =>
-    elemento === 'bitacora' ? bitacoraActiva : estadoEspacioEquipo[elemento] !== 'deshabilitado'
+  const habilitado = (elemento: ElementoEspacioEquipo) =>
+    estadoEspacioEquipo[elemento] !== 'deshabilitado'
   const partes = aspectosProyecto.map((a) => ({
     peso: a.peso,
-    apagado: !habilitado(a.clave as ElementoConCalendario),
+    apagado: !habilitado(a.clave as ElementoEspacioEquipo),
   }))
   const columnas = conPorcentaje ? 7 : 6
   const periodosQuery = usePeriodos(idActividad)
-  const [elementoEnPanel, setElementoEnPanel] = useState<ElementoConCalendario | null>(null)
+  const [elementoEnPanel, setElementoEnPanel] = useState<ElementoEspacioEquipo | null>(null)
   const periodosDe = (elemento: ElementoConCalendario) =>
     (periodosQuery.data ?? []).filter((p) => p.elemento === elemento)
 
@@ -320,23 +323,13 @@ export function SeccionProyectoColaborativo({
       })
   }
 
-  const filas = [
-    ...ELEMENTOS_ESPACIO_EQUIPO_UI.map((ui) => ({
-      ...ui,
-      estado: estadoEspacioEquipo[ui.elemento],
-      opciones: OPCIONES_ELEMENTO_ESPACIO_EQUIPO,
-      claveIndicador: `espacio_equipo:${ui.elemento}`,
-      onElegirEstado: (valor: string) => elegirEstado(ui.elemento, valor),
-    })),
-    {
-      ...BITACORA_UI,
-      estado: estadoBitacora,
-      opciones: OPCIONES_BITACORA,
-      claveIndicador: 'bitacora_individual',
-      onElegirEstado: (valor: string) =>
-        void guardar('bitacora_individual', 'bitacora_individual', { estado: valor }),
-    },
-  ]
+  const filas = ELEMENTOS_ESPACIO_EQUIPO_UI.map((ui) => ({
+    ...ui,
+    estado: estadoEspacioEquipo[ui.elemento],
+    opciones: OPCIONES_ELEMENTO_ESPACIO_EQUIPO,
+    claveIndicador: `espacio_equipo:${ui.elemento}`,
+    onElegirEstado: (valor: string) => elegirEstado(ui.elemento, valor),
+  }))
   const enPanel = filas.find((f) => f.elemento === elementoEnPanel)
 
   return (

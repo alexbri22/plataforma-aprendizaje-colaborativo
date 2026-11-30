@@ -138,16 +138,22 @@ export const CLAVES_COMPONENTE = {
   aprendizaje: 'aprendizaje',
 } as const
 
+/** El aspecto de la bitácora individual. Desde la propuesta del 21 nov es
+ * parte del Proceso colaborativo (la reflexión de cada quien sobre el proceso
+ * y su aprendizaje), después de Responsabilidad individual y grupal. No
+ * aplica con la función `bitacora_individual` deshabilitada, se puntúa por
+ * persona y no tiene tipo de instrumento: quien organiza la puntúa sobre lo
+ * escrito, y su calendario de revisiones es el de la bitácora. */
+export const ASPECTO_BITACORA = 'bitacora'
+
+/** Dónde va la bitácora entre los aspectos del proceso. */
+const POSICION_BITACORA_EN_PROCESO = 3
+
 /** Los aspectos del proyecto colaborativo son los elementos del espacio de
  * equipo (P-40): cada uno con su porcentaje del proyecto, y sin contar
  * mientras está deshabilitado. La clave es la del elemento. */
-/** El aspecto de la bitácora individual, dentro del proyecto: no aplica con
- * la función `bitacora_individual` deshabilitada, y se puntúa por persona,
- * no por equipo. */
-export const ASPECTO_BITACORA = 'bitacora'
-
 export const ASPECTOS_PROYECTO: readonly {
-  clave: ElementoEspacioEquipo | typeof ASPECTO_BITACORA
+  clave: ElementoEspacioEquipo
   nombre: string
 }[] = [
   { clave: 'metas', nombre: 'Metas' },
@@ -155,8 +161,14 @@ export const ASPECTOS_PROYECTO: readonly {
   { clave: 'avances', nombre: 'Avances' },
   { clave: 'recursos', nombre: 'Materiales' },
   { clave: 'producto', nombre: 'Producto' },
-  { clave: ASPECTO_BITACORA, nombre: 'Bitácora' },
 ]
+
+/** Nombre de lo que tiene calendario de revisiones: los elementos del
+ * proyecto y la bitácora. */
+export const NOMBRE_ELEMENTO_CON_CALENDARIO: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(ASPECTOS_PROYECTO.map((a) => [a.clave, a.nombre])),
+  [ASPECTO_BITACORA]: 'Bitácora',
+}
 
 /** Aprendizaje: la valoración de quien organiza, un solo puntaje por
  * participante a su criterio, sin relación con nada de la plataforma. */
@@ -194,10 +206,17 @@ export interface ComponentePorDefecto {
 }
 
 /** Estructura con la que nace toda actividad (general §4.2, P-40): proyecto
- * 40, proceso 40 y aprendizaje 20. Los aspectos del proceso no traen
- * instrumentos: quien organiza los elige. */
+ * 40, proceso 40 y aprendizaje 20. Los aspectos del catálogo del proceso no
+ * traen instrumentos: quien organiza los elige. La bitácora sí: uno manual. */
 export function estructuraPorDefecto(): ComponentePorDefecto[] {
-  const aspectosProceso = ASPECTOS_PROCESO.map(({ clave, nombre }) => ({ clave, nombre }))
+  const aspectosProceso: Omit<AspectoPorDefecto, 'peso'>[] = ASPECTOS_PROCESO.map(
+    ({ clave, nombre }) => ({ clave, nombre, instrumentos: [] }),
+  )
+  aspectosProceso.splice(POSICION_BITACORA_EN_PROCESO, 0, {
+    clave: ASPECTO_BITACORA,
+    nombre: 'Bitácora',
+    instrumentos: [{ nombre: 'Bitácora', tipo: null, origen: 'manual', clavePlantilla: null }],
+  })
   const pesosProceso = repartoEquitativo(aspectosProceso.length)
   const pesosProyecto = repartoEquitativo(ASPECTOS_PROYECTO.length)
 
@@ -220,11 +239,7 @@ export function estructuraPorDefecto(): ComponentePorDefecto[] {
       clave: CLAVES_COMPONENTE.proceso,
       nombre: 'Proceso colaborativo',
       peso: 40,
-      aspectos: aspectosProceso.map((aspecto, i) => ({
-        ...aspecto,
-        peso: pesosProceso[i],
-        instrumentos: [],
-      })),
+      aspectos: aspectosProceso.map((aspecto, i) => ({ ...aspecto, peso: pesosProceso[i] })),
     },
     {
       clave: CLAVES_COMPONENTE.aprendizaje,
@@ -305,7 +320,7 @@ export function aspectoDeshabilitado(
 }
 
 /** Un componente está apagado si todos sus aspectos lo están (el proyecto,
- * con todo el espacio de equipo y la bitácora deshabilitados). */
+ * con todo el espacio de equipo deshabilitado). */
 export function componenteDeshabilitado(
   componente: { clave: string; aspectos: readonly { clave: string }[] },
   configuracion: Readonly<Partial<Record<string, string>>>,

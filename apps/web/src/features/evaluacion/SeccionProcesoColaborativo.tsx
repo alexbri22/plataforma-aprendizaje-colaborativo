@@ -1,6 +1,9 @@
 import {
+  ASPECTO_BITACORA,
   ASPECTOS_PROCESO,
   CLAVES_COMPONENTE,
+  bitacoraHabilitada,
+  type FuncionSeguimiento,
   NOMBRE_TIPO,
   aspectoDeshabilitado,
   formatosPara,
@@ -12,9 +15,14 @@ import {
 import { Fragment, useState, type ChangeEvent } from 'react'
 import { Badge, Button, Card, IconoCargando, Select } from '../../components/ui'
 import {
+  BITACORA_UI,
+  OPCIONES_BITACORA,
   OPCIONES_PERIODICIDAD,
   TAREAS_PROCESO_COLABORATIVO,
 } from '../actividades/configuracionFunciones'
+import { PanelCalendarioAvances } from '../actividades/PanelCalendarioAvances'
+import { FilaElemento } from '../actividades/SeccionProyectoColaborativo'
+import { usePeriodos } from '../actividades/useActividades'
 import {
   IndicadorCampo,
   MENSAJE_ERROR_GUARDADO,
@@ -45,16 +53,46 @@ function tieneAjustes(aspecto: AspectoDePonderacion, periodicidad: string): bool
   )
 }
 
+export interface SeccionProcesoColaborativoProps {
+  actividad: Actividad
+  /** configurar_funciones o ajustar_funciones: cambiar el estado de la
+   * bitácora. */
+  puedeConfigurarFunciones: boolean
+  /** configurar_funciones: regenerar el calendario de la bitácora. */
+  puedeRegenerarCalendario: boolean
+  /** ajustar_periodos: mover o cancelar una revisión de la bitácora. */
+  puedeAjustarPeriodos: boolean
+  estadoBitacora: EstadoCampo | undefined
+  guardarFuncion: (
+    clave: string,
+    funcion: FuncionSeguimiento,
+    cuerpo: Record<string, string>,
+  ) => Promise<boolean>
+}
+
 // Proceso colaborativo (general §4.2, nucleo §10.1): por cada aspecto, el tipo
 // de instrumento, cada cuánto se aplica y su porcentaje del proceso. El
 // formato de cada aplicación (plantilla, enlace o captura manual) se elige en
 // su calendario, como las fechas de Avances. La evaluación por pares es la
-// plantilla del tipo coevaluación (P-38).
-export function SeccionProcesoColaborativo({ actividad }: { actividad: Actividad }) {
+// plantilla del tipo coevaluación (P-38). La bitácora también es un aspecto
+// del proceso (propuesta del 21 nov), pero no tiene tipo de instrumento: su
+// fila es la de un elemento con estado y calendario de revisiones.
+export function SeccionProcesoColaborativo({
+  actividad,
+  puedeConfigurarFunciones,
+  puedeRegenerarCalendario,
+  puedeAjustarPeriodos,
+  estadoBitacora,
+  guardarFuncion,
+}: SeccionProcesoColaborativoProps) {
   const ponderacionQuery = usePonderacion(actividad.id)
   const definir = useDefinirInstrumentosMutation(actividad.id)
   const [estados, setEstados] = useState<Record<string, EstadoCampo>>({})
   const [idCalendario, setIdCalendario] = useState<string | null>(null)
+  const [calendarioBitacora, setCalendarioBitacora] = useState(false)
+  const periodosQuery = usePeriodos(actividad.id)
+  const periodosBitacora = (periodosQuery.data ?? []).filter((p) => p.elemento === 'bitacora')
+  const estadoFuncionBitacora = actividad.configuracion?.bitacora_individual ?? 'deshabilitada'
   const [pendiente, setPendiente] = useState<{
     idAspecto: string
     definicion: DefinicionInstrumentos
@@ -133,6 +171,37 @@ export function SeccionProcesoColaborativo({ actividad }: { actividad: Actividad
             </thead>
             <tbody>
               {aspectos.map((aspecto) => {
+                if (aspecto.clave === ASPECTO_BITACORA) {
+                  return (
+                    <FilaElemento
+                      key={aspecto.id}
+                      idActividad={actividad.id}
+                      elemento="bitacora"
+                      etiqueta={BITACORA_UI.etiqueta}
+                      descripcion={BITACORA_UI.descripcion}
+                      estado={estadoFuncionBitacora}
+                      opciones={OPCIONES_BITACORA}
+                      habilitado={bitacoraHabilitada(estadoFuncionBitacora)}
+                      periodos={periodosBitacora}
+                      periodosCargando={periodosQuery.isPending}
+                      periodosConError={periodosQuery.isError}
+                      aspecto={aspecto}
+                      conPorcentaje={calificacionHabilitada}
+                      columnas={columnas}
+                      puedeConfigurar={puedeConfigurarFunciones}
+                      puedeRegenerarCalendario={puedeRegenerarCalendario}
+                      puedeConfigurarCalificacion={puedeConfigurar}
+                      estadoCampo={estadoBitacora}
+                      onElegirEstado={(valor) =>
+                        void guardarFuncion('bitacora_individual', 'bitacora_individual', {
+                          estado: valor,
+                        })
+                      }
+                      onEditarCalendario={() => setCalendarioBitacora(true)}
+                      sinFechas
+                    />
+                  )
+                }
                 const catalogo = ASPECTOS_PROCESO.find((a) => a.clave === aspecto.clave)
                 const presentacion = TAREAS_PROCESO_COLABORATIVO.find(
                   (t) => t.tarea === aspecto.clave,
@@ -296,6 +365,15 @@ export function SeccionProcesoColaborativo({ actividad }: { actividad: Actividad
           </table>
         </div>
       </Card>
+
+      <PanelCalendarioAvances
+        idActividad={actividad.id}
+        nombre={BITACORA_UI.etiqueta}
+        periodos={periodosBitacora}
+        abierto={calendarioBitacora}
+        onCerrar={() => setCalendarioBitacora(false)}
+        puedeAjustar={puedeAjustarPeriodos}
+      />
 
       {aspectoCalendario ? (
         <PanelCalendarioInstrumentos

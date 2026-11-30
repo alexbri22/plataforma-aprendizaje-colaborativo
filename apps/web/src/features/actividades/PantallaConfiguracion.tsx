@@ -241,7 +241,6 @@ export function PantallaConfiguracion() {
           <SeccionProyectoColaborativo
             idActividad={id}
             estadoEspacioEquipo={estadoEspacioEquipo}
-            estadoBitacora={actividad.configuracion?.bitacora_individual ?? 'deshabilitada'}
             puedeConfigurar={puedeConfigurar}
             puedeRegenerarCalendario={puedeConfigurarLibre}
             puedeAjustarPeriodos={puedeAjustarPeriodos}
@@ -253,7 +252,14 @@ export function PantallaConfiguracion() {
             guardar={guardar}
           />
 
-          <SeccionProcesoColaborativo actividad={actividad} />
+          <SeccionProcesoColaborativo
+            actividad={actividad}
+            puedeConfigurarFunciones={puedeConfigurar}
+            puedeRegenerarCalendario={puedeConfigurarLibre}
+            puedeAjustarPeriodos={puedeAjustarPeriodos}
+            estadoBitacora={estados.bitacora_individual}
+            guardarFuncion={guardar}
+          />
         </div>
       )}
     </AppShell>

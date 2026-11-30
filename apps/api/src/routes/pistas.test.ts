@@ -57,9 +57,9 @@ describe('/api/usuarios/yo/pistas', () => {
   it('marcar es idempotente y no afecta a otras personas', async () => {
     await request(app).put('/api/usuarios/yo/pistas/equipos').set('Cookie', ada).expect(204)
     await request(app).put('/api/usuarios/yo/pistas/equipos').set('Cookie', ada).expect(204)
-    await request(app).put('/api/usuarios/yo/pistas/bienvenida').set('Cookie', ada).expect(204)
+    await request(app).put('/api/usuarios/yo/pistas/guia-inicio').set('Cookie', ada).expect(204)
 
-    expect((await pistasDe(ada)).sort()).toEqual(['bienvenida', 'equipos'])
+    expect((await pistasDe(ada)).sort()).toEqual(['equipos', 'guia-inicio'])
     expect(await pistasDe(grace)).toEqual([])
   })
 

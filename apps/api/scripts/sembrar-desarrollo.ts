@@ -945,8 +945,8 @@ async function sembrarRecorrido(r: Recorrido, idPorCorreo: IdPorCorreo) {
           const componente = instrumento.aspecto.componente.clave
           const clave = instrumento.aspecto.clave
           const deLoParcial =
-            componente === 'proyecto' &&
-            ['metas', 'planeacion', 'avances', 'bitacora'].includes(clave)
+            (componente === 'proyecto' && ['metas', 'planeacion', 'avances'].includes(clave)) ||
+            clave === 'bitacora'
           if (r.calificacion === 'parcial' && !deLoParcial) continue
           if (instrumento.fechaPlanificada && instrumento.fechaPlanificada > new Date()) continue
           const valor =

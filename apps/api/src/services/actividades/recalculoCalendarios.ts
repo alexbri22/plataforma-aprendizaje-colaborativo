@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import {
-  ASPECTOS_PROYECTO,
   CLAVES_COMPONENTE,
+  NOMBRE_ELEMENTO_CON_CALENDARIO,
   NOMBRE_TIPO,
   recalcularCalendario,
   type TipoInstrumento,
@@ -23,8 +23,6 @@ interface Fechas {
   fechaInicio: string
   fechaTermino: string
 }
-
-const NOMBRE_ELEMENTO = new Map<string, string>(ASPECTOS_PROYECTO.map((a) => [a.clave, a.nombre]))
 
 const fecha = (texto: string) => parsearFechaCalendario(texto) as Date
 
@@ -63,7 +61,7 @@ export async function recalcularCalendariosDeActividad(
           nuevas,
         )
     if (!nuevos) {
-      sinRecalcular.push(NOMBRE_ELEMENTO.get(elemento) ?? elemento)
+      sinRecalcular.push(NOMBRE_ELEMENTO_CON_CALENDARIO[elemento] ?? elemento)
       continue
     }
 
