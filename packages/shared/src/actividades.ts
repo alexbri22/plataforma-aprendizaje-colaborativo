@@ -75,6 +75,15 @@ export const ACCIONES_ACTIVIDAD = [
   // (nucleo §10.3): una actividad externa, el proyecto o la bitácora. Quien
   // organiza y los co-organizadores con `calificar_y_comentar`.
   'capturar_puntaje',
+  // Corregir nombre, objetivo e información general (la pestaña Descripción).
+  // Solo durante la creación: una vez que los equipos trabajan, lo que leyeron
+  // al inscribirse no cambia.
+  'editar_descripcion',
+  // Mover las fechas de la actividad desde Planeación (inicio, término,
+  // límite de inscripción y días para reconocer). Hasta el cierre, con las
+  // reglas de validarCambioDeFechas: ninguna antes de hoy y sin tocar la de
+  // una etapa que ya pasó.
+  'ajustar_fechas',
 ] as const
 
 export type AccionActividad = (typeof ACCIONES_ACTIVIDAD)[number]

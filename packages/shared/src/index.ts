@@ -97,6 +97,23 @@ export {
 export type { NivelEstudios, TipoFotoPerfil } from './perfil.js'
 
 export { LIMITE_PERIODOS, generarPeriodos } from './periodos.js'
+export {
+  DIAS_POR_DEFECTO,
+  EQUIPOS_ESPERADOS_POR_DEFECTO,
+  campoFechaEditable,
+  fechasPorDefecto,
+  motivoCampoFechaBloqueado,
+  periodicidadGenerada,
+  recalcularCalendario,
+  sumarDiasCalendario,
+  validarCambioDeFechas,
+} from './fechasActividad.js'
+export type {
+  CampoFecha,
+  EntradaCalendario,
+  FechasActividad,
+  PeriodoRecalculado,
+} from './fechasActividad.js'
 
 export type { PeriodoGenerado } from './periodos.js'
 

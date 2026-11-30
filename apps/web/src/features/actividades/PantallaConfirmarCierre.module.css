@@ -28,7 +28,14 @@
 
 .estado {
   margin: 0;
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-sm);
   line-height: var(--line-height-normal);
-  color: var(--color-text);
+  color: var(--color-text-muted);
+}
+
+/* La pregunta de archivar va primero (propuesta del 21 nov): sin el divisor
+   que trae para ir debajo de otro texto. */
+.tarjeta > :first-child {
+  padding-top: 0;
+  border-top: none;
 }

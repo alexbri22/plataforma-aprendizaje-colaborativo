@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
 import { Card, IconoCargando } from '../../components/ui'
 import { EtapasActividad } from './EtapasActividad'
+import { FormularioDescripcion } from './FormularioDescripcion'
 import { formatearFecha, sumarDias } from './formato'
 import { useActividad } from './useActividades'
 import styles from './PantallaResumenActividad.module.css'
@@ -38,21 +39,26 @@ export function PantallaResumenActividad() {
       <div className={styles.contenido}>
         <EtapasActividad actividad={actividad} />
 
-        <Card className={styles.seccionCard}>
-          <h2 className={styles.nombreActividad}>{actividad.nombre}</h2>
+        {/* Durante la creación, quien organiza la corrige aquí mismo. */}
+        {actividad.capacidades?.includes('editar_descripcion') ? (
+          <FormularioDescripcion actividad={actividad} />
+        ) : (
+          <Card className={styles.seccionCard}>
+            <h2 className={styles.nombreActividad}>{actividad.nombre}</h2>
 
-          <div className={styles.detalle}>
-            <span className={styles.detalleEtiqueta}>Objetivo</span>
-            <p className={styles.objetivo}>{actividad.objetivo}</p>
-          </div>
-
-          {actividad.informacionGeneral ? (
             <div className={styles.detalle}>
-              <span className={styles.detalleEtiqueta}>Información general</span>
-              <p className={styles.texto}>{actividad.informacionGeneral}</p>
+              <span className={styles.detalleEtiqueta}>Objetivo</span>
+              <p className={styles.objetivo}>{actividad.objetivo}</p>
             </div>
-          ) : null}
-        </Card>
+
+            {actividad.informacionGeneral ? (
+              <div className={styles.detalle}>
+                <span className={styles.detalleEtiqueta}>Información general</span>
+                <p className={styles.texto}>{actividad.informacionGeneral}</p>
+              </div>
+            ) : null}
+          </Card>
+        )}
 
         <Card className={styles.seccionCard}>
           <h2 className={styles.tituloSeccion}>Detalles</h2>

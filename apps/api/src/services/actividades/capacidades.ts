@@ -80,6 +80,9 @@ const PERMISO_REQUERIDO_POR_ACCION: Readonly<Record<AccionActividad, PermisoCoor
     // Como escribir_bitacora: la decide ACCIONES_EXCLUSIVAS_DE_PARTICIPANTE.
     responder_instrumento: null,
     capturar_puntaje: 'calificar_y_comentar',
+    // Descripción y fechas son la definición de la actividad (general §7.3).
+    editar_descripcion: 'configurar_actividad',
+    ajustar_fechas: 'configurar_actividad',
   }
 
 // Acciones abiertas además a los participantes, sobre sí mismos (elegir
@@ -197,6 +200,12 @@ const FASES_POR_ACCION: Readonly<Record<AccionActividad, readonly EstadoActivida
     'desarrollo',
     'cierre',
   ],
+  // La descripción es lo que se lee al inscribirse: se corrige durante la
+  // creación (las tres fases previas al desarrollo).
+  editar_descripcion: ['configuracion', 'inscripcion', 'formacion_equipos'],
+  // Las fechas se mueven hasta el cierre (alargar los días para reconocer);
+  // qué fecha puede moverse en cada fase lo decide validarCambioDeFechas.
+  ajustar_fechas: ['configuracion', 'inscripcion', 'formacion_equipos', 'desarrollo', 'cierre'],
 }
 
 // Orden de evaluación de nucleo §2.2: de lo más general y barato a lo más

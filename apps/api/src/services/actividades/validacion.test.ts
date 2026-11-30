@@ -16,7 +16,7 @@ const DATOS_VALIDOS = {
 describe('validarDatosCrearActividad', () => {
   it('acepta datos válidos con fechas en formato YYYY-MM-DD', () => {
     const resultado = validarDatosCrearActividad(DATOS_VALIDOS)
-    expect(resultado.fechaInicio.toISOString().slice(0, 10)).toBe('2026-03-01')
+    expect(resultado.fechaInicio?.toISOString().slice(0, 10)).toBe('2026-03-01')
   })
 
   it('rechaza una fecha de calendario inexistente en vez de normalizarla', () => {

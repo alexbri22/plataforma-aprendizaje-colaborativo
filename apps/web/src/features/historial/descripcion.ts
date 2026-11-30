@@ -7,6 +7,14 @@ import { FUNCIONES_SIMPLES, infoFase, type FaseActividad } from '../actividades'
 // nuevo al catálogo del servidor no rompe esta pantalla.
 const DESCRIPCIONES: Partial<Record<string, (datos: Record<string, unknown>) => string>> = {
   actividad_creada: () => 'Creó la actividad',
+  actividad_modificada: (d) => {
+    const campos = Object.keys((d.despues as Record<string, unknown> | undefined) ?? {})
+    const fechas = ['fechaInicio', 'fechaTermino', 'fechaLimiteInscripcion', 'plazoCierreDias']
+    if (campos.length > 0 && campos.every((c) => fechas.includes(c))) return 'Cambió las fechas'
+    if (campos.length === 1 && campos[0] === 'numeroEquiposEsperado')
+      return 'Cambió los equipos esperados'
+    return 'Editó la descripción de la actividad'
+  },
   fase_avanzada: (d) => `Pasó a la etapa ${etiquetaEtapa(d.faseDestino)}`,
   configuracion_modificada: (d) =>
     d.campo === 'limites_de_tamano'

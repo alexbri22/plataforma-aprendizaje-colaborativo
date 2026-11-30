@@ -6,7 +6,12 @@ import {
 } from '@prisma/client'
 import {
   CONFIGURACION_POR_DEFECTO,
+  EQUIPOS_ESPERADOS_POR_DEFECTO,
   PERMISOS_COORGANIZADOR_POR_DEFECTO,
+  diaEnCDMX,
+  fechasPorDefecto,
+  validarCambioDeFechas,
+  type FechasActividad,
   esEstadoFormacionEquipos,
   parsearEstadoEspacioEquipo,
   type AccionActividad,
@@ -38,8 +43,17 @@ import {
 } from './capacidades.js'
 import { COMPROBADORES_DE_DATOS, evaluarCambioEnCurso } from './cambiosDeFuncion.js'
 import { generarClaveIngreso } from './claveIngreso.js'
-import type { CambiosLimitesEquipo, DatosCrearActividadValidados } from './validacion.js'
-import { aFechaCalendario, finDeDiaEnCDMX } from '../../utilidades/fechas.js'
+import type {
+  CambiosActividad,
+  CambiosLimitesEquipo,
+  DatosCrearActividadValidados,
+} from './validacion.js'
+import { recalcularCalendariosDeActividad } from './recalculoCalendarios.js'
+import {
+  aFechaCalendario,
+  finDeDiaEnCDMX,
+  parsearFechaCalendario,
+} from '../../utilidades/fechas.js'
 
 // Fase que expone la API, calcada de
 // apps/web/src/features/actividades/tipos.ts (FaseActividad): las seis fases
@@ -322,7 +336,14 @@ export async function crearActividad(
   // que no hace falta una consulta aparte para saber quién es.
   nombreOrganizador: string,
   datos: DatosCrearActividadValidados,
+  ahora: Date = new Date(),
 ): Promise<ActividadRespuesta> {
+  // Lo que no llega nace con valores por defecto (propuesta del 21 nov: las
+  // fechas se ajustan en Planeación, no al crear).
+  const porDefecto = fechasPorDefecto(diaEnCDMX(ahora))
+  const fechaPorDefecto = (campo: 'fechaInicio' | 'fechaTermino' | 'fechaLimiteInscripcion') =>
+    datos[campo] ?? (parsearFechaCalendario(porDefecto[campo]) as Date)
+
   for (let intento = 1; intento <= INTENTOS_MAXIMOS_CLAVE_INGRESO; intento += 1) {
     const claveIngreso = generarClaveIngreso()
 
@@ -333,11 +354,11 @@ export async function crearActividad(
             nombre: datos.nombre,
             objetivo: datos.objetivo,
             informacionGeneral: datos.informacionGeneral,
-            fechaInicio: datos.fechaInicio,
-            fechaTermino: datos.fechaTermino,
-            fechaLimiteInscripcion: datos.fechaLimiteInscripcion,
-            plazoCierreDias: datos.plazoCierreDias,
-            numeroEquiposEsperado: datos.numeroEquiposEsperado,
+            fechaInicio: fechaPorDefecto('fechaInicio'),
+            fechaTermino: fechaPorDefecto('fechaTermino'),
+            fechaLimiteInscripcion: fechaPorDefecto('fechaLimiteInscripcion'),
+            plazoCierreDias: datos.plazoCierreDias ?? porDefecto.plazoCierreDias,
+            numeroEquiposEsperado: datos.numeroEquiposEsperado ?? EQUIPOS_ESPERADOS_POR_DEFECTO,
             estado: 'inscripcion',
             claveIngreso,
           },
@@ -984,6 +1005,141 @@ export async function configurarFuncion(
   })
 
   return obtenerActividadPorId(idActividad, membresiaActor)
+}
+
+export interface ActividadEditada extends ActividadConCapacidades {
+  /** Calendarios que no se recalcularon al mover las fechas (se ajustaron a
+   * mano o algo ya empezó): quien organiza debe revisarlos. Vacío si no se
+   * movieron el inicio ni el término. */
+  calendariosSinRecalcular: string[]
+}
+
+const CAMPOS_DESCRIPCION = ['nombre', 'objetivo', 'informacionGeneral'] as const
+const CAMPOS_FECHA = [
+  'fechaInicio',
+  'fechaTermino',
+  'fechaLimiteInscripcion',
+  'plazoCierreDias',
+] as const
+
+// PATCH /api/actividades/{id}: la descripción (editar_descripcion, durante la
+// creación), los equipos esperados (configurar_funciones, antes del
+// desarrollo: solo sirven para sugerir equipos) y las fechas (ajustar_fechas,
+// hasta el cierre, con la regla de validarCambioDeFechas). Si se mueve el
+// inicio o el término, los calendarios que dependen de ellos se recalculan
+// en la misma transacción.
+export async function editarActividad(
+  idActividad: string,
+  cambios: CambiosActividad,
+  idUsuarioActor: string,
+  membresiaActor: MembresiaActor,
+  ahora: Date = new Date(),
+): Promise<ActividadEditada> {
+  const hoy = diaEnCDMX(ahora)
+  let calendariosSinRecalcular: string[] = []
+
+  await prisma.$transaction(async (tx) => {
+    const actividad = await bloquearActividadParaConfiguracion(tx, idActividad)
+
+    if (CAMPOS_DESCRIPCION.some((campo) => cambios[campo] !== undefined)) {
+      exigirAccion(
+        membresiaActor,
+        'editar_descripcion',
+        actividad.estado,
+        'La descripción ya no puede modificarse: los equipos ya están trabajando.',
+      )
+    }
+    if (cambios.numeroEquiposEsperado !== undefined) {
+      exigirAccion(
+        membresiaActor,
+        'configurar_funciones',
+        actividad.estado,
+        'Los equipos esperados ya no pueden modificarse: los equipos ya están formados.',
+      )
+    }
+
+    const actuales: FechasActividad = {
+      fechaInicio: aFechaCalendario(actividad.fechaInicio),
+      fechaTermino: aFechaCalendario(actividad.fechaTermino),
+      fechaLimiteInscripcion: aFechaCalendario(actividad.fechaLimiteInscripcion),
+      plazoCierreDias: actividad.plazoCierreDias,
+    }
+    const cambiosFechas: Partial<FechasActividad> = {}
+    for (const campo of CAMPOS_FECHA) {
+      const valor = cambios[campo]
+      if (valor === undefined) continue
+      ;(cambiosFechas as Record<string, string | number>)[campo] =
+        valor instanceof Date ? aFechaCalendario(valor) : valor
+    }
+    if (Object.keys(cambiosFechas).length > 0) {
+      exigirAccion(
+        membresiaActor,
+        'ajustar_fechas',
+        actividad.estado,
+        'Las fechas ya no pueden modificarse: la actividad está archivada.',
+      )
+      const errores = validarCambioDeFechas(actuales, cambiosFechas, actividad.estado, hoy)
+      if (Object.keys(errores).length > 0) throw new ErrorValidacion(errores)
+    }
+
+    const nuevas = { ...actuales, ...cambiosFechas }
+    const antes: Record<string, string | number> = {}
+    const despues: Record<string, string | number> = {}
+    const registrar = (campo: string, anterior: string | number, nuevo?: string | number) => {
+      if (nuevo === undefined || nuevo === anterior) return
+      antes[campo] = anterior
+      despues[campo] = nuevo
+    }
+    for (const campo of CAMPOS_DESCRIPCION) registrar(campo, actividad[campo], cambios[campo])
+    registrar(
+      'numeroEquiposEsperado',
+      actividad.numeroEquiposEsperado,
+      cambios.numeroEquiposEsperado,
+    )
+    for (const campo of CAMPOS_FECHA) registrar(campo, actuales[campo], cambiosFechas[campo])
+    if (Object.keys(despues).length === 0) return
+
+    await tx.actividad.update({
+      where: { idActividad },
+      data: {
+        nombre: cambios.nombre,
+        objetivo: cambios.objetivo,
+        informacionGeneral: cambios.informacionGeneral,
+        numeroEquiposEsperado: cambios.numeroEquiposEsperado,
+        fechaInicio: parsearFechaCalendario(nuevas.fechaInicio),
+        fechaTermino: parsearFechaCalendario(nuevas.fechaTermino),
+        fechaLimiteInscripcion: parsearFechaCalendario(nuevas.fechaLimiteInscripcion),
+        plazoCierreDias: nuevas.plazoCierreDias,
+      },
+    })
+
+    if (
+      nuevas.fechaInicio !== actuales.fechaInicio ||
+      nuevas.fechaTermino !== actuales.fechaTermino
+    ) {
+      calendariosSinRecalcular = await recalcularCalendariosDeActividad(
+        tx,
+        idActividad,
+        actuales,
+        nuevas,
+        hoy,
+      )
+    }
+
+    await registrarEvento(tx, {
+      idActividad,
+      tipoActor: 'usuario',
+      idUsuarioActor,
+      tipoEvento: 'actividad_modificada',
+      tipoEntidad: 'actividad',
+      idEntidad: idActividad,
+      datos: { antes, despues, calendariosSinRecalcular },
+      categoria: 'estructura',
+    })
+  })
+
+  const actividad = await obtenerActividadPorId(idActividad, membresiaActor)
+  return { ...actividad, calendariosSinRecalcular }
 }
 
 // PUT /api/actividades/{id}/formacion/limites (nucleo §8.8, P-27): tamaño mínimo

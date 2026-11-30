@@ -10,6 +10,8 @@ import { Card, IconoCargando, Select, Switch } from '../../components/ui'
 import { ErrorActividad } from './actividades.api'
 import { FUNCIONES_SIMPLES } from './configuracionFunciones'
 import { IndicadorCampo, MENSAJE_ERROR_GUARDADO, type EstadoCampo } from './IndicadorCampo'
+import { SeccionFechasPlaneacion } from './SeccionFechasPlaneacion'
+import filas from './SeccionFechasPlaneacion.module.css'
 import { SeccionProyectoColaborativo } from './SeccionProyectoColaborativo'
 import { PesosComponentes } from '../evaluacion/PesosComponentes'
 import { SeccionProcesoColaborativo } from '../evaluacion/SeccionProcesoColaborativo'
@@ -20,12 +22,14 @@ import styles from './PantallaConfiguracion.module.css'
 // La formación de equipos no está aquí: se configura en la pantalla de Equipos,
 // donde se usa. Todas las de interruptor primero y luego las de picklist, para
 // que el patrón visual de cada fila no se interrumpa a media lista.
-// La bitácora tampoco: va en la tabla del proyecto colaborativo, con su
-// porcentaje y su calendario de revisiones.
+// La bitácora tampoco: va en la tabla del proceso colaborativo, con su
+// porcentaje y su calendario de revisiones. Y los reconocimientos van en
+// Equipos y cierre, con los días para reconocer (propuesta del 21 nov).
+const FUNCIONES_EN_OTRA_SECCION = ['formacion_equipos', 'bitacora_individual', 'insignias']
 const FUNCIONES_CONFIGURABLES_AQUI = FUNCIONES_SIMPLES.filter(
-  (definicion) =>
-    definicion.funcion !== 'formacion_equipos' && definicion.funcion !== 'bitacora_individual',
+  (definicion) => !FUNCIONES_EN_OTRA_SECCION.includes(definicion.funcion),
 )
+const RECONOCIMIENTOS = FUNCIONES_SIMPLES.find((definicion) => definicion.funcion === 'insignias')!
 const FUNCIONES_ORDENADAS = [
   ...FUNCIONES_CONFIGURABLES_AQUI.filter((definicion) => definicion.opciones.length === 2),
   ...FUNCIONES_CONFIGURABLES_AQUI.filter((definicion) => definicion.opciones.length !== 2),
@@ -203,6 +207,36 @@ export function PantallaConfiguracion() {
               })}
             </Card>
           </section>
+
+          <SeccionFechasPlaneacion
+            actividad={actividad}
+            reconocimientos={
+              <div className={filas.filaSelector}>
+                <div className={filas.filaTexto}>
+                  <h3 className={filas.filaTitulo}>{RECONOCIMIENTOS.titulo}</h3>
+                  <p className={filas.filaDescripcion}>{RECONOCIMIENTOS.descripcion}</p>
+                </div>
+                <div className={filas.filaControl}>
+                  <Select
+                    label={RECONOCIMIENTOS.titulo}
+                    ocultarEtiqueta
+                    value={actividad.configuracion?.insignias ?? RECONOCIMIENTOS.opciones[0].valor}
+                    disabled={!puedeConfigurar}
+                    onChange={(evento: ChangeEvent<HTMLSelectElement>) =>
+                      guardar('insignias', 'insignias', { estado: evento.target.value })
+                    }
+                  >
+                    {RECONOCIMIENTOS.opciones.map((opcion) => (
+                      <option key={opcion.valor} value={opcion.valor}>
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </Select>
+                  <IndicadorCampo estado={estados.insignias} />
+                </div>
+              </div>
+            }
+          />
 
           <SeccionProyectoColaborativo
             idActividad={id}

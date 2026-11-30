@@ -27,36 +27,6 @@
   color: var(--color-text);
 }
 
-/* Las fechas, calculadas con lo que se lleva escrito. Lista neutra, sin
-   caja de color (DESIGN.md): etiqueta a la izquierda, valor a la derecha. */
-.resumenFechas {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.tramo {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  font-size: var(--font-size-sm);
-}
-
-.tramo dt {
-  color: var(--color-text-muted);
-}
-
-.tramo dd {
-  margin: 0;
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text);
-}
-
 .opcional {
   margin-left: var(--space-2);
   font-size: var(--font-size-xs);
@@ -68,12 +38,6 @@
   margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
-}
-
-.filaDos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-3);
 }
 
 .fieldset {
@@ -109,13 +73,4 @@
 
 .enviar {
   width: 100%;
-}
-
-/* La ayuda compartida por inicio y término va pegada al par, no a la
-   distancia de un campo más. */
-.ayudaPar {
-  margin: calc(var(--space-2) * -1) 0 0;
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-  color: var(--color-text-muted);
 }
