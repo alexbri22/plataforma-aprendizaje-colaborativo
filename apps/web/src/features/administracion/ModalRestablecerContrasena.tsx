@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
-import { Button, Input, Modal } from '../../components/ui'
+import { useRef, useState, type FormEvent } from 'react'
+import { Button, Input, Modal, useLlevarAlPrimerError } from '../../components/ui'
 import { AvisoError } from '../../components/ui'
 import { ErrorAdmin, restablecerContrasena, type CuentaAdmin } from './api'
 import styles from './ModalRestablecerContrasena.module.css'
@@ -26,6 +26,11 @@ export function ModalRestablecerContrasena({ cuenta, onCerrar }: ModalRestablece
   const mutacion = useMutation({
     mutationFn: (nueva: string) => restablecerContrasena(cuenta!.idUsuario, nueva),
   })
+
+  // Tras un intento fallido, la vista va al primer campo en rojo o al aviso.
+  const formulario = useRef<HTMLFormElement>(null)
+  useLlevarAlPrimerError(formulario, Object.keys(errores).length > 0 ? errores : null)
+  useLlevarAlPrimerError(formulario, mutacion.error)
 
   if (!cuenta) return null
 
@@ -74,7 +79,7 @@ export function ModalRestablecerContrasena({ cuenta, onCerrar }: ModalRestablece
           </div>
         </div>
       ) : (
-        <form className={styles.formulario} onSubmit={manejarEnvio} noValidate>
+        <form ref={formulario} className={styles.formulario} onSubmit={manejarEnvio} noValidate>
           {mutacion.isError ? (
             <AvisoError
               mensaje={

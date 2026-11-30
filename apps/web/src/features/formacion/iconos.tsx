@@ -27,3 +27,19 @@ export function IconoLibro() {
     </svg>
   )
 }
+
+/** Un documento con renglones: los artículos del catálogo. */
+export function IconoDocumento() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M7 3.75h6.5L18 8.25v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-14.5a1 1 0 0 1 1-1Zm6.25 0v4.5H18M9 12h6M9 15.5h6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}

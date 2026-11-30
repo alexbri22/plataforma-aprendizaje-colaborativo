@@ -557,9 +557,27 @@ export function AppShell({
     document.title = [titulo, nombreActividad, 'Co3'].filter(Boolean).join(' · ')
   }, [titulo, nombreActividad])
 
-  async function manejarCerrarSesion() {
-    await cerrarSesionMutacion.mutateAsync()
-    navigate('/ingresar')
+  // Al salir se vuelve a la portada (pedido del 30 de noviembre), no al
+  // formulario de ingreso. El orden importa: primero se navega y la sesión se
+  // cierra cuando esta pantalla ya se fue (al desmontarse, porque la portada
+  // no usa AppShell). Si se borrara antes, BrowserRouter navega con una
+  // transición de React, que espera su turno; la sesión vacía es urgente y se
+  // pinta primero, así que la guarda de la pantalla protegida (RutaProtegida,
+  // RutaAdmin), todavía en su ruta, mandaría a /ingresar y pisaría la portada.
+  const [saliendo, setSaliendo] = useState(false)
+  const cerrarAlSalir = useRef(false)
+  const { mutate: cerrarSesion } = cerrarSesionMutacion
+  useEffect(
+    () => () => {
+      if (cerrarAlSalir.current) cerrarSesion()
+    },
+    [cerrarSesion],
+  )
+
+  function manejarCerrarSesion() {
+    cerrarAlSalir.current = true
+    setSaliendo(true)
+    navigate('/')
   }
 
   return (
@@ -685,7 +703,7 @@ export function AppShell({
             type="button"
             className={styles.salir}
             onClick={manejarCerrarSesion}
-            disabled={cerrarSesionMutacion.isPending}
+            disabled={saliendo || cerrarSesionMutacion.isPending}
           >
             <IconoSalir />
             Cerrar sesión

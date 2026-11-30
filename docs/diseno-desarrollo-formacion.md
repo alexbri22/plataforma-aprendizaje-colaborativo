@@ -992,3 +992,24 @@ Tres partes: la lección de autoevaluación, activar o desactivar cuentas desde 
 ### Pendiente
 
 - Lecciones con objetivo, desarrollo, recursos de apoyo y actividad de aprendizaje (observaciones del 12 de noviembre).
+
+## Nota de implementación: listas por páginas y popups que llevan al error (30 de noviembre de 2026)
+
+### Decisiones
+
+- **Por páginas desde la API** las listas que crecen sin límite. Mismo contrato que Recursos y Cursos: `?pagina&porPagina` (20 por omisión, 50 como máximo), respuesta `{ …, paginacion: { pagina, porPagina, total, totalPaginas } }`, y una página posterior a la última vuelve vacía con el total. Las que se agregaron:
+  - Cuentas (`GET /api/admin/usuarios`), con búsqueda `?q` por nombre, apellidos o correo (cada palabra debe aparecer en alguno) y filtro `?estado`. La página, la búsqueda y el estado viven en la URL.
+  - Solicitudes de cambio de nombre (`GET /api/admin/solicitudes-nombre`), de 5 en 5 en la tarjeta de arriba de Cuentas.
+  - Cola de revisión (`GET /api/admin/revisiones`). Se ordenan las dos tablas con pocas columnas y solo se buscan los nombres de autor de la página pedida.
+- **Por páginas en la pantalla** (`usePaginaLocal`, sobre `rebanar`) las listas que otras partes necesitan completas o que la API ya acota: Mi formación (en curso y terminados, de 9 en 9), Mis diplomas, Mis propuestas, Rutas de aprendizaje, y en la formación de una actividad los cursos "Para una persona" y la lista de quién terminó cada curso. `/me/formacion` sigue trayendo todo porque Rutas calcula el avance con ella.
+- "Otras rutas" en Recursos muestra hasta cuatro y enlaza a Rutas de aprendizaje. El modal "Asignar un curso" ahora tiene páginas.
+- **Popups:** `useLlevarAlPrimerError` (en `components/ui`) lleva la vista al primer campo en rojo (`aria-invalid`) o aviso (`role="alert"`) dentro del formulario y le pone el foco. Corre después de pintar, en cada intento fallido. Se usa en Escribir/Editar lección (con las preguntas de la autoevaluación), Asignar un curso, Restablecer contraseña, Rechazar solicitud, Activar o desactivar cuenta y en la decisión de una revisión.
+
+### Archivos de Cuentas que se tocaron (avisar a Alejandro)
+
+`services/cuentas/admin.service.ts`, `services/cuentas/solicitudesNombre.service.ts`, `services/cuentas/validacion.ts`, `routes/admin.ts`, `features/administracion/SolicitudesNombre.tsx` y `features/administracion/api.ts`.
+
+### Pendiente
+
+- Buscador en Admin → Cursos y Rutas (Recursos ya lo admite en la API, pero la pantalla no lo usa).
+- Revisar en el navegador el lado del administrador (no hay cuenta de admin local).

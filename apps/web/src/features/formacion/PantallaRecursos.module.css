@@ -273,7 +273,60 @@ como en el mock. */
   box-shadow: var(--shadow-sm);
 }
 
-.tarjetaMeta,
+/* Curso: tarjeta con fondo tintado y sombra, el contenido largo. */
+.tarjetaCurso {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-subtle);
+}
+
+/* Artículo: tarjeta blanca, solo con borde: lectura breve. */
+.tarjetaArticulo {
+  background: var(--color-bg);
+  box-shadow: none;
+}
+
+.tipoContenido {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.iconoTipo {
+  display: inline-grid;
+  width: var(--space-8);
+  height: var(--space-8);
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-md);
+}
+
+.iconoTipo svg {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.tarjetaCurso .iconoTipo {
+  background: var(--color-primary);
+  color: var(--color-text-on-accent);
+}
+
+.tarjetaArticulo .iconoTipo {
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.nombreTipo {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.duracionTipo {
+  margin-left: auto;
+}
+
 .tarjetaDetalle {
   display: flex;
   flex-wrap: wrap;
@@ -281,10 +334,6 @@ como en el mock. */
   gap: var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
-}
-
-.tarjetaMeta {
-  justify-content: space-between;
 }
 
 .tarjetaContenido {
@@ -657,6 +706,12 @@ atenuada. */
 .otrasRutas span {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+}
+
+/* "Ver las N rutas": cuando hay más de las que caben aquí. */
+.otrasRutas a.verTodasRutas {
+  margin-top: var(--space-3);
+  color: var(--color-primary);
 }
 
 /* "¿Qué quieres fortalecer?" dentro de Rutas recomendadas (observaciones del

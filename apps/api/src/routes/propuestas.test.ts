@@ -263,6 +263,27 @@ describe('enviar a revisión', () => {
     expect(detalle.body.recurso.contenido).toBe(ARTICULO.contenido)
   })
 
+  it('la cola llega por páginas, lo enviado más antiguo primero', async () => {
+    const enviadas: string[] = []
+    for (const quien of [ana, beto, ana]) {
+      const id = await proponerRecurso(quien)
+      await enviar(quien, 'recursos', id).expect(204)
+      enviadas.push(id)
+      await esperar(5)
+    }
+
+    const primera = await como(admin).get('/api/admin/revisiones?porPagina=2').expect(200)
+    expect(primera.body.propuestas.map((p: { id: string }) => p.id)).toEqual(enviadas.slice(0, 2))
+    expect(primera.body.paginacion).toEqual({ pagina: 1, porPagina: 2, total: 3, totalPaginas: 2 })
+
+    const segunda = await como(admin).get('/api/admin/revisiones?porPagina=2&pagina=2').expect(200)
+    expect(segunda.body.propuestas).toEqual([
+      expect.objectContaining({ id: enviadas[2], autor: 'Ana Prueba Autora' }),
+    ])
+
+    await como(admin).get('/api/admin/revisiones?pagina=0').expect(400)
+  })
+
   it('cancelar el envío la devuelve a borrador y queda en el historial', async () => {
     const id = await proponerRecurso(ana)
     await enviar(ana, 'recursos', id).expect(204)

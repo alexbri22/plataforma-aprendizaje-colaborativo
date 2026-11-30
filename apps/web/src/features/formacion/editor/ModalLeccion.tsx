@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import {
   ETIQUETAS_TIPO_LECCION,
   LARGO_MAXIMO_LECCION,
@@ -13,6 +13,7 @@ import {
   Modal,
   Select,
   Textarea,
+  useLlevarAlPrimerError,
 } from '../../../components/ui'
 import { ErrorFormacion, type DatosLeccion, type LeccionAdmin } from '../formacion.api'
 import { Markdown } from '../Markdown'
@@ -81,6 +82,12 @@ export function ModalLeccion({
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [vistaPrevia, setVistaPrevia] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  // Cada intento fallido cuenta uno: después de pintar los errores, la vista
+  // del popup va al primero (un campo en rojo o el aviso de arriba). Sin esto
+  // el error puede quedar fuera de la vista y parece que no pasó nada.
+  const [fallos, setFallos] = useState(0)
+  const formulario = useRef<HTMLFormElement>(null)
+  useLlevarAlPrimerError(formulario, fallos)
 
   async function alEnviar(evento: FormEvent) {
     evento.preventDefault()
@@ -108,6 +115,7 @@ export function ModalLeccion({
         setMensaje(error instanceof Error ? error.message : 'Ocurrió un error inesperado.')
       }
       setGuardando(false)
+      setFallos((n) => n + 1)
     }
   }
 
@@ -123,7 +131,12 @@ export function ModalLeccion({
           : 'Contenido propio de este curso. No aparece en la biblioteca de recursos.'
       }
     >
-      <form className={styles.formulario} onSubmit={(e) => void alEnviar(e)} noValidate>
+      <form
+        ref={formulario}
+        className={styles.formulario}
+        onSubmit={(e) => void alEnviar(e)}
+        noValidate
+      >
         {mensaje ? <AvisoError mensaje={mensaje} /> : null}
 
         {esRecurso ? (

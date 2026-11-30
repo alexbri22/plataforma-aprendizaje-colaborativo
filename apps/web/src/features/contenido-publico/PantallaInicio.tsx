@@ -24,7 +24,9 @@ function FlechaIcono() {
   )
 }
 
-const RECURSOS = [
+// `boton`: en lugar del enlace "Ver más", un botón con su propio texto, para
+// que se note que lleva a otra sección y no a más información de esta.
+const RECURSOS: { id: string; titulo: string; to: string; texto: string; boton?: string }[] = [
   {
     id: 'caracteristicas-de-co3',
     titulo: 'Características de Co3',
@@ -35,8 +37,10 @@ const RECURSOS = [
   {
     id: 'aprender-colaborando',
     titulo: 'Aprender colaborando',
-    // Lleva a la página general de Recursos (observaciones del 4 de noviembre).
+    // Lleva a la página general de Recursos (observaciones del 4 de noviembre):
+    // es otra sección, así que va como botón y no como "Ver más".
     to: '/recursos',
+    boton: 'Ir a Aprender colaborando',
     texto:
       'El aprendizaje colaborativo es un enfoque de enseñanza fundado en el trabajo de Johnson y Johnson, quienes plantean que los estudiantes trabajen en equipos para lograr objetivos educativos en conjunto.',
   },
@@ -95,15 +99,26 @@ export function PantallaInicio() {
                 </div>
                 {/* Sin restauración de scroll en el router, la página nueva
                     abriría a la altura en que se dio clic. */}
-                <Link
-                  to={r.to}
-                  className={styles.seccionLink}
-                  onClick={() => window.scrollTo({ top: 0 })}
-                >
-                  Ver más
-                  <span className={styles.srOnly}>: {r.titulo}</span>
-                  <FlechaIcono />
-                </Link>
+                {r.boton ? (
+                  <Button
+                    to={r.to}
+                    className={styles.seccionBoton}
+                    onClick={() => window.scrollTo({ top: 0 })}
+                  >
+                    {r.boton}
+                    <FlechaIcono />
+                  </Button>
+                ) : (
+                  <Link
+                    to={r.to}
+                    className={styles.seccionLink}
+                    onClick={() => window.scrollTo({ top: 0 })}
+                  >
+                    Ver más
+                    <span className={styles.srOnly}>: {r.titulo}</span>
+                    <FlechaIcono />
+                  </Link>
+                )}
               </div>
             ))}
           </div>

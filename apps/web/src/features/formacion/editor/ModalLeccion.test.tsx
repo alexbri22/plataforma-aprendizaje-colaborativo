@@ -107,4 +107,35 @@ describe('ModalLeccion: autoevaluación', () => {
     // Solo junto a la pregunta: no se repite en el aviso de arriba.
     expect(screen.getAllByText('Escribe la pregunta.')).toHaveLength(1)
   })
+
+  it('lleva la vista y el foco al primer campo con error', async () => {
+    const user = userEvent.setup()
+    const desplazar = vi.fn()
+    Element.prototype.scrollIntoView = desplazar
+    const onGuardar = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ErrorFormacion('Revisa los datos.', 400, {
+          titulo: 'Escribe un título.',
+          contenido: 'Escribe el contenido.',
+        }),
+      )
+      .mockRejectedValueOnce(
+        new ErrorFormacion('Revisa los datos.', 400, { contenido: 'Escribe el contenido.' }),
+      )
+    render(<ModalLeccion leccion={null} onGuardar={onGuardar} onCerrar={vi.fn()} />)
+
+    await user.click(screen.getByRole('button', { name: /Agregar lección|Guardar/ }))
+
+    const titulo = screen.getByLabelText('Título')
+    await vi.waitFor(() => expect(titulo).toHaveFocus())
+    expect(desplazar.mock.contexts.at(-1)).toBe(titulo)
+
+    // Un segundo intento con otro error lleva a ese otro campo.
+    await user.type(titulo, 'Acuerdos')
+    await user.click(screen.getByRole('button', { name: /Agregar lección|Guardar/ }))
+    await vi.waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /Contenido|Texto/ })).toHaveFocus(),
+    )
+  })
 })

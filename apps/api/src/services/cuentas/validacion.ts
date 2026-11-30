@@ -1,4 +1,5 @@
 import { NivelEstudios } from '@prisma/client'
+import { POR_PAGINA_ADMIN, POR_PAGINA_MAXIMA } from '@plataforma/shared'
 import { ErrorValidacion } from '../../errores.js'
 
 const VALORES_NIVEL_ESTUDIOS = new Set<string>(Object.values(NivelEstudios))
@@ -259,4 +260,52 @@ export function validarEstadoCuenta(cuerpo: unknown): { estadoCuenta: 'activa' |
     throw new ErrorValidacion({ estadoCuenta: 'El estado debe ser «activa» o «desactivada».' })
   }
   return { estadoCuenta: datos.estadoCuenta }
+}
+
+// Listados del panel de administración: ?pagina, ?porPagina, ?q y ?estado.
+// Mismo contrato que los listados de Formación: una página posterior a la
+// última no es error, devuelve la lista vacía con el total.
+
+function enteroPositivo(valor: unknown): number | undefined {
+  if (typeof valor !== 'string' || !/^\d+$/.test(valor)) return undefined
+  const n = Number(valor)
+  return n >= 1 ? n : undefined
+}
+
+export function validarPaginacionAdmin(query: Record<string, unknown>): {
+  pagina: number
+  porPagina: number
+} {
+  const detalle: Record<string, string> = {}
+  let pagina = 1
+  let porPagina = POR_PAGINA_ADMIN
+  if (query.pagina !== undefined) {
+    const n = enteroPositivo(query.pagina)
+    if (n === undefined) detalle.pagina = 'La página debe ser un entero mayor o igual a 1.'
+    else pagina = n
+  }
+  if (query.porPagina !== undefined) {
+    const n = enteroPositivo(query.porPagina)
+    if (n === undefined || n > POR_PAGINA_MAXIMA) {
+      detalle.porPagina = `porPagina debe ser un entero entre 1 y ${POR_PAGINA_MAXIMA}.`
+    } else porPagina = n
+  }
+  if (Object.keys(detalle).length > 0) throw new ErrorValidacion(detalle)
+  return { pagina, porPagina }
+}
+
+export function validarFiltrosUsuarios(query: Record<string, unknown>): {
+  texto?: string
+  estadoCuenta?: 'activa' | 'desactivada'
+} {
+  const filtros: { texto?: string; estadoCuenta?: 'activa' | 'desactivada' } = {}
+  if (typeof query.q === 'string' && query.q.trim()) filtros.texto = query.q.trim().slice(0, 100)
+  const { estado } = query
+  if (estado !== undefined && estado !== '') {
+    if (estado !== 'activa' && estado !== 'desactivada') {
+      throw new ErrorValidacion({ estado: 'El estado debe ser «activa» o «desactivada».' })
+    }
+    filtros.estadoCuenta = estado
+  }
+  return filtros
 }

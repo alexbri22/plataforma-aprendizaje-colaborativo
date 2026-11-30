@@ -172,6 +172,31 @@ describe('quien organiza', () => {
     expect(within(individuales).getByText('Sugerido')).toBeInTheDocument()
   })
 
+  it('en un grupo grande, la lista de quién terminó va por páginas', async () => {
+    const avance = Array.from({ length: 12 }, (_, i) => ({
+      idMembresia: `m${i}`,
+      nombre: `Persona ${String(i).padStart(2, '0')}`,
+      fechaFinalizacion: null,
+    }))
+    vi.mocked(obtenerFormacionDeActividad).mockResolvedValue({
+      ...ORGANIZA,
+      asignaciones: [asignacion({ avance })],
+    })
+    const user = userEvent.setup()
+    renderPantalla()
+
+    const grupo = await screen.findByRole('region', { name: 'Para todo el grupo' })
+    await user.click(within(grupo).getByText('0 de 12 lo terminaron'))
+    expect(within(grupo).getByText('Persona 09')).toBeInTheDocument()
+    expect(within(grupo).queryByText('Persona 10')).not.toBeInTheDocument()
+
+    const paginas = within(grupo).getByRole('navigation', {
+      name: 'Páginas de quién terminó Acuerdos claros',
+    })
+    await user.click(within(paginas).getByRole('button', { name: 'Siguiente' }))
+    expect(within(grupo).getByText('Persona 11')).toBeInTheDocument()
+  })
+
   it('cambia entre requerido y sugerido, y quita', async () => {
     const user = userEvent.setup()
     vi.mocked(cambiarRequeridoActividad).mockResolvedValue(ORGANIZA)

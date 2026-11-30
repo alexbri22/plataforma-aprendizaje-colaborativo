@@ -13,7 +13,9 @@ import {
 } from '../services/cuentas/solicitudesNombre.service.js'
 import {
   validarEstadoCuenta,
+  validarFiltrosUsuarios,
   validarNuevaContrasena,
+  validarPaginacionAdmin,
   validarRechazoSolicitud,
 } from '../services/cuentas/validacion.js'
 
@@ -22,10 +24,12 @@ import {
 // incremento 7 de Formación).
 export const adminRouter = Router()
 
-// GET /api/admin/usuarios: lista de cuentas con su estado.
-adminRouter.get('/usuarios', exigirAdministrador, async (_req, res) => {
-  const usuarios = await listarUsuarios()
-  res.status(200).json({ usuarios })
+// GET /api/admin/usuarios?pagina&porPagina&q&estado: una página de cuentas
+// con su estado. Responde { usuarios, paginacion }.
+adminRouter.get('/usuarios', exigirAdministrador, async (req, res) => {
+  const query = req.query as Record<string, unknown>
+  const pagina = validarPaginacionAdmin(query)
+  res.status(200).json(await listarUsuarios(pagina, validarFiltrosUsuarios(query)))
 })
 
 // PATCH /api/admin/usuarios/:id: { estadoCuenta: 'activa' | 'desactivada' }.
@@ -46,10 +50,11 @@ adminRouter.post('/usuarios/:id/contrasena', exigirAdministrador, async (req, re
 })
 
 // Solicitudes de cambio de nombre (docs/diseno-desarrollo-nucleo.md §6.3).
-// GET: las pendientes, de la más antigua a la más reciente.
-adminRouter.get('/solicitudes-nombre', exigirAdministrador, async (_req, res) => {
-  const solicitudes = await listarSolicitudesPendientes()
-  res.status(200).json({ solicitudes })
+// GET ?pagina&porPagina: las pendientes, de la más antigua a la más
+// reciente. Responde { solicitudes, paginacion }.
+adminRouter.get('/solicitudes-nombre', exigirAdministrador, async (req, res) => {
+  const pagina = validarPaginacionAdmin(req.query as Record<string, unknown>)
+  res.status(200).json(await listarSolicitudesPendientes(pagina))
 })
 
 // POST .../aprobar: aplica el nombre solicitado. 404 si ya no está pendiente.

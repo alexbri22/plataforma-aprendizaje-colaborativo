@@ -1,0 +1,19 @@
+/* Igual que .volver en formacion/PantallaRecurso.module.css. */
+.volver {
+  display: inline-block;
+  align-self: flex-start;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.volver:hover {
+  color: var(--color-primary);
+}
+
+.volver:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}

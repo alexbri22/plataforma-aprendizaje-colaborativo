@@ -33,13 +33,37 @@ async function leerMensajeError(respuesta: Response, mensajePorDefecto: string):
   return mensajePorDefecto
 }
 
-// GET /api/admin/usuarios (docs/diseno-desarrollo-nucleo.md §6.5). La cookie de
-// sesión viaja como httpOnly con credentials: 'include'. La autorización es del
-// servidor (exigirAdministrador); aquí solo consumimos la respuesta.
-export async function listarCuentas(): Promise<CuentaAdmin[]> {
+export interface PaginacionAdmin {
+  pagina: number
+  porPagina: number
+  total: number
+  totalPaginas: number
+}
+
+export interface FiltrosCuentas {
+  pagina: number
+  /** Palabras del nombre, los apellidos o el correo. */
+  texto?: string
+  estado?: EstadoCuenta
+}
+
+// GET /api/admin/usuarios?pagina&q&estado (docs/diseno-desarrollo-nucleo.md
+// §6.5): una página de cuentas. La cookie de sesión viaja como httpOnly con
+// credentials: 'include'. La autorización es del servidor
+// (exigirAdministrador); aquí solo consumimos la respuesta.
+export async function listarCuentas({
+  pagina,
+  texto,
+  estado,
+}: FiltrosCuentas): Promise<{ usuarios: CuentaAdmin[]; paginacion: PaginacionAdmin }> {
+  const parametros = new URLSearchParams({ pagina: String(pagina) })
+  if (texto) parametros.set('q', texto)
+  if (estado) parametros.set('estado', estado)
   let respuesta: Response
   try {
-    respuesta = await fetch(`${BASE_URL}/api/admin/usuarios`, { credentials: 'include' })
+    respuesta = await fetch(`${BASE_URL}/api/admin/usuarios?${parametros}`, {
+      credentials: 'include',
+    })
   } catch {
     throw new ErrorAdmin(MENSAJE_SIN_CONEXION)
   }
@@ -50,11 +74,7 @@ export async function listarCuentas(): Promise<CuentaAdmin[]> {
     )
   }
 
-  const cuerpo: unknown = await respuesta.json()
-  if (cuerpo && typeof cuerpo === 'object' && 'usuarios' in cuerpo) {
-    return (cuerpo as { usuarios: CuentaAdmin[] }).usuarios
-  }
-  return []
+  return (await respuesta.json()) as { usuarios: CuentaAdmin[]; paginacion: PaginacionAdmin }
 }
 
 // PATCH /api/admin/usuarios/{id} (ADM-02): activa o desactiva una cuenta.
@@ -127,17 +147,20 @@ export interface SolicitudNombreAdmin {
   }
 }
 
-// GET /api/admin/solicitudes-nombre: las pendientes, de la más antigua a la
-// más reciente.
-export async function listarSolicitudesNombre(): Promise<SolicitudNombreAdmin[]> {
+// GET /api/admin/solicitudes-nombre?pagina&porPagina: una página de las
+// pendientes, de la más antigua a la más reciente.
+export async function listarSolicitudesNombre(
+  pagina: number,
+  porPagina: number,
+): Promise<{ solicitudes: SolicitudNombreAdmin[]; paginacion: PaginacionAdmin }> {
   let respuesta: Response
   try {
     // Se sondea cada pocos segundos: X-Sondeo evita que dejar la pestaña
     // abierta mantenga viva la sesión por inactividad.
-    respuesta = await fetch(`${BASE_URL}/api/admin/solicitudes-nombre`, {
-      credentials: 'include',
-      headers: CABECERA_SONDEO,
-    })
+    respuesta = await fetch(
+      `${BASE_URL}/api/admin/solicitudes-nombre?pagina=${pagina}&porPagina=${porPagina}`,
+      { credentials: 'include', headers: CABECERA_SONDEO },
+    )
   } catch {
     throw new ErrorAdmin(MENSAJE_SIN_CONEXION)
   }
@@ -148,8 +171,10 @@ export async function listarSolicitudesNombre(): Promise<SolicitudNombreAdmin[]>
     )
   }
 
-  const { solicitudes } = (await respuesta.json()) as { solicitudes: SolicitudNombreAdmin[] }
-  return solicitudes
+  return (await respuesta.json()) as {
+    solicitudes: SolicitudNombreAdmin[]
+    paginacion: PaginacionAdmin
+  }
 }
 
 async function resolverSolicitudNombre(

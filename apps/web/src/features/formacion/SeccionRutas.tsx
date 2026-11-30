@@ -47,6 +47,8 @@ function detalleDe(p: Paso): string {
     .join(' · ')
 }
 
+const MAX_OTRAS_RUTAS = 4
+
 export function SeccionRutas() {
   const { usuario } = useSesion()
   const publicas = useRutasPublicas()
@@ -80,7 +82,10 @@ export function SeccionRutas() {
         razones: [],
         sobretitulo: destacada.destacada ? 'Ruta destacada' : 'Ruta de aprendizaje',
       }
-  const otras = rutas.filter((r) => r.idRuta !== principal.idRuta)
+  // Solo unas cuantas: con muchas rutas, la lista completa (por páginas) está
+  // en Rutas de aprendizaje.
+  const todasLasOtras = rutas.filter((r) => r.idRuta !== principal.idRuta)
+  const otras = todasLasOtras.slice(0, MAX_OTRAS_RUTAS)
   const sinPreferencias = usuario !== null && preferencias.data?.length === 0
 
   return (
@@ -155,6 +160,11 @@ export function SeccionRutas() {
                   </li>
                 ))}
               </ul>
+              {todasLasOtras.length > otras.length ? (
+                <Link to="/rutas" className={styles.verTodasRutas}>
+                  Ver las {todasLasOtras.length + 1} rutas
+                </Link>
+              ) : null}
             </nav>
           ) : null}
         </div>

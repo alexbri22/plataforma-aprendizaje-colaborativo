@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
-import { AvisoError, Badge, Button, Card, IconoCargando } from '../../components/ui'
+import { AvisoError, Badge, Button, Card, IconoCargando, Paginacion } from '../../components/ui'
 import type { CursoAsignado, EstadoEnCurso, FormacionDeActividad } from './formacion.api'
 import { formatoFecha } from './formato'
 import { IconoFlecha } from './iconos'
 import { ModalAsignarCurso } from './ModalAsignarCurso'
+import { usePaginaLocal } from './usePaginaLocal'
 import {
   useCambiarRequerido,
   useFormacionDeActividad,
@@ -71,6 +72,9 @@ function TituloCurso({ curso }: { curso: CursoAsignado['curso'] }) {
 
 // ---- Quien organiza ----
 
+const POR_PAGINA_INDIVIDUALES = 10
+const POR_PAGINA_AVANCE = 10
+
 function VistaOrganiza({
   idActividad,
   formacion,
@@ -81,6 +85,8 @@ function VistaOrganiza({
   const [asignando, setAsignando] = useState(false)
   const delGrupo = formacion.asignaciones.filter((a) => a.destinatario === null)
   const individuales = formacion.asignaciones.filter((a) => a.destinatario !== null)
+  // Hasta cinco por persona: en un grupo grande son muchas, van por páginas.
+  const paginaIndividuales = usePaginaLocal(individuales, POR_PAGINA_INDIVIDUALES)
   const participantes = formacion.participantes ?? []
 
   return (
@@ -131,17 +137,26 @@ function VistaOrganiza({
         {individuales.length === 0 ? (
           <p className={styles.nota}>Todavía no hay cursos asignados a una sola persona.</p>
         ) : (
-          <ul className={styles.lista}>
-            {individuales.map((a) => (
-              <li key={a.idAsignacion}>
-                <TarjetaOrganiza
-                  idActividad={idActividad}
-                  asignacion={a}
-                  puedeConfigurar={formacion.puedeConfigurar}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className={styles.lista}>
+              {paginaIndividuales.visibles.map((a) => (
+                <li key={a.idAsignacion}>
+                  <TarjetaOrganiza
+                    idActividad={idActividad}
+                    asignacion={a}
+                    puedeConfigurar={formacion.puedeConfigurar}
+                  />
+                </li>
+              ))}
+            </ul>
+            <Paginacion
+              etiqueta="Páginas de cursos para una persona"
+              total={paginaIndividuales.total}
+              tamano={paginaIndividuales.tamano}
+              pagina={paginaIndividuales.pagina}
+              onCambiar={paginaIndividuales.setPagina}
+            />
+          </>
         )}
       </section>
 
@@ -170,6 +185,8 @@ function TarjetaOrganiza({
   const quitar = useQuitarAsignacion(idActividad)
   const avance = a.avance ?? []
   const terminaron = avance.filter((p) => p.fechaFinalizacion !== null).length
+  // En un grupo grande la lista de quién lo terminó va por páginas.
+  const paginaAvance = usePaginaLocal(avance, POR_PAGINA_AVANCE)
   const ocupado = cambiar.isPending || quitar.isPending
 
   return (
@@ -191,7 +208,7 @@ function TarjetaOrganiza({
             : `${terminaron} de ${avance.length} ${avance.length === 1 ? 'lo terminó' : 'lo terminaron'}`}
         </summary>
         <ul className={styles.personas}>
-          {avance.map((p) => (
+          {paginaAvance.visibles.map((p) => (
             <li key={p.idMembresia}>
               <span>{p.nombre}</span>
               {p.fechaFinalizacion ? (
@@ -204,6 +221,13 @@ function TarjetaOrganiza({
             </li>
           ))}
         </ul>
+        <Paginacion
+          etiqueta={`Páginas de quién terminó ${a.curso.titulo}`}
+          total={paginaAvance.total}
+          tamano={paginaAvance.tamano}
+          pagina={paginaAvance.pagina}
+          onCambiar={paginaAvance.setPagina}
+        />
       </details>
 
       {cambiar.isError || quitar.isError ? (

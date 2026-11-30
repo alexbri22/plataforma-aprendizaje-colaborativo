@@ -1,4 +1,4 @@
-import type { EstadoCuenta, TipoCuenta } from '@prisma/client'
+import type { EstadoCuenta, Prisma, TipoCuenta } from '@prisma/client'
 import { prisma } from '../../data/prisma.js'
 import { ErrorSinPermiso, ErrorUsuarioNoEncontrado, ErrorValidacion } from '../../errores.js'
 import { hashContrasena } from './contrasena.js'
@@ -36,11 +36,48 @@ const SELECT_USUARIO_ADMIN = {
   fechaRegistro: true,
 } as const
 
-export async function listarUsuarios(): Promise<UsuarioAdmin[]> {
-  return prisma.usuario.findMany({
-    select: SELECT_USUARIO_ADMIN,
-    orderBy: { fechaRegistro: 'desc' },
-  })
+export interface FiltrosUsuarios {
+  /** Palabras a buscar en el nombre, los apellidos o el correo. */
+  texto?: string
+  estadoCuenta?: EstadoCuenta
+}
+
+export interface PaginaDeUsuarios {
+  usuarios: UsuarioAdmin[]
+  paginacion: { pagina: number; porPagina: number; total: number; totalPaginas: number }
+}
+
+/** Una página de cuentas, de la más reciente a la más antigua. Cada palabra
+ * del texto debe aparecer en el nombre, en un apellido o en el correo, así
+ * "ada lovelace" encuentra a Ada Lovelace. El id desempata para que una cuenta
+ * no salte de una página a otra entre dos peticiones. */
+export async function listarUsuarios(
+  { pagina, porPagina }: { pagina: number; porPagina: number },
+  { texto, estadoCuenta }: FiltrosUsuarios = {},
+): Promise<PaginaDeUsuarios> {
+  const palabras = texto ? texto.split(/\s+/).filter(Boolean) : []
+  const where: Prisma.UsuarioWhereInput = {
+    ...(estadoCuenta ? { estadoCuenta } : {}),
+    AND: palabras.map((palabra) => ({
+      OR: (['nombre', 'apellidoPaterno', 'apellidoMaterno', 'correo'] as const).map((campo) => ({
+        [campo]: { contains: palabra, mode: 'insensitive' as const },
+      })),
+    })),
+  }
+  const [usuarios, total] = await prisma.$transaction([
+    prisma.usuario.findMany({
+      where,
+      select: SELECT_USUARIO_ADMIN,
+      orderBy: [{ fechaRegistro: 'desc' }, { idUsuario: 'asc' }],
+      skip: (pagina - 1) * porPagina,
+      take: porPagina,
+    }),
+    prisma.usuario.count({ where }),
+  ])
+  return {
+    usuarios,
+    paginacion: { pagina, porPagina, total, totalPaginas: Math.ceil(total / porPagina) },
+  }
 }
 
 /**

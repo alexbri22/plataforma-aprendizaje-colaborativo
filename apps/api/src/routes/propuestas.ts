@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express'
+import { POR_PAGINA_ADMIN } from '@plataforma/shared'
 import { exigirAdministrador, exigirSesion } from '../middleware/sesion.js'
 import type { UsuarioPublico } from '../services/cuentas/cuentas.service.js'
 import { autor } from '../services/formacion/acceso.js'
@@ -42,6 +43,7 @@ import {
   validarDecision,
   validarTipoContenido,
 } from '../services/formacion/revision.validacion.js'
+import { validarPaginacion } from '../services/formacion/validacion.js'
 import { archivoSubido, enviarArchivo, recibirArchivo } from './recursos.js'
 
 // Autoría abierta con revisión (docs/diseno-desarrollo-formacion.md §6.3,
@@ -215,9 +217,11 @@ propuestasRouter.put('/me/propuestas/:tipo/:id/aviso-visto', exigirSesion, async
 
 // ---- Revisión (administrador) ----
 
-// GET /api/admin/revisiones: la cola, lo enviado más antiguo primero.
-adminRevisionesRouter.get('/revisiones', exigirAdministrador, async (_req, res) => {
-  res.status(200).json({ propuestas: await listarCola() })
+// GET /api/admin/revisiones?pagina&porPagina: una página de la cola, lo
+// enviado más antiguo primero. Responde { propuestas, paginacion }.
+adminRevisionesRouter.get('/revisiones', exigirAdministrador, async (req, res) => {
+  const pagina = validarPaginacion(req.query as Record<string, unknown>, POR_PAGINA_ADMIN)
+  res.status(200).json(await listarCola(pagina))
 })
 
 // GET /api/admin/revisiones/:tipo/:id: la propuesta completa y su historial.

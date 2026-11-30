@@ -94,6 +94,105 @@ describe('GET /api/admin/usuarios', () => {
   })
 })
 
+describe('GET /api/admin/usuarios: páginas y filtros', () => {
+  // 25 cuentas creadas directo en la base, con fechas de registro distintas
+  // para que el orden (de la más reciente a la más antigua) sea predecible.
+  async function sembrarCuentas() {
+    const base = Date.UTC(2026, 0, 1)
+    await prisma.usuario.createMany({
+      data: Array.from({ length: 25 }, (_, i) => ({
+        nombre: `Persona${String(i).padStart(2, '0')}`,
+        apellidoPaterno: i === 7 ? 'Turing' : 'Pérez',
+        apellidoMaterno: 'López',
+        nivelEstudios: 'licenciatura' as const,
+        institucionEducativa: 'UNAM',
+        correo: `persona${i}@ejemplo.com`,
+        contrasena: 'x',
+        estadoCuenta: i % 5 === 0 ? ('desactivada' as const) : ('activa' as const),
+        fechaRegistro: new Date(base + i * 60_000),
+      })),
+    })
+  }
+
+  it('devuelve 20 por página con el total, y la segunda página trae el resto', async () => {
+    const admin = await registrarAdministrador()
+    await sembrarCuentas()
+
+    const primera = await request(app).get('/api/admin/usuarios').set('Cookie', admin.cookie)
+    expect(primera.status).toBe(200)
+    expect(primera.body.usuarios).toHaveLength(20)
+    expect(primera.body.paginacion).toEqual({
+      pagina: 1,
+      porPagina: 20,
+      total: 26,
+      totalPaginas: 2,
+    })
+    // La más reciente primero: la del administrador, registrada al final.
+    expect(primera.body.usuarios[0].correo).toBe(DATOS_ADMIN.correo)
+
+    const segunda = await request(app)
+      .get('/api/admin/usuarios?pagina=2')
+      .set('Cookie', admin.cookie)
+    expect(segunda.body.usuarios).toHaveLength(6)
+    const correos = [...primera.body.usuarios, ...segunda.body.usuarios].map(
+      (u: { correo: string }) => u.correo,
+    )
+    expect(new Set(correos).size).toBe(26)
+  })
+
+  it('busca por nombre, apellido o correo sin distinguir mayúsculas', async () => {
+    const admin = await registrarAdministrador()
+    await sembrarCuentas()
+
+    const porApellido = await request(app)
+      .get('/api/admin/usuarios?q=turing')
+      .set('Cookie', admin.cookie)
+    expect(porApellido.body.usuarios.map((u: { correo: string }) => u.correo)).toEqual([
+      'persona7@ejemplo.com',
+    ])
+
+    const nombreYApellido = await request(app)
+      .get(`/api/admin/usuarios?q=${encodeURIComponent('persona07 TURING')}`)
+      .set('Cookie', admin.cookie)
+    expect(nombreYApellido.body.paginacion.total).toBe(1)
+
+    const porCorreo = await request(app)
+      .get('/api/admin/usuarios?q=grace@')
+      .set('Cookie', admin.cookie)
+    expect(porCorreo.body.usuarios[0].correo).toBe(DATOS_ADMIN.correo)
+  })
+
+  it('filtra por estado de la cuenta', async () => {
+    const admin = await registrarAdministrador()
+    await sembrarCuentas()
+
+    const r = await request(app)
+      .get('/api/admin/usuarios?estado=desactivada')
+      .set('Cookie', admin.cookie)
+    expect(r.body.paginacion.total).toBe(5)
+    expect(
+      r.body.usuarios.every((u: { estadoCuenta: string }) => u.estadoCuenta === 'desactivada'),
+    ).toBe(true)
+  })
+
+  it('responde 400 con una página, un tamaño o un estado inválidos', async () => {
+    const admin = await registrarAdministrador()
+    for (const query of ['pagina=0', 'pagina=abc', 'porPagina=51', 'estado=borrada']) {
+      const r = await request(app).get(`/api/admin/usuarios?${query}`).set('Cookie', admin.cookie)
+      expect(r.status, query).toBe(400)
+      expect(r.body.codigo).toBe('validacion')
+    }
+  })
+
+  it('una página posterior a la última viene vacía, con el total', async () => {
+    const admin = await registrarAdministrador()
+    const r = await request(app).get('/api/admin/usuarios?pagina=9').set('Cookie', admin.cookie)
+    expect(r.status).toBe(200)
+    expect(r.body.usuarios).toEqual([])
+    expect(r.body.paginacion.total).toBe(1)
+  })
+})
+
 describe('POST /api/admin/usuarios/:id/contrasena', () => {
   it('responde 403 a una cuenta de usuario', async () => {
     const usuario = await registrar(DATOS_USUARIO)

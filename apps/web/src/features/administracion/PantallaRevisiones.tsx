@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
 import {
   AvisoError,
   IconoCargando,
+  Paginacion,
   Table,
   TableCell,
   TableHeaderCell,
   TableRow,
 } from '../../components/ui'
 import { useColaRevision } from '../formacion'
+import { leerPagina } from './leerPagina'
 import styles from './PantallaContenido.module.css'
 
 const FORMATO_FECHA = new Intl.DateTimeFormat('es-MX', {
@@ -25,7 +27,10 @@ const FORMATO_FECHA = new Intl.DateTimeFormat('es-MX', {
  * aplica el servidor.
  */
 export function PantallaRevisiones() {
-  const consulta = useColaRevision()
+  // La página vive en la URL (?pagina=2), como en Recursos y Cursos.
+  const [parametros, setParametros] = useSearchParams()
+  const pagina = leerPagina(parametros.get('pagina'))
+  const consulta = useColaRevision(pagina)
   const location = useLocation()
   const navigate = useNavigate()
   const [aviso] = useState(() => {
@@ -35,8 +40,13 @@ export function PantallaRevisiones() {
   useEffect(() => {
     const estado = location.state as { avisoRevision?: unknown } | null
     if (estado?.avisoRevision === undefined) return
-    navigate(location.pathname, { replace: true, state: null })
-  }, [location.state, location.pathname, navigate])
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location.state, location.pathname, location.search, navigate])
+
+  function irAPagina(nueva: number) {
+    setParametros(nueva === 1 ? {} : { pagina: String(nueva) })
+    window.scrollTo({ top: 0 })
+  }
 
   return (
     <AppShell seccionActiva="revisiones" titulo="Revisiones">
@@ -57,36 +67,59 @@ export function PantallaRevisiones() {
           </div>
         ) : consulta.isError ? (
           <AvisoError mensaje={consulta.error.message} />
-        ) : consulta.data.length === 0 ? (
+        ) : consulta.data.paginacion.total === 0 ? (
           <p className={styles.estadoTexto}>No hay propuestas esperando revisión.</p>
+        ) : consulta.data.propuestas.length === 0 ? (
+          // Al decidir la última de la última página, esa página ya no existe.
+          <Navigate
+            to={
+              consulta.data.paginacion.totalPaginas > 1
+                ? `?pagina=${consulta.data.paginacion.totalPaginas}`
+                : '.'
+            }
+            replace
+          />
         ) : (
-          <Table caption="Propuestas en revisión">
-            <thead>
-              <TableRow>
-                <TableHeaderCell>Propuesta</TableHeaderCell>
-                <TableHeaderCell>Tipo</TableHeaderCell>
-                <TableHeaderCell>Autor</TableHeaderCell>
-                <TableHeaderCell>Enviada</TableHeaderCell>
-              </TableRow>
-            </thead>
-            <tbody>
-              {consulta.data.map((p) => (
-                <TableRow key={`${p.tipo}-${p.id}`}>
-                  <TableCell>
-                    <Link
-                      to={`/admin/revisiones/${p.tipo === 'recurso' ? 'recursos' : 'cursos'}/${p.id}`}
-                      className={styles.enlaceTitulo}
-                    >
-                      {p.titulo}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{p.tipo === 'recurso' ? 'Recurso' : 'Curso'}</TableCell>
-                  <TableCell>{p.autor ?? 'Cuenta eliminada'}</TableCell>
-                  <TableCell>{FORMATO_FECHA.format(new Date(p.fechaEnvio))}</TableCell>
+          <>
+            <Table
+              caption="Propuestas en revisión"
+              className={consulta.isPlaceholderData ? styles.actualizando : undefined}
+            >
+              <thead>
+                <TableRow>
+                  <TableHeaderCell>Propuesta</TableHeaderCell>
+                  <TableHeaderCell>Tipo</TableHeaderCell>
+                  <TableHeaderCell>Autor</TableHeaderCell>
+                  <TableHeaderCell>Enviada</TableHeaderCell>
                 </TableRow>
-              ))}
-            </tbody>
-          </Table>
+              </thead>
+              <tbody>
+                {consulta.data.propuestas.map((p) => (
+                  <TableRow key={`${p.tipo}-${p.id}`}>
+                    <TableCell>
+                      <Link
+                        to={`/admin/revisiones/${p.tipo === 'recurso' ? 'recursos' : 'cursos'}/${p.id}`}
+                        className={styles.enlaceTitulo}
+                      >
+                        {p.titulo}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{p.tipo === 'recurso' ? 'Recurso' : 'Curso'}</TableCell>
+                    <TableCell>{p.autor ?? 'Cuenta eliminada'}</TableCell>
+                    <TableCell>{FORMATO_FECHA.format(new Date(p.fechaEnvio))}</TableCell>
+                  </TableRow>
+                ))}
+              </tbody>
+            </Table>
+            {/* Paginacion (DESIGN.md) cuenta páginas desde 0; la API desde 1. */}
+            <Paginacion
+              etiqueta="Páginas de propuestas"
+              total={consulta.data.paginacion.total}
+              tamano={consulta.data.paginacion.porPagina}
+              pagina={consulta.data.paginacion.pagina - 1}
+              onCambiar={(p) => irAPagina(p + 1)}
+            />
+          </>
         )}
       </div>
     </AppShell>

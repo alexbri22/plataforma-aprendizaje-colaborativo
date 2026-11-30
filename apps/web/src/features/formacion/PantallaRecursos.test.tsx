@@ -207,6 +207,20 @@ describe('PantallaRecursos', () => {
     expect(screen.queryByRole('region', { name: 'Recursos breves' })).not.toBeInTheDocument()
   })
 
+  // Pedido del 30 de noviembre: cursos y artículos se distinguen a simple vista.
+  it('cada tarjeta dice si es curso o artículo', async () => {
+    renderPantalla()
+
+    const articulos = await screen.findByRole('region', { name: 'Artículos' })
+    expect(within(articulos).getAllByText('Artículo')).toHaveLength(2)
+    expect(within(articulos).queryByText('Curso')).not.toBeInTheDocument()
+    await screen.findByText('Retrospectivas para mejorar')
+    const tarjetaCurso = screen
+      .getByText('Retrospectivas para mejorar')
+      .closest('div[class]')!.parentElement!
+    expect(within(tarjetaCurso).getByText('Curso')).toBeInTheDocument()
+  })
+
   it('separa artículos de recursos breves dentro de Recursos', async () => {
     renderPantalla()
 

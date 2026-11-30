@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AvisoError, Button, Modal } from '../../components/ui'
+import { useRef } from 'react'
+import { AvisoError, Button, Modal, useLlevarAlPrimerError } from '../../components/ui'
 import { ErrorAdmin, cambiarEstadoCuenta, type CuentaAdmin } from './api'
 import styles from './ModalRestablecerContrasena.module.css'
 
@@ -25,6 +26,9 @@ export function ModalEstadoCuenta({ cuenta, onCerrar }: ModalEstadoCuentaProps) 
     mutationFn: () => cambiarEstadoCuenta(cuenta!.idUsuario, desactivar ? 'desactivada' : 'activa'),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'cuentas'] }),
   })
+
+  const contenido = useRef<HTMLDivElement>(null)
+  useLlevarAlPrimerError(contenido, mutacion.error)
 
   if (!cuenta) return null
   const nombre = nombreCompleto(cuenta)
@@ -61,7 +65,7 @@ export function ModalEstadoCuenta({ cuenta, onCerrar }: ModalEstadoCuentaProps) 
           </div>
         </div>
       ) : (
-        <div className={styles.formulario}>
+        <div ref={contenido} className={styles.formulario}>
           {mutacion.isError ? (
             <AvisoError
               mensaje={

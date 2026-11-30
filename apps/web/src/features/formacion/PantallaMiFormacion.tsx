@@ -4,6 +4,7 @@ import { AppShell } from '../../components/AppShell'
 import { AvisoError, Badge, Button, Card, IconoCargando, Paginacion } from '../../components/ui'
 import { BarraProgreso } from './BarraProgreso'
 import { MisPropuestas } from './MisPropuestas'
+import { usePaginaLocal } from './usePaginaLocal'
 import { useAvisosPropuestas } from './usePropuestas'
 import type { MiCurso } from './formacion.api'
 import { etiquetaTipo, formatoDuracion, formatoFecha, textoProgreso } from './formato'
@@ -133,19 +134,32 @@ function MisCursos() {
     )
   }
 
+  return <ListaMisCursos cursos={[...enCurso, ...completados]} folioDe={folioDe} />
+}
+
+const POR_PAGINA_MIS_CURSOS = 9
+
+// Primero los que van en curso y luego los terminados, por páginas: con
+// muchos cursos la pantalla no se vuelve una lista interminable.
+function ListaMisCursos({ cursos, folioDe }: { cursos: MiCurso[]; folioDe: Map<string, string> }) {
+  const pagina = usePaginaLocal(cursos, POR_PAGINA_MIS_CURSOS)
   return (
-    <ul className={styles.grid}>
-      {enCurso.map((c) => (
-        <li key={c.idCurso}>
-          <TarjetaMiCurso curso={c} />
-        </li>
-      ))}
-      {completados.map((c) => (
-        <li key={c.idCurso}>
-          <TarjetaMiCurso curso={c} folioConstancia={folioDe.get(c.idCurso)} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className={styles.grid}>
+        {pagina.visibles.map((c) => (
+          <li key={c.idCurso}>
+            <TarjetaMiCurso curso={c} folioConstancia={folioDe.get(c.idCurso)} />
+          </li>
+        ))}
+      </ul>
+      <Paginacion
+        etiqueta="Páginas de mis cursos"
+        total={pagina.total}
+        tamano={pagina.tamano}
+        pagina={pagina.pagina}
+        onCambiar={pagina.setPagina}
+      />
+    </>
   )
 }
 

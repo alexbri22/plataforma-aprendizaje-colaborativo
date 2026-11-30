@@ -17,7 +17,7 @@ vi.mock('../features/cuentas/useSesion', async () => {
   return {
     ...real,
     useSesion: () => useSesionMock(),
-    useCerrarSesionMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useCerrarSesionMutation: () => ({ mutate: vi.fn(), isPending: false }),
   }
 })
 

@@ -142,8 +142,20 @@
   text-wrap: pretty;
 }
 
-.recursosFila .seccionLink {
+.recursosFila .seccionLink,
+.recursosFila .seccionBoton {
   flex-shrink: 0;
+}
+
+/* "Ir a Aprender colaborando": un botón, no un enlace de texto, porque lleva
+   a otra sección. La flecha se mueve igual que en "Ver más". */
+.seccionBoton {
+  gap: var(--space-2);
+}
+
+.seccionBoton:hover .seccionLinkIcon,
+.seccionBoton:focus-visible .seccionLinkIcon {
+  transform: translateX(3px);
 }
 
 @media (max-width: 640px) {

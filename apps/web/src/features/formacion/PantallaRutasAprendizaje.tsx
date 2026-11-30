@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ETIQUETAS_ELEMENTO, ETIQUETAS_NIVEL_CURSO } from '@plataforma/shared'
-import { AvisoError, Badge, Button, Card, IconoCargando } from '../../components/ui'
+import { AvisoError, Badge, Button, Card, IconoCargando, Paginacion } from '../../components/ui'
+import { usePaginaLocal } from './usePaginaLocal'
 import { useSesion } from '../cuentas'
 import { BarraProgreso } from './BarraProgreso'
 import type { ConstanciaPropia, MiFormacion, ResumenRutaPublica } from './formacion.api'
@@ -46,6 +47,8 @@ function avanceDe(ruta: ResumenRutaPublica, formacion: MiFormacion | undefined):
   }
 }
 
+const POR_PAGINA_RUTAS = 9
+
 function ListaRutas() {
   const dentroDeApp = useDentroDeApp()
   const { usuario } = useSesion()
@@ -64,6 +67,9 @@ function ListaRutas() {
         ...lista.filter((r) => r.idRuta !== recomendada.idRuta),
       ]
     : lista
+  // Las rutas llegan todas (la recomendada puede estar en cualquier página
+  // del catálogo); aquí se muestran de nueve en nueve.
+  const pagina = usePaginaLocal(ordenadas, POR_PAGINA_RUTAS)
   const constanciaDe = new Map<string, ConstanciaPropia>()
   for (const k of misConstancias.data?.constancias ?? []) {
     if (k.idRuta) constanciaDe.set(k.idRuta, k)
@@ -100,24 +106,33 @@ function ListaRutas() {
           <p>Todavía no hay rutas publicadas.</p>
         </div>
       ) : (
-        <ul className={styles.grid} aria-label="Rutas de aprendizaje">
-          {ordenadas.map((ruta) => (
-            <li key={ruta.idRuta}>
-              <TarjetaRuta
-                ruta={ruta}
-                recomendada={
-                  ruta.idRuta === recomendada?.idRuta
-                    ? personalizada
-                      ? 'Recomendada para ti'
-                      : 'Recomendada'
-                    : null
-                }
-                avance={usuario ? avanceDe(ruta, miFormacion.data) : null}
-                constancia={constanciaDe.get(ruta.idRuta)}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={styles.grid} aria-label="Rutas de aprendizaje">
+            {pagina.visibles.map((ruta) => (
+              <li key={ruta.idRuta}>
+                <TarjetaRuta
+                  ruta={ruta}
+                  recomendada={
+                    ruta.idRuta === recomendada?.idRuta
+                      ? personalizada
+                        ? 'Recomendada para ti'
+                        : 'Recomendada'
+                      : null
+                  }
+                  avance={usuario ? avanceDe(ruta, miFormacion.data) : null}
+                  constancia={constanciaDe.get(ruta.idRuta)}
+                />
+              </li>
+            ))}
+          </ul>
+          <Paginacion
+            etiqueta="Páginas de rutas"
+            total={pagina.total}
+            tamano={pagina.tamano}
+            pagina={pagina.pagina}
+            onCambiar={pagina.setPagina}
+          />
+        </>
       )}
     </div>
   )

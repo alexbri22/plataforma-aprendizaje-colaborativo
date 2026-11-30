@@ -69,6 +69,22 @@ const SOLICITUD: SolicitudNombreAdmin = {
   },
 }
 
+// La API responde una página: los elementos y su paginación.
+function paginaDe(usuarios: CuentaAdmin[], pagina = 1, total = usuarios.length) {
+  return {
+    usuarios,
+    paginacion: { pagina, porPagina: 20, total, totalPaginas: Math.ceil(total / 20) },
+  }
+}
+
+function solicitudesDe(solicitudes: SolicitudNombreAdmin[]) {
+  const total = solicitudes.length
+  return {
+    solicitudes,
+    paginacion: { pagina: 1, porPagina: 5, total, totalPaginas: Math.ceil(total / 5) },
+  }
+}
+
 function renderPantalla() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -84,14 +100,14 @@ describe('PantallaCuentas', () => {
   beforeEach(() => {
     vi.mocked(listarCuentas).mockReset()
     vi.mocked(restablecerContrasena).mockReset()
-    vi.mocked(listarSolicitudesNombre).mockReset().mockResolvedValue([])
+    vi.mocked(listarSolicitudesNombre).mockReset().mockResolvedValue(solicitudesDe([]))
     vi.mocked(aprobarSolicitudNombre).mockReset()
     vi.mocked(rechazarSolicitudNombre).mockReset()
     vi.mocked(cambiarEstadoCuenta).mockReset()
   })
 
   it('sin solicitudes de cambio de nombre no muestra la sección', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
     renderPantalla()
 
     await screen.findByRole('link', { name: 'Ada Lovelace Byron' })
@@ -99,8 +115,8 @@ describe('PantallaCuentas', () => {
   })
 
   it('aprueba una solicitud de cambio de nombre y vuelve a cargar', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
-    vi.mocked(listarSolicitudesNombre).mockResolvedValue([SOLICITUD])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
+    vi.mocked(listarSolicitudesNombre).mockResolvedValue(solicitudesDe([SOLICITUD]))
     vi.mocked(aprobarSolicitudNombre).mockResolvedValue(undefined)
     const usuario = userEvent.setup()
     renderPantalla()
@@ -110,7 +126,7 @@ describe('PantallaCuentas', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Ada King Byron')).toBeInTheDocument()
 
-    vi.mocked(listarSolicitudesNombre).mockResolvedValue([])
+    vi.mocked(listarSolicitudesNombre).mockResolvedValue(solicitudesDe([]))
     await usuario.click(screen.getByRole('button', { name: 'Aprobar el cambio a Ada King Byron' }))
 
     expect(aprobarSolicitudNombre).toHaveBeenCalledWith('s1')
@@ -120,15 +136,15 @@ describe('PantallaCuentas', () => {
   })
 
   it('si la solicitud ya no estaba pendiente, el error sigue a la vista aunque la lista se vacíe', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
-    vi.mocked(listarSolicitudesNombre).mockResolvedValue([SOLICITUD])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
+    vi.mocked(listarSolicitudesNombre).mockResolvedValue(solicitudesDe([SOLICITUD]))
     vi.mocked(aprobarSolicitudNombre).mockRejectedValue(
       new ErrorAdmin('Esta solicitud ya no está pendiente.'),
     )
     const usuario = userEvent.setup()
     renderPantalla()
 
-    vi.mocked(listarSolicitudesNombre).mockResolvedValue([])
+    vi.mocked(listarSolicitudesNombre).mockResolvedValue(solicitudesDe([]))
     await usuario.click(
       await screen.findByRole('button', { name: 'Aprobar el cambio a Ada King Byron' }),
     )
@@ -140,20 +156,20 @@ describe('PantallaCuentas', () => {
   })
 
   it('si otro administrador resuelve una solicitud, la tabla de cuentas se relee', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
-    vi.mocked(listarSolicitudesNombre).mockResolvedValue([SOLICITUD])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
+    vi.mocked(listarSolicitudesNombre).mockResolvedValue(solicitudesDe([SOLICITUD]))
     renderPantalla()
 
     await screen.findByRole('heading', { name: 'Solicitudes de cambio de nombre (1)' })
     expect(listarCuentas).toHaveBeenCalledTimes(1)
 
-    vi.mocked(listarSolicitudesNombre).mockResolvedValue([])
+    vi.mocked(listarSolicitudesNombre).mockResolvedValue(solicitudesDe([]))
     await waitFor(() => expect(listarCuentas).toHaveBeenCalledTimes(2), { timeout: 4000 })
   })
 
   it('rechaza una solicitud con motivo', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
-    vi.mocked(listarSolicitudesNombre).mockResolvedValue([SOLICITUD])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
+    vi.mocked(listarSolicitudesNombre).mockResolvedValue(solicitudesDe([SOLICITUD]))
     vi.mocked(rechazarSolicitudNombre).mockResolvedValue(undefined)
     const usuario = userEvent.setup()
     renderPantalla()
@@ -176,7 +192,7 @@ describe('PantallaCuentas', () => {
   })
 
   it('lista las cuentas con su estado', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA, CUENTA_DESACTIVADA])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA, CUENTA_DESACTIVADA]))
     renderPantalla()
 
     expect(await screen.findByRole('link', { name: 'Ada Lovelace Byron' })).toHaveAttribute(
@@ -197,7 +213,7 @@ describe('PantallaCuentas', () => {
   })
 
   it('restablece la contraseña de una cuenta y confirma el resultado', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
     vi.mocked(restablecerContrasena).mockResolvedValue(undefined)
     renderPantalla()
 
@@ -215,7 +231,7 @@ describe('PantallaCuentas', () => {
   })
 
   it('valida longitud mínima y coincidencia sin llamar al servidor', async () => {
-    vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
     renderPantalla()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Restablecer contraseña' }))
@@ -228,6 +244,8 @@ describe('PantallaCuentas', () => {
     expect(
       await within(dialogo).findByText('La contraseña debe tener al menos 8 caracteres.'),
     ).toBeInTheDocument()
+    // El popup lleva el foco al campo en rojo.
+    expect(within(dialogo).getByLabelText('Nueva contraseña')).toHaveFocus()
 
     // Longitud válida pero sin coincidir.
     await userEvent.clear(within(dialogo).getByLabelText('Nueva contraseña'))
@@ -235,6 +253,7 @@ describe('PantallaCuentas', () => {
     await userEvent.type(within(dialogo).getByLabelText('Confirmar contraseña'), '-distinta')
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Restablecer contraseña' }))
     expect(await within(dialogo).findByText('Las contraseñas no coinciden.')).toBeInTheDocument()
+    expect(within(dialogo).getByLabelText('Confirmar contraseña')).toHaveFocus()
 
     expect(restablecerContrasena).not.toHaveBeenCalled()
   })
@@ -243,7 +262,7 @@ describe('PantallaCuentas', () => {
   describe('activar y desactivar cuentas', () => {
     it('desactivar pide confirmación, explica el efecto y vuelve a cargar la tabla', async () => {
       const user = userEvent.setup()
-      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
+      vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
       vi.mocked(cambiarEstadoCuenta).mockResolvedValue({
         ...CUENTA_ACTIVA,
         estadoCuenta: 'desactivada',
@@ -265,7 +284,7 @@ describe('PantallaCuentas', () => {
 
     it('una cuenta desactivada se puede activar', async () => {
       const user = userEvent.setup()
-      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_DESACTIVADA])
+      vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_DESACTIVADA]))
       vi.mocked(cambiarEstadoCuenta).mockResolvedValue({
         ...CUENTA_DESACTIVADA,
         estadoCuenta: 'activa',
@@ -281,7 +300,7 @@ describe('PantallaCuentas', () => {
 
     it('si falla, lo dice sin cerrar el diálogo', async () => {
       const user = userEvent.setup()
-      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA])
+      vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
       vi.mocked(cambiarEstadoCuenta).mockRejectedValue(
         new ErrorAdmin('Tu cuenta ya no puede administrar cuentas.'),
       )
@@ -307,7 +326,7 @@ describe('PantallaCuentas', () => {
         tipoCuenta: 'administrador',
         fotoUrl: null,
       })
-      vi.mocked(listarCuentas).mockResolvedValue([CUENTA_ACTIVA, CUENTA_DESACTIVADA])
+      vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA, CUENTA_DESACTIVADA]))
       renderPantalla()
 
       expect(
@@ -318,6 +337,82 @@ describe('PantallaCuentas', () => {
           screen.queryByRole('button', { name: 'Desactivar la cuenta de Ada Lovelace Byron' }),
         ).not.toBeInTheDocument(),
       )
+    })
+  })
+
+  describe('páginas y filtros', () => {
+    it('pide la página siguiente al servidor y muestra el rango', async () => {
+      vi.mocked(listarCuentas).mockImplementation(({ pagina }) =>
+        Promise.resolve(
+          pagina === 1 ? paginaDe([CUENTA_ACTIVA], 1, 25) : paginaDe([CUENTA_DESACTIVADA], 2, 25),
+        ),
+      )
+      const usuario = userEvent.setup()
+      renderPantalla()
+
+      const paginas = await screen.findByRole('navigation', { name: 'Páginas de cuentas' })
+      expect(within(paginas).getByText('1–20 de 25')).toBeInTheDocument()
+      await usuario.click(within(paginas).getByRole('button', { name: 'Siguiente' }))
+
+      expect(await screen.findByRole('link', { name: 'Alan Turing Mathison' })).toBeInTheDocument()
+      expect(listarCuentas).toHaveBeenLastCalledWith({
+        pagina: 2,
+        texto: undefined,
+        estado: undefined,
+      })
+    })
+
+    it('busca en el servidor cuando termina de escribir y vuelve a la primera página', async () => {
+      vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
+      const usuario = userEvent.setup()
+      renderPantalla()
+
+      await usuario.type(await screen.findByLabelText('Buscar cuentas'), 'turing')
+
+      await waitFor(() =>
+        expect(listarCuentas).toHaveBeenLastCalledWith({
+          pagina: 1,
+          texto: 'turing',
+          estado: undefined,
+        }),
+      )
+    })
+
+    it('filtra por estado y, sin resultados, ofrece quitar los filtros', async () => {
+      vi.mocked(listarCuentas).mockImplementation(({ estado }) =>
+        Promise.resolve(estado ? paginaDe([]) : paginaDe([CUENTA_ACTIVA])),
+      )
+      const usuario = userEvent.setup()
+      renderPantalla()
+
+      await usuario.selectOptions(await screen.findByLabelText('Estado'), 'desactivada')
+
+      expect(
+        await screen.findByText('No encontramos cuentas con esos criterios.'),
+      ).toBeInTheDocument()
+      expect(listarCuentas).toHaveBeenLastCalledWith({
+        pagina: 1,
+        texto: undefined,
+        estado: 'desactivada',
+      })
+      await usuario.click(screen.getByRole('button', { name: 'Quitar filtros' }))
+      expect(await screen.findByRole('link', { name: 'Ada Lovelace Byron' })).toBeInTheDocument()
+    })
+
+    it('las solicitudes de cambio de nombre muestran el total y se paginan', async () => {
+      vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
+      vi.mocked(listarSolicitudesNombre).mockResolvedValue({
+        solicitudes: [SOLICITUD],
+        paginacion: { pagina: 1, porPagina: 5, total: 7, totalPaginas: 2 },
+      })
+      renderPantalla()
+
+      expect(
+        await screen.findByRole('heading', { name: 'Solicitudes de cambio de nombre (7)' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('navigation', { name: 'Páginas de solicitudes de cambio de nombre' }),
+      ).toHaveTextContent('1–5 de 7')
     })
   })
 })

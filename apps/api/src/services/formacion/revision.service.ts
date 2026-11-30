@@ -37,7 +37,7 @@ import {
   type RecursoAdminDetalle,
 } from './recursos.service.js'
 import type { DecisionValidada } from './revision.validacion.js'
-import type { DatosRecurso } from './validacion.js'
+import type { DatosRecurso, PeticionPagina } from './validacion.js'
 
 /*
  * Autoría abierta con revisión (docs/diseno-desarrollo-formacion.md §6.3, §9.2,
@@ -446,7 +446,13 @@ export interface ElementoCola {
 }
 
 /** La cola de revisión: lo enviado, el más antiguo primero. */
-export async function listarCola(): Promise<ElementoCola[]> {
+/** Una página de la cola, lo enviado más antiguo primero. Las dos tablas se
+ * leen con pocas columnas y se ordenan juntas; el nombre del autor, que cuesta
+ * una consulta por persona, solo se busca para la página pedida. */
+export async function listarCola({ pagina, porPagina }: PeticionPagina): Promise<{
+  propuestas: ElementoCola[]
+  paginacion: { pagina: number; porPagina: number; total: number; totalPaginas: number }
+}> {
   const where = { origen: 'propuesta' as const, estatus: 'en_revision' as const }
   const select = { titulo: true, fechaEnvio: true, idUsuarioAutor: true } as const
   const [recursos, cursos] = await Promise.all([
@@ -457,20 +463,29 @@ export async function listarCola(): Promise<ElementoCola[]> {
     ...recursos.map(({ idRecurso, ...r }) => ({ tipo: 'recurso' as const, id: idRecurso, ...r })),
     ...cursos.map(({ idCurso, ...c }) => ({ tipo: 'curso' as const, id: idCurso, ...c })),
   ]
-  const nombres = new Map<string, string | null>()
-  for (const idAutor of new Set(filas.map((f) => f.idUsuarioAutor).filter(Boolean))) {
-    nombres.set(idAutor as string, await nombreCompletoDe(idAutor as string))
-  }
-  return filas
     .map((f) => ({
-      tipo: f.tipo,
-      id: f.id,
-      titulo: f.titulo,
-      autor: f.idUsuarioAutor ? (nombres.get(f.idUsuarioAutor) ?? null) : null,
+      ...f,
       // Una propuesta en revisión siempre tiene fecha de envío.
       fechaEnvio: (f.fechaEnvio ?? new Date(0)).toISOString(),
     }))
     .sort((a, b) => a.fechaEnvio.localeCompare(b.fechaEnvio) || a.id.localeCompare(b.id))
+
+  const total = filas.length
+  const visibles = filas.slice((pagina - 1) * porPagina, pagina * porPagina)
+  const nombres = new Map<string, string | null>()
+  for (const idAutor of new Set(visibles.map((f) => f.idUsuarioAutor).filter(Boolean))) {
+    nombres.set(idAutor as string, await nombreCompletoDe(idAutor as string))
+  }
+  return {
+    propuestas: visibles.map((f) => ({
+      tipo: f.tipo,
+      id: f.id,
+      titulo: f.titulo,
+      autor: f.idUsuarioAutor ? (nombres.get(f.idUsuarioAutor) ?? null) : null,
+      fechaEnvio: f.fechaEnvio,
+    })),
+    paginacion: { pagina, porPagina, total, totalPaginas: Math.ceil(total / porPagina) },
+  }
 }
 
 export type ContenidoEnRevision =

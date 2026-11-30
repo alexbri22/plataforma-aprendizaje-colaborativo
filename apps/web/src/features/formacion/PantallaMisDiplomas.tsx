@@ -1,7 +1,16 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
-import { AvisoError, Badge, Button, Card, IconoCargando, Switch } from '../../components/ui'
+import {
+  AvisoError,
+  Badge,
+  Button,
+  Card,
+  IconoCargando,
+  Paginacion,
+  Switch,
+} from '../../components/ui'
+import { usePaginaLocal } from './usePaginaLocal'
 import type { ConstanciaPropia } from './formacion.api'
 import { formatoFecha } from './formato'
 import { IconoFlecha } from './iconos'
@@ -62,13 +71,7 @@ function Diplomas() {
   return (
     <>
       {constancias.length > 0 ? (
-        <ul className={styles.grid} aria-label="Mis constancias">
-          {constancias.map((k) => (
-            <li key={k.folio}>
-              <TarjetaConstancia constancia={k} />
-            </li>
-          ))}
-        </ul>
+        <ListaDiplomas constancias={constancias} />
       ) : (
         <div className={styles.estado} role="status">
           <p>Todavía no tienes constancias. Las recibes al terminar un curso o una ruta.</p>
@@ -93,6 +96,30 @@ function Diplomas() {
         </p>
         {visibilidad.isError ? <AvisoError mensaje={visibilidad.error.message} /> : null}
       </div>
+    </>
+  )
+}
+
+const POR_PAGINA_DIPLOMAS = 9
+
+function ListaDiplomas({ constancias }: { constancias: ConstanciaPropia[] }) {
+  const pagina = usePaginaLocal(constancias, POR_PAGINA_DIPLOMAS)
+  return (
+    <>
+      <ul className={styles.grid} aria-label="Mis constancias">
+        {pagina.visibles.map((k) => (
+          <li key={k.folio}>
+            <TarjetaConstancia constancia={k} />
+          </li>
+        ))}
+      </ul>
+      <Paginacion
+        etiqueta="Páginas de mis constancias"
+        total={pagina.total}
+        tamano={pagina.tamano}
+        pagina={pagina.pagina}
+        onCambiar={pagina.setPagina}
+      />
     </>
   )
 }

@@ -1251,12 +1251,14 @@ export interface DatosDecision {
 const rutaRevision = (tipo: TipoContenido, id: string) =>
   `/api/admin/revisiones/${tipo === 'recurso' ? 'recursos' : 'cursos'}/${encodeURIComponent(id)}`
 
-export async function listarColaRevision(): Promise<ElementoCola[]> {
-  const { propuestas } = await pedir<{ propuestas: ElementoCola[] }>(
-    '/api/admin/revisiones',
+/** Una página de la cola; `pagina` empieza en 1, como en la API. */
+export function listarColaRevision(
+  pagina: number,
+): Promise<{ propuestas: ElementoCola[]; paginacion: Paginacion }> {
+  return pedir<{ propuestas: ElementoCola[]; paginacion: Paginacion }>(
+    `/api/admin/revisiones?pagina=${pagina}`,
     'No pudimos cargar la cola de revisión.',
   )
-  return propuestas
 }
 
 export function obtenerRevision(tipo: TipoContenido, id: string): Promise<ContenidoEnRevision> {

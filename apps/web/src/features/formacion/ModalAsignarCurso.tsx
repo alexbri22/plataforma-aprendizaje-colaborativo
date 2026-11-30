@@ -1,5 +1,14 @@
-import { useState, type FormEvent } from 'react'
-import { AvisoError, Button, IconoCargando, Input, Modal, Select } from '../../components/ui'
+import { useRef, useState, type FormEvent } from 'react'
+import {
+  AvisoError,
+  Button,
+  IconoCargando,
+  Input,
+  Modal,
+  Paginacion,
+  Select,
+  useLlevarAlPrimerError,
+} from '../../components/ui'
 import { ErrorFormacion } from './formacion.api'
 import { useAsignarCurso } from './useFormacionActividad'
 import { useCursosPublicos } from './useCursos'
@@ -32,10 +41,16 @@ export function ModalAsignarCurso({
   const [idCurso, setIdCurso] = useState<string | null>(null)
   const [para, setPara] = useState('grupo')
   const [requerido, setRequerido] = useState('requerido')
-  const cursos = useCursosPublicos({ texto: texto || undefined, porPagina: POR_PAGINA })
+  // La página se recuerda junto con la búsqueda: si cambia, vuelve a la 1.
+  const [paginaElegida, setPaginaElegida] = useState({ texto, pagina: 1 })
+  const pagina = paginaElegida.texto === texto ? paginaElegida.pagina : 1
+  const cursos = useCursosPublicos({ texto: texto || undefined, pagina, porPagina: POR_PAGINA })
   const asignar = useAsignarCurso(idActividad)
   const errores =
     asignar.error instanceof ErrorFormacion ? (asignar.error.detallePorCampo ?? {}) : {}
+  // Si el servidor rechaza la asignación, la vista del popup va al error.
+  const formulario = useRef<HTMLFormElement>(null)
+  useLlevarAlPrimerError(formulario, asignar.error)
 
   function alEnviar(evento: FormEvent) {
     evento.preventDefault()
@@ -58,7 +73,7 @@ export function ModalAsignarCurso({
       titulo="Asignar un curso"
       descripcion="Elige un curso publicado del Centro de formación y para quién es."
     >
-      <form className={styles.formulario} onSubmit={alEnviar} noValidate>
+      <form ref={formulario} className={styles.formulario} onSubmit={alEnviar} noValidate>
         {asignar.isError && Object.keys(errores).length === 0 ? (
           <AvisoError mensaje={asignar.error.message} />
         ) : null}
@@ -110,6 +125,16 @@ export function ModalAsignarCurso({
               )
             })
           )}
+          {cursos.data ? (
+            // Paginacion (DESIGN.md) cuenta páginas desde 0; la API desde 1.
+            <Paginacion
+              etiqueta="Páginas de cursos"
+              total={cursos.data.paginacion.total}
+              tamano={cursos.data.paginacion.porPagina}
+              pagina={cursos.data.paginacion.pagina - 1}
+              onCambiar={(p) => setPaginaElegida({ texto, pagina: p + 1 })}
+            />
+          ) : null}
           {errores.idCurso ? (
             <p className={styles.error} role="alert">
               {errores.idCurso}
