@@ -2,12 +2,13 @@
    etapa debajo. Columnas iguales: la primera bolita se alinea al borde
    izquierdo, la de en medio al centro y la última al borde derecho, así los
    tramos miden lo mismo aunque los nombres tengan largos distintos. La línea
-   ya no mide progreso (revisión del 30 nov): toda va en azul, y solo la
-   bolita de la etapa que se está viendo va rellena; las demás son anillos. */
+   no mide progreso (revisión del 30 nov): línea y anillos en gris, con el
+   mismo trazo para que se lean como una pieza, y solo la etapa que se está
+   viendo en azul relleno. Al pasar el cursor, el anillo se pone azul. */
 .lista {
-  --tamano-marca: var(--space-4);
-  --grosor-linea: 3px;
-  --alto-pista: var(--space-6);
+  --tamano-marca: var(--space-5);
+  --grosor-linea: 2px;
+  --alto-pista: var(--space-8);
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--pasos), 1fr);
@@ -26,7 +27,7 @@
   right: calc(var(--tamano-marca) / 2);
   height: var(--grosor-linea);
   border-radius: var(--radius-full);
-  background: var(--color-primary);
+  background: var(--color-border-strong);
 }
 
 .item {
@@ -73,7 +74,7 @@
   /* Centrada en la altura de la pista, la de cualquier tamaño. */
   margin: calc((var(--alto-pista) - var(--tamano-marca)) / 2) 0;
   box-sizing: border-box;
-  border: 2px solid var(--color-primary);
+  border: var(--grosor-linea) solid var(--color-border-strong);
   border-radius: var(--radius-full);
   background: var(--color-bg);
   transition:
@@ -84,6 +85,10 @@
 
 a.paso:hover {
   color: var(--color-text);
+}
+
+a.paso:hover .marca {
+  border-color: var(--color-primary);
 }
 
 a.paso:focus-visible {
@@ -99,7 +104,7 @@ a.vista:hover {
 }
 
 .vista .marca {
-  --tamano-vista: var(--space-5);
+  --tamano-vista: var(--space-6);
   width: var(--tamano-vista);
   height: var(--tamano-vista);
   margin: calc((var(--alto-pista) - var(--tamano-vista)) / 2) 0;
