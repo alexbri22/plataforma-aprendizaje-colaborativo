@@ -13,8 +13,8 @@ export interface PantallaMisActividadesProps {
 const CREAR = <Button to="/actividades/nueva">Crear actividad</Button>
 const UNIRSE = <Button to="/actividades/unirse">Unirse con clave</Button>
 
-// Cada consulta tiene a lo más una acción: crear vive en En creación y
-// unirse en En participación. En "todas" el botón de crear solo aparece si
+// Cada consulta tiene a lo más una acción: crear vive en Creación y unirse
+// en Participación. En "todas" el botón de crear solo aparece si
 // no hay ninguna actividad, junto al mensaje de vacío.
 const CONFIG_CONSULTA: Record<
   ConsultaActividades,

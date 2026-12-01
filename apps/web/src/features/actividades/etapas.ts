@@ -288,8 +288,8 @@ export function etiquetaDeTarjeta(
   actividad: Pick<Actividad, 'rol' | 'fase'>,
   ultima: UltimaSubetapa | null,
   /** Antepone la etapa ("Cierre · Publicación de proyectos"): en la vista
-   * general de Actividades, donde se mezclan las tres. En En creación, En
-   * supervisión y En cierre la etapa ya la dice la barra lateral. */
+   * general de Actividades, donde se mezclan las tres. En Creación,
+   * Supervisión y Cierre la etapa ya la dice la barra lateral. */
   conEtapa = false,
 ): { texto: string; indice: number } | null {
   if (actividad.fase === 'archivada') return null

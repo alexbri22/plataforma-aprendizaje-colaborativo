@@ -83,7 +83,7 @@ export interface NavActividad {
   /** El rol en la actividad. */
   rama: 'organizo' | 'participo'
   nombreActividad: string
-  /** La consulta de la barra lateral que queda marcada (En supervisión...). */
+  /** La consulta de la barra lateral que queda marcada (Supervisión...). */
   consulta: Exclude<ConsultaActividades, 'todas'>
   /** Debajo del nombre: participantes (o quién organiza, y su equipo) y
    * fecha de cierre. */

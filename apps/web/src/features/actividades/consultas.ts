@@ -14,10 +14,10 @@ export interface InfoConsulta {
 
 export const INFO_CONSULTA: Record<ConsultaActividades, InfoConsulta> = {
   todas: { titulo: 'Actividades', ruta: '/actividades' },
-  creacion: { titulo: 'En creación', ruta: '/actividades/en-creacion' },
-  supervision: { titulo: 'En supervisión', ruta: '/actividades/en-supervision' },
-  cierre: { titulo: 'En cierre', ruta: '/actividades/en-cierre' },
-  participacion: { titulo: 'En participación', ruta: '/actividades/en-participacion' },
+  creacion: { titulo: 'Creación', ruta: '/actividades/en-creacion' },
+  supervision: { titulo: 'Supervisión', ruta: '/actividades/en-supervision' },
+  cierre: { titulo: 'Cierre', ruta: '/actividades/en-cierre' },
+  participacion: { titulo: 'Participación', ruta: '/actividades/en-participacion' },
   archivadas: { titulo: 'Archivadas', ruta: '/actividades/archivadas' },
 }
 

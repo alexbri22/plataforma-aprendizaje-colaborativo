@@ -19,7 +19,7 @@ const INFO_POR_FASE: Record<FaseActividad, InfoFase> = {
   configuracion: { etiqueta: 'Planificación', variant: 'primary' },
   inscripcion: { etiqueta: 'Inscripción', variant: 'primary' },
   formacion_equipos: { etiqueta: 'Formación de equipos', variant: 'success' },
-  desarrollo: { etiqueta: 'En desarrollo', variant: 'neutral' },
+  desarrollo: { etiqueta: 'Desarrollo', variant: 'neutral' },
   cierre: { etiqueta: 'Cierre', variant: 'warning' },
   archivada: { etiqueta: 'Archivada', variant: 'accent' },
 }
