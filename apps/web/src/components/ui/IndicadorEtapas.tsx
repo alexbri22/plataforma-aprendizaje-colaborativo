@@ -32,23 +32,9 @@ const TEXTO_ESTADO: Record<PasoEtapa['estado'], string> = {
 // Etapas secuenciales (las de quien participa): una línea con lo terminado,
 // lo actual y lo que falta. Las terminadas se abren para consultarlas.
 export function IndicadorEtapas({ label, pasos }: IndicadorEtapasProps) {
-  // Hasta dónde va la línea azul: de la primera bolita a la de la etapa en
-  // curso (a la última si ya todas terminaron).
-  const actual = pasos.findIndex((paso) => paso.estado === 'actual')
-  const alcanzado = actual === -1 ? pasos.length - 1 : actual
-  const progreso = pasos.length > 1 ? alcanzado / (pasos.length - 1) : 0
-
   return (
     <nav aria-label={label}>
-      <ol
-        className={styles.lista}
-        style={
-          {
-            '--pasos': pasos.length,
-            '--progreso': progreso,
-          } as CSSProperties
-        }
-      >
+      <ol className={styles.lista} style={{ '--pasos': pasos.length } as CSSProperties}>
         {pasos.map((paso) => {
           const contenido = (
             <>
