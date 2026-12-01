@@ -4,7 +4,7 @@
    tramos miden lo mismo aunque los nombres tengan largos distintos. La línea
    no mide progreso (revisión del 30 nov): línea y anillos en gris, con el
    mismo trazo para que se lean como una pieza, y solo la etapa que se está
-   viendo en azul relleno. Al pasar el cursor, el anillo se pone azul. */
+   viendo en azul relleno, sin halo. Al pasar el cursor, el anillo se pone azul. */
 .lista {
   --tamano-marca: var(--space-5);
   --grosor-linea: 2px;
@@ -110,7 +110,6 @@ a.vista:hover {
   margin: calc((var(--alto-pista) - var(--tamano-vista)) / 2) 0;
   border-color: var(--color-primary);
   background: var(--color-primary);
-  box-shadow: 0 0 0 var(--space-1) var(--color-primary-subtle);
 }
 
 /* Las bolitas de los extremos crecen hacia adentro, para que su centro siga
