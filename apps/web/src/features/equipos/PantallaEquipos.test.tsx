@@ -1129,23 +1129,20 @@ describe('PantallaEquipos', () => {
     })
   })
 
-  it('se ubica con la barra: Equipos marcado y la actividad arriba', async () => {
+  it('se ubica en su pestaña, con el nombre de la actividad arriba', async () => {
     vi.mocked(obtenerActividad).mockResolvedValue(actividad({ capacidades: [] }))
     vi.mocked(obtenerEquipos).mockResolvedValue(lista([]))
     renderPantalla()
 
-    // En Creación la pantalla es Conformación de equipos; desde Desarrollo, Equipos.
+    // Para quien participa, en Inscripción la pestaña es Conformación de equipos.
     expect(await screen.findByRole('link', { name: 'Conformación de equipos' })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    expect(
-      screen.getByRole('heading', { name: 'Conformación de equipos', level: 1 }),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('Volver a la actividad')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Club de robótica', level: 1 })).toBeInTheDocument()
   })
 
-  it('en desarrollo, Equipos y Conformación de equipos son dos entradas abiertas', async () => {
+  it('en desarrollo, quien organiza ve Equipos en Supervisión y regresa a Creación por la línea de etapas', async () => {
     vi.mocked(obtenerActividad).mockResolvedValue(
       actividad({ rol: 'organizador', fase: 'desarrollo', capacidades: [] }),
     )
@@ -1156,11 +1153,13 @@ describe('PantallaEquipos', () => {
       'aria-current',
       'page',
     )
-    expect(screen.getByRole('heading', { name: 'Equipos', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Conformación de equipos' })).toHaveAttribute(
+    const etapas = screen.getByRole('navigation', { name: 'Etapas' })
+    expect(within(etapas).getByRole('link', { name: /^Creación/ })).toHaveAttribute(
       'href',
-      '/actividades/act-1/conformacion',
+      '/actividades/act-1/creacion/descripcion',
     )
+    // Ya no hay un botón aparte para ajustar equipos.
+    expect(screen.queryByRole('button', { name: 'Ajustar equipos' })).not.toBeInTheDocument()
   })
 
   it('muestra un aviso si no se pueden cargar los equipos', async () => {

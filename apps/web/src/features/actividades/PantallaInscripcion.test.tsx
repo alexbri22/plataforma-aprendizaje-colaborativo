@@ -60,10 +60,7 @@ function renderPantalla(id: string) {
       <MemoryRouter initialEntries={[`/actividades/${id}/inscripcion`]}>
         <Routes>
           <Route path="/actividades/:id/inscripcion" element={<PantallaInscripcion />} />
-          <Route
-            path="/actividades/:id/resumen"
-            element={<p>Datos de la actividad (pantalla)</p>}
-          />
+          <Route path="/actividades/:id" element={<p>Actividad (pantalla)</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -191,7 +188,7 @@ describe('PantallaInscripcion', () => {
     expect(await screen.findByText('Cerró el 5 sep 2026')).toBeInTheDocument()
   })
 
-  it('quien participa no ve esta pantalla: va a Datos de la actividad', async () => {
+  it('quien participa no ve esta pantalla: va a la actividad', async () => {
     vi.mocked(obtenerActividad).mockResolvedValue({
       ...ACTIVIDAD,
       rol: 'participante',
@@ -199,6 +196,6 @@ describe('PantallaInscripcion', () => {
     })
     renderPantalla(ACTIVIDAD.id)
 
-    expect(await screen.findByText('Datos de la actividad (pantalla)')).toBeInTheDocument()
+    expect(await screen.findByText('Actividad (pantalla)')).toBeInTheDocument()
   })
 })

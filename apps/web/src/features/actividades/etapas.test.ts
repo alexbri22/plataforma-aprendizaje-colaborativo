@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  destinoSubetapa,
   etapaActual,
+  etapaFutura,
   etiquetaDeTarjeta,
   resolverSubetapa,
   subetapaInicial,
@@ -19,7 +21,7 @@ function actividad(sobrescribir: Partial<Actividad> = {}): Actividad {
     fechaClave: '',
     nombreOrganizador: 'Ana',
     capacidades: ['ajustar_periodos'],
-    configuracion: {},
+    configuracion: { calificacion: 'habilitada', insignias: 'organizador_y_participantes' },
     ...sobrescribir,
   }
 }
@@ -28,13 +30,21 @@ const CERRADO = { ritualAbierto: false }
 const claves = (a: Actividad, etapa: Parameters<typeof subetapasDe>[1], ritualAbierto = false) =>
   subetapasDe(a, etapa, { ritualAbierto }).map((s) => s.clave)
 
-describe('etapaActual', () => {
+describe('etapaActual y etapaFutura', () => {
   it('agrupa las fases en las tres etapas; archivada se consulta en cierre', () => {
     expect(etapaActual({ fase: 'inscripcion' })).toBe('creacion')
     expect(etapaActual({ fase: 'formacion_equipos' })).toBe('creacion')
     expect(etapaActual({ fase: 'desarrollo' })).toBe('supervision')
     expect(etapaActual({ fase: 'cierre' })).toBe('cierre')
     expect(etapaActual({ fase: 'archivada' })).toBe('cierre')
+  })
+
+  it('solo las etapas que todavía no empiezan son futuras', () => {
+    const enDesarrollo = { fase: 'desarrollo' as const }
+    expect(etapaFutura(enDesarrollo, 'creacion')).toBe(false)
+    expect(etapaFutura(enDesarrollo, 'supervision')).toBe(false)
+    expect(etapaFutura(enDesarrollo, 'cierre')).toBe(true)
+    expect(etapaFutura({ fase: 'archivada' }, 'cierre')).toBe(false)
   })
 })
 
@@ -51,26 +61,45 @@ describe('subetapasDe', () => {
     ])
   })
 
+  it('las pestañas de Supervisión se llaman Operación de la planeación y Equipos', () => {
+    const etiquetas = subetapasDe(actividad(), 'supervision', CERRADO).map((s) => s.etiqueta)
+    expect(etiquetas).toEqual([
+      'Operación de la planeación',
+      'Equipos',
+      'Evaluación y retroalimentación',
+    ])
+  })
+
   it('sin capacidad de planificar no aparece Planeación en Creación', () => {
     expect(claves(actividad({ capacidades: [] }), 'creacion')).not.toContain('planeacion')
   })
 
-  it('reconocimientos y calificaciones quedan sin enlace hasta que se pueden abrir', () => {
+  it('una función deshabilitada no aparece; lo que todavía no llega, sin enlace', () => {
+    const sinFunciones = actividad({ fase: 'cierre', configuracion: {} })
+    expect(claves(sinFunciones, 'cierre')).toEqual(['confirmar', 'publicacion'])
     const cierre = subetapasDe(actividad({ fase: 'cierre' }), 'cierre', CERRADO)
     expect(cierre.find((s) => s.clave === 'reconocimientos')?.disponible).toBe(false)
-    expect(cierre.find((s) => s.clave === 'calificaciones')?.disponible).toBe(false)
+    expect(cierre.find((s) => s.clave === 'calificaciones')?.disponible).toBe(true)
   })
 
   it('quien participa ve Proyecto y Proceso solo si ya tiene equipo', () => {
     const p = actividad({ rol: 'participante' })
     expect(claves(p, 'supervision')).toEqual(['planeacion', 'equipos', 'evaluacion'])
-    const conEquipo = { ...p, idMiEquipo: 'e1', configuracion: { metas: 'habilitada' } }
+    const conEquipo = { ...p, idMiEquipo: 'e1', configuracion: {} }
     expect(claves(conEquipo, 'supervision').slice(0, 2)).toEqual(['proyecto', 'proceso'])
   })
 
-  it('quien participa no ve Creación de equipos si los arma quien organiza', () => {
+  it('quien participa no ve Conformación de equipos si los arma quien organiza', () => {
     const p = actividad({ rol: 'participante', configuracion: { formacion_equipos: 'manual' } })
     expect(claves(p, 'creacion')).toEqual(['descripcion'])
+  })
+
+  it('quien participa ve Otorgar reconocimientos solo con el ritual abierto y la función habilitada', () => {
+    const p = actividad({ rol: 'participante', fase: 'cierre' })
+    expect(claves(p, 'cierre')).toEqual(['calificaciones', 'publicacion'])
+    expect(claves(p, 'cierre', true)[0]).toBe('reconocimientos')
+    const sinInsignias = actividad({ rol: 'participante', fase: 'cierre', configuracion: {} })
+    expect(claves(sinInsignias, 'cierre', true)).toEqual(['publicacion'])
   })
 })
 
@@ -79,6 +108,48 @@ describe('subetapaInicial', () => {
     const a = actividad({ fase: 'cierre' })
     expect(subetapaInicial(a, 'cierre', { ritualAbierto: true })).toBe('reconocimientos')
     expect(subetapaInicial(a, 'cierre', CERRADO)).toBe('confirmar')
+  })
+
+  it('abre la última pestaña vista si sigue disponible', () => {
+    expect(
+      subetapaInicial(actividad(), 'supervision', {
+        ritualAbierto: false,
+        preferida: 'evaluacion',
+      }),
+    ).toBe('evaluacion')
+    // Otorgar reconocimientos sin el ritual abierto no está disponible.
+    expect(
+      subetapaInicial(actividad({ fase: 'cierre' }), 'cierre', {
+        ritualAbierto: false,
+        preferida: 'reconocimientos',
+      }),
+    ).toBe('confirmar')
+  })
+})
+
+describe('destinoSubetapa', () => {
+  it('Proyecto y Proceso llevan al espacio del propio equipo', () => {
+    const p = actividad({
+      rol: 'participante',
+      idMiEquipo: 'e1',
+      configuracion: {},
+    })
+    expect(destinoSubetapa(p, 'supervision', 'proyecto')).toBe('/equipos/e1/metas')
+    expect(destinoSubetapa(p, 'supervision', 'proceso')).toBe(
+      '/equipos/e1/proceso/definicion_responsabilidades',
+    )
+  })
+
+  it('en una etapa que todavía no empieza, todo lleva a su aviso', () => {
+    const p = actividad({
+      rol: 'participante',
+      fase: 'formacion_equipos',
+      idMiEquipo: 'e1',
+      configuracion: {},
+    })
+    expect(destinoSubetapa(p, 'supervision', 'proyecto')).toBe(
+      '/actividades/a1/supervision/proyecto',
+    )
   })
 })
 
@@ -91,11 +162,35 @@ describe('resolverSubetapa', () => {
     })
   })
 
-  it('redirige a la etapa actual si se pide otra', () => {
+  it('quien organiza regresa a una etapa pasada: Planeación y Creación de equipos en Supervisión', () => {
+    for (const subetapa of ['planeacion', 'equipos', 'inscripcion', 'descripcion']) {
+      expect(resolverSubetapa(actividad(), 'creacion', subetapa, CERRADO)).toEqual({
+        tipo: 'mostrar',
+        etapa: 'creacion',
+        subetapa,
+      })
+    }
+  })
+
+  it('quien participa también regresa a una etapa pasada', () => {
+    const p = actividad({ rol: 'participante', fase: 'cierre' })
+    expect(resolverSubetapa(p, 'creacion', 'descripcion', CERRADO).tipo).toBe('mostrar')
+  })
+
+  it('una etapa que todavía no empieza se abre, para mostrar su aviso', () => {
     expect(resolverSubetapa(actividad(), 'cierre', 'publicacion', CERRADO)).toEqual({
-      tipo: 'redirigir',
-      to: '/actividades/a1/supervision/planeacion',
+      tipo: 'mostrar',
+      etapa: 'cierre',
+      subetapa: 'publicacion',
     })
+    // Proyecto, en Desarrollo futuro, no redirige al espacio del equipo.
+    const p = actividad({
+      rol: 'participante',
+      fase: 'formacion_equipos',
+      idMiEquipo: 'e1',
+      configuracion: {},
+    })
+    expect(resolverSubetapa(p, 'supervision', 'proyecto', CERRADO).tipo).toBe('mostrar')
   })
 
   it('redirige a la primera pestaña si la subetapa no existe o no está disponible', () => {
@@ -104,7 +199,7 @@ describe('resolverSubetapa', () => {
       to: '/actividades/a1/supervision/planeacion',
     })
     expect(
-      resolverSubetapa(actividad({ fase: 'cierre' }), 'cierre', 'calificaciones', CERRADO),
+      resolverSubetapa(actividad({ fase: 'cierre' }), 'cierre', 'reconocimientos', CERRADO),
     ).toEqual({ tipo: 'redirigir', to: '/actividades/a1/cierre/confirmar' })
   })
 
@@ -114,24 +209,11 @@ describe('resolverSubetapa', () => {
     ).toEqual({ tipo: 'redirigir', to: '/actividades/a1/creacion/descripcion' })
   })
 
-  it('en supervisión, quien organiza todavía abre Planeación y Creación de equipos', () => {
-    expect(resolverSubetapa(actividad(), 'creacion', 'planeacion', CERRADO).tipo).toBe('mostrar')
-    expect(resolverSubetapa(actividad(), 'creacion', 'equipos', CERRADO).tipo).toBe('mostrar')
-    expect(resolverSubetapa(actividad(), 'creacion', 'inscripcion', CERRADO).tipo).toBe('redirigir')
-    // Quien participa sí puede: es una etapa que ya pasó.
-    const participante = actividad({ rol: 'participante' })
-    expect(resolverSubetapa(participante, 'creacion', 'equipos', CERRADO).tipo).toBe('mostrar')
-  })
-
-  it('Proyecto y Proceso llevan al espacio del propio equipo', () => {
+  it('Proyecto y Proceso de la etapa en curso llevan al espacio del propio equipo', () => {
     const p = actividad({
       rol: 'participante',
       idMiEquipo: 'e1',
-      configuracion: { metas: 'habilitada' },
-    })
-    expect(resolverSubetapa(p, 'supervision', 'proceso', CERRADO)).toEqual({
-      tipo: 'redirigir',
-      to: '/equipos/e1/proceso/definicion_responsabilidades',
+      configuracion: {},
     })
     expect(resolverSubetapa(p, 'supervision', 'proyecto', CERRADO)).toEqual({
       tipo: 'redirigir',
@@ -140,36 +222,28 @@ describe('resolverSubetapa', () => {
   })
 })
 
-describe('subetapaInicial con preferida', () => {
-  it('abre la última pestaña vista si sigue disponible', () => {
-    const a = actividad()
-    expect(
-      subetapaInicial(a, 'supervision', { ritualAbierto: false, preferida: 'evaluacion' }),
-    ).toBe('evaluacion')
-    const cierre = actividad({ fase: 'cierre' })
-    expect(
-      subetapaInicial(cierre, 'cierre', { ritualAbierto: false, preferida: 'calificaciones' }),
-    ).toBe('confirmar')
-  })
-})
-
 describe('etiquetaDeTarjeta', () => {
-  it('en creación, quien organiza ve la subetapa de su estado real', () => {
+  it('quien organiza ve la última pestaña abierta en la etapa en curso, en cualquier etapa', () => {
+    const enCreacion = { rol: 'organizador' as const, fase: 'inscripcion' as const }
+    expect(
+      etiquetaDeTarjeta(enCreacion, { etapa: 'creacion', subetapa: 'planeacion' })?.texto,
+    ).toBe('Planeación')
+    const enDesarrollo = { rol: 'organizador' as const, fase: 'desarrollo' as const }
+    expect(
+      etiquetaDeTarjeta(enDesarrollo, { etapa: 'supervision', subetapa: 'evaluacion' }),
+    ).toEqual({ texto: 'Evaluación y retroalimentación', indice: 2 })
+  })
+
+  it('sin pestaña guardada: en creación la de su fase, en las demás la primera', () => {
     expect(etiquetaDeTarjeta({ rol: 'organizador', fase: 'inscripcion' }, null)?.texto).toBe(
       'Inscripción',
     )
     expect(etiquetaDeTarjeta({ rol: 'organizador', fase: 'formacion_equipos' }, null)?.texto).toBe(
       'Creación de equipos',
     )
-  })
-
-  it('en supervisión y cierre usa la última pestaña abierta, o la inicial', () => {
-    const a = { rol: 'organizador' as const, fase: 'desarrollo' as const }
-    expect(etiquetaDeTarjeta(a, null)?.texto).toBe('De la planeación')
-    expect(etiquetaDeTarjeta(a, { etapa: 'supervision', subetapa: 'evaluacion' })).toEqual({
-      texto: 'Evaluación y retroalimentación',
-      indice: 2,
-    })
+    expect(etiquetaDeTarjeta({ rol: 'organizador', fase: 'desarrollo' }, null)?.texto).toBe(
+      'Operación de la planeación',
+    )
     // Lo guardado en otra etapa ya no cuenta.
     expect(
       etiquetaDeTarjeta(
@@ -179,37 +253,23 @@ describe('etiquetaDeTarjeta', () => {
     ).toBe('Confirmar cierre')
   })
 
+  it('en la vista general antepone la etapa', () => {
+    expect(
+      etiquetaDeTarjeta(
+        { rol: 'organizador', fase: 'cierre' },
+        { etapa: 'cierre', subetapa: 'publicacion' },
+        true,
+      )?.texto,
+    ).toBe('Cierre · Publicación de proyectos')
+  })
+
   it('quien participa ve la etapa, y una archivada no lleva subetapa', () => {
     expect(etiquetaDeTarjeta({ rol: 'participante', fase: 'desarrollo' }, null)?.texto).toBe(
       'Desarrollo',
     )
-    expect(etiquetaDeTarjeta({ rol: 'participante', fase: 'inscripcion' }, null)?.texto).toBe(
+    expect(etiquetaDeTarjeta({ rol: 'participante', fase: 'inscripcion' }, null, true)?.texto).toBe(
       'Inscripción',
     )
     expect(etiquetaDeTarjeta({ rol: 'organizador', fase: 'archivada' }, null)).toBeNull()
-  })
-})
-
-describe('etapas pasadas para quien participa', () => {
-  const p = actividad({ rol: 'participante', fase: 'cierre' })
-
-  it('puede regresar a una etapa que ya pasó', () => {
-    expect(resolverSubetapa(p, 'creacion', 'descripcion', CERRADO)).toEqual({
-      tipo: 'mostrar',
-      etapa: 'creacion',
-      subetapa: 'descripcion',
-    })
-  })
-
-  it('no puede adelantarse a una etapa futura', () => {
-    const enDesarrollo = actividad({ rol: 'participante', fase: 'desarrollo' })
-    expect(resolverSubetapa(enDesarrollo, 'cierre', 'calificaciones', CERRADO).tipo).toBe(
-      'redirigir',
-    )
-  })
-
-  it('quien organiza sigue sin poder abrir etapas pasadas', () => {
-    const o = actividad({ fase: 'cierre' })
-    expect(resolverSubetapa(o, 'creacion', 'descripcion', CERRADO).tipo).toBe('redirigir')
   })
 })

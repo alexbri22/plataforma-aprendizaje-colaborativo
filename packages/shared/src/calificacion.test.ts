@@ -93,21 +93,21 @@ describe('estructuraPorDefecto', () => {
     ])
   })
 
-  it('el proceso tiene los cinco aspectos del concepto y la bitácora después de Responsabilidad', () => {
+  it('el proceso tiene los cinco aspectos del concepto y la bitácora al final', () => {
     const proceso = estructuraPorDefecto().find((c) => c.clave === 'proceso')!
     expect(proceso.aspectos.map((a) => a.clave)).toEqual([
       'definicion_responsabilidades',
       'interdependencia_positiva',
       'responsabilidad_individual_grupal',
-      'bitacora',
       'interaccion',
       'evaluacion_grupo_habilidades_sociales',
+      'bitacora',
     ])
     expect(proceso.aspectos.map((a) => a.peso)).toEqual([17, 17, 17, 17, 16, 16])
     // Los aspectos del catálogo nacen sin instrumento (quien organiza lo
     // elige); la bitácora, con uno manual que quien organiza puntúa.
     const [bitacora, ...catalogo] = [
-      proceso.aspectos[3],
+      proceso.aspectos[5],
       ...proceso.aspectos.filter((a) => a.clave !== 'bitacora'),
     ]
     expect(catalogo.every((a) => a.instrumentos.length === 0)).toBe(true)

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Usuario } from '../cuentas/api'
 import { ACTIVIDADES_PRUEBA } from './actividades.fixtures'
 import { PantallaMisActividades } from './PantallaMisActividades'
+import type { ConsultaActividades } from './consultas'
 import type { Actividad } from './tipos'
 
 vi.mock('../cuentas/api', async () => {
@@ -37,203 +38,162 @@ vi.mock('./actividades.api', () => ({
   obtenerActividades: vi.fn(() => Promise.resolve(actividades)),
 }))
 
-function renderPantalla(rol: 'organizo' | 'participo') {
+function renderPantalla(consulta: ConsultaActividades) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <PantallaMisActividades rol={rol} />
+        <PantallaMisActividades consulta={consulta} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
+const nombres = () =>
+  screen.getAllByRole('heading', { level: 3 }).map((titulo) => titulo.textContent)
+
 describe('PantallaMisActividades', () => {
   beforeEach(() => {
     actividades = [...ACTIVIDADES_PRUEBA]
+    localStorage.clear()
   })
 
-  describe('rol="organizo"', () => {
-    it('muestra en una sola lista las actividades que organizo, sin importar su estado', async () => {
-      renderPantalla('organizo')
-
-      expect(await screen.findByText('Proyecto de ecosistemas')).toBeInTheDocument()
-      expect(screen.getByText('Curso de introducción a bases de datos')).toBeInTheDocument()
-      expect(screen.getByText('Taller de retroalimentación entre pares')).toBeInTheDocument()
-      expect(screen.queryByText('Debate de genética')).not.toBeInTheDocument()
-      expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
-    })
-
-    it('tiene como única acción crear actividad', async () => {
-      renderPantalla('organizo')
-
-      await screen.findByText('Proyecto de ecosistemas')
-      expect(screen.getByRole('link', { name: 'Crear actividad' })).toHaveAttribute(
-        'href',
-        '/actividades/nueva',
-      )
-      expect(screen.queryByRole('link', { name: 'Unirse con clave' })).not.toBeInTheDocument()
-    })
-
-    it('cada tarjeta trae el nombre como título y el objetivo como descripción', async () => {
-      renderPantalla('organizo')
-
-      const titulo = await screen.findByRole('heading', { name: 'Proyecto de ecosistemas' })
-      const tarjeta = titulo.closest('a') as HTMLElement
-      expect(
-        within(tarjeta).getByText(
-          'Investigar y presentar el impacto humano en un ecosistema local.',
-        ),
-      ).toBeInTheDocument()
-      // El estado (antes una píldora sobre el título) se quitó de la tarjeta
-      // a pedido de producto; vuelve en otra forma, todavía por definir.
-      expect(within(tarjeta).queryByText('Inscripción')).not.toBeInTheDocument()
-    })
-
-    it('filtra por estado al tocar su círculo, y vuelve a ver todas al tocarlo de nuevo', async () => {
-      renderPantalla('organizo')
-
-      await screen.findByText('Proyecto de ecosistemas')
-      const circuloDesarrollo = screen.getByRole('button', { name: 'En desarrollo' })
-      await userEvent.click(circuloDesarrollo)
-
-      expect(circuloDesarrollo).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.getByText('Taller de retroalimentación entre pares')).toBeInTheDocument()
-      expect(screen.queryByText('Proyecto de ecosistemas')).not.toBeInTheDocument()
-      expect(screen.queryByText('Curso de introducción a bases de datos')).not.toBeInTheDocument()
-
-      await userEvent.click(circuloDesarrollo)
-
-      expect(circuloDesarrollo).toHaveAttribute('aria-pressed', 'false')
-      expect(screen.getByText('Proyecto de ecosistemas')).toBeInTheDocument()
-      expect(screen.getByText('Curso de introducción a bases de datos')).toBeInTheDocument()
-    })
-
-    it('avisa cuando ninguna actividad tiene el estado elegido', async () => {
-      renderPantalla('organizo')
-
-      await screen.findByText('Proyecto de ecosistemas')
-      await userEvent.click(screen.getByRole('button', { name: 'Cierre' }))
-
-      expect(
-        screen.getByText('Ninguna actividad coincide con tu búsqueda o filtro.'),
-      ).toBeInTheDocument()
-    })
-
-    it('busca por nombre sin distinguir mayúsculas ni acentos', async () => {
-      renderPantalla('organizo')
-
-      await screen.findByText('Proyecto de ecosistemas')
-      await userEvent.type(screen.getByLabelText('Buscar actividades'), 'RETROALIMENTACION')
-
-      expect(screen.getByText('Taller de retroalimentación entre pares')).toBeInTheDocument()
-      expect(screen.queryByText('Proyecto de ecosistemas')).not.toBeInTheDocument()
-    })
-
-    it('busca por clave de ingreso', async () => {
-      renderPantalla('organizo')
-
-      await screen.findByText('Proyecto de ecosistemas')
-      await userEvent.type(screen.getByLabelText('Buscar actividades'), 'eco4h7kp')
-
-      expect(screen.getByText('Proyecto de ecosistemas')).toBeInTheDocument()
-      expect(screen.queryByText('Curso de introducción a bases de datos')).not.toBeInTheDocument()
-    })
-
-    it('ya no busca por el texto del objetivo', async () => {
-      renderPantalla('organizo')
-
-      // "impacto" solo aparece en el objetivo de "Proyecto de ecosistemas"
-      // (ver actividades.fixtures.ts), no en su nombre, clave ni organizador.
-      await screen.findByText('Proyecto de ecosistemas')
-      await userEvent.type(screen.getByLabelText('Buscar actividades'), 'impacto')
-
-      expect(
-        screen.getByText('Ninguna actividad coincide con tu búsqueda o filtro.'),
-      ).toBeInTheDocument()
-    })
-
-    it('combina la búsqueda con el filtro por estado', async () => {
-      renderPantalla('organizo')
-
-      await screen.findByText('Proyecto de ecosistemas')
-      await userEvent.type(screen.getByLabelText('Buscar actividades'), 'proyecto')
-      await userEvent.click(screen.getByRole('button', { name: 'En desarrollo' }))
-
-      expect(
-        screen.getByText('Ninguna actividad coincide con tu búsqueda o filtro.'),
-      ).toBeInTheDocument()
-    })
-
-    it('limpia búsqueda y filtro desde el estado sin resultados', async () => {
-      renderPantalla('organizo')
-
-      await screen.findByText('Proyecto de ecosistemas')
-      await userEvent.type(screen.getByLabelText('Buscar actividades'), 'zzz')
-      const circuloDesarrollo = screen.getByRole('button', { name: 'En desarrollo' })
-      await userEvent.click(circuloDesarrollo)
-      await userEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
-
-      expect(screen.getByLabelText('Buscar actividades')).toHaveValue('')
-      expect(circuloDesarrollo).toHaveAttribute('aria-pressed', 'false')
-      expect(screen.getByText('Proyecto de ecosistemas')).toBeInTheDocument()
-    })
+  it('Actividades muestra todas, de los dos roles, sin las archivadas fuera', async () => {
+    renderPantalla('todas')
+    await screen.findByText('Proyecto de ecosistemas')
+    expect(screen.getByText('Debate de genética')).toBeInTheDocument()
+    expect(screen.getByText('Curso de introducción a bases de datos')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Actividades' })).toBeInTheDocument()
   })
 
-  describe('rol="participo"', () => {
-    it('muestra solo las actividades en las que participo', async () => {
-      renderPantalla('participo')
-
-      expect(await screen.findByText('Debate de genética')).toBeInTheDocument()
-      expect(screen.getByText('Proyecto integrador de biología')).toBeInTheDocument()
-      expect(screen.queryByText('Proyecto de ecosistemas')).not.toBeInTheDocument()
-    })
-
-    it('tiene como única acción unirse con clave', async () => {
-      renderPantalla('participo')
-
-      await screen.findByText('Debate de genética')
-      expect(screen.getByRole('link', { name: 'Unirse con clave' })).toHaveAttribute(
-        'href',
-        '/actividades/unirse',
-      )
-      expect(screen.queryByRole('link', { name: 'Crear actividad' })).not.toBeInTheDocument()
-    })
-
-    it('busca por nombre de quien organiza', async () => {
-      renderPantalla('participo')
-
-      await screen.findByText('Debate de genética')
-      await userEvent.type(screen.getByLabelText('Buscar actividades'), 'sofía ramírez')
-
-      expect(screen.getByText('Proyecto integrador de biología')).toBeInTheDocument()
-      expect(screen.queryByText('Debate de genética')).not.toBeInTheDocument()
-    })
+  it('Creación, Supervisión y Cierre muestran lo que se organiza o co-organiza en esa etapa', async () => {
+    renderPantalla('supervision')
+    await screen.findByText('Taller de retroalimentación entre pares')
+    expect(nombres()).toEqual([
+      'Taller de retroalimentación entre pares',
+      'Diplomado en evaluación educativa',
+    ])
+    expect(screen.getByRole('heading', { level: 1, name: 'Supervisión' })).toBeInTheDocument()
   })
 
-  it('cuando no organiza ninguna actividad, invita a crear la primera', async () => {
-    actividades = ACTIVIDADES_PRUEBA.filter((a) => a.rol === 'participante')
-    renderPantalla('organizo')
+  it('Participación muestra todas en las que participa, en cualquier etapa', async () => {
+    renderPantalla('participacion')
+    await screen.findByText('Debate de genética')
+    expect(nombres()).toEqual(['Debate de genética', 'Proyecto integrador de biología'])
+  })
 
+  it('crear vive en Creación y unirse en Participación', async () => {
+    renderPantalla('creacion')
+    await screen.findByText('Proyecto de ecosistemas')
+    expect(screen.getByRole('link', { name: 'Crear actividad' })).toHaveAttribute(
+      'href',
+      '/actividades/nueva',
+    )
+    expect(screen.queryByRole('link', { name: 'Unirse con clave' })).not.toBeInTheDocument()
+  })
+
+  it('Participación ofrece unirse con una clave', async () => {
+    renderPantalla('participacion')
+    await screen.findByText('Debate de genética')
+    expect(screen.getByRole('link', { name: 'Unirse con clave' })).toHaveAttribute(
+      'href',
+      '/actividades/unirse',
+    )
+  })
+
+  it('cada tarjeta lleva el objetivo y, arriba, la pestaña donde se quedó', async () => {
+    localStorage.setItem('co3.actividad.act-2.subetapa', 'supervision/evaluacion')
+    renderPantalla('supervision')
+    const titulo = await screen.findByRole('heading', {
+      name: 'Taller de retroalimentación entre pares',
+    })
+    const tarjeta = titulo.closest('a') as HTMLElement
+    expect(within(tarjeta).getByText('Evaluación y retroalimentación')).toBeInTheDocument()
+  })
+
+  it('en la vista general la etiqueta antepone la etapa', async () => {
+    renderPantalla('todas')
+    const titulo = await screen.findByRole('heading', {
+      name: 'Taller de retroalimentación entre pares',
+    })
+    const tarjeta = titulo.closest('a') as HTMLElement
     expect(
-      await screen.findByText(
-        'Todavía no organizas ninguna actividad. Crea la primera para empezar.',
-      ),
+      within(tarjeta).getByText('Supervisión · Operación de la planeación'),
     ).toBeInTheDocument()
+  })
+
+  it('Archivadas dice el rol con el que se estuvo en cada una', async () => {
+    actividades = [
+      ...ACTIVIDADES_PRUEBA,
+      { ...ACTIVIDADES_PRUEBA[4], id: 'x9', nombre: 'Feria archivada', fase: 'archivada' },
+    ]
+    renderPantalla('archivadas')
+    const organizo = await screen.findByRole('heading', {
+      name: 'Curso de introducción a bases de datos',
+    })
+    expect(
+      within(organizo.closest('a') as HTMLElement).getByText('Organizador'),
+    ).toBeInTheDocument()
+    const participo = screen.getByRole('heading', { name: 'Feria archivada' })
+    expect(
+      within(participo.closest('a') as HTMLElement).getByText('Participante'),
+    ).toBeInTheDocument()
+  })
+
+  it('agrupa las tarjetas por etapa y pestaña, no al azar', async () => {
+    renderPantalla('todas')
+    await screen.findByText('Proyecto de ecosistemas')
+    const orden = nombres()
+    // Creación primero, luego Supervisión, Cierre y al final las archivadas.
+    expect(orden[0]).toBe('Proyecto de ecosistemas')
+    expect(orden.at(-1)).toBe('Curso de introducción a bases de datos')
+    expect(orden.indexOf('Proyecto integrador de biología')).toBeGreaterThan(
+      orden.indexOf('Debate de genética'),
+    )
+  })
+
+  it('busca por nombre sin distinguir mayúsculas ni acentos, y por clave u organizador', async () => {
+    const usuario = userEvent.setup()
+    renderPantalla('todas')
+    await screen.findByText('Proyecto de ecosistemas')
+
+    const busqueda = screen.getByLabelText('Buscar actividades')
+    await usuario.type(busqueda, 'GENETICA')
+    expect(nombres()).toEqual(['Debate de genética'])
+
+    await usuario.clear(busqueda)
+    await usuario.type(busqueda, 'BDATOS93')
+    expect(nombres()).toEqual(['Curso de introducción a bases de datos'])
+
+    await usuario.clear(busqueda)
+    await usuario.type(busqueda, 'sofía')
+    expect(nombres()).toEqual(['Proyecto integrador de biología'])
+  })
+
+  it('si la búsqueda no encuentra nada, ofrece limpiarla', async () => {
+    const usuario = userEvent.setup()
+    renderPantalla('todas')
+    await screen.findByText('Proyecto de ecosistemas')
+    await usuario.type(screen.getByLabelText('Buscar actividades'), 'nada que coincida')
+    expect(screen.getByText('Ninguna actividad coincide con tu búsqueda.')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }))
+    expect(screen.getByText('Proyecto de ecosistemas')).toBeInTheDocument()
+  })
+
+  it('sin actividades, la vista general invita a crear la primera', async () => {
+    actividades = []
+    renderPantalla('todas')
+    expect(await screen.findByText('Todavía no tienes actividades.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crear actividad' })).toBeInTheDocument()
   })
 
-  it('cuando no participa en ninguna actividad, invita a unirse con una clave', async () => {
+  it('cada consulta vacía lo dice con su propio texto', async () => {
     actividades = ACTIVIDADES_PRUEBA.filter((a) => a.rol !== 'participante')
-    renderPantalla('participo')
-
+    renderPantalla('participacion')
     expect(
-      await screen.findByText(
-        'Todavía no participas en ninguna actividad. Únete con la clave que te compartieron.',
-      ),
+      await screen.findByText('Todavía no participas en ninguna actividad.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Unirse con clave' })).toBeInTheDocument()
   })
 })

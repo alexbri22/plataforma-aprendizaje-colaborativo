@@ -91,7 +91,7 @@ describe('PanelHistorial', () => {
 
     const panel = await screen.findByRole('dialog')
     expect(await within(panel).findByText('Sistema')).toBeInTheDocument()
-    expect(within(panel).getByText('Pasó a la etapa En desarrollo')).toBeInTheDocument()
+    expect(within(panel).getByText('Pasó a la etapa Desarrollo')).toBeInTheDocument()
   })
 
   it('sin eventos todavía, lo dice en vez de una lista vacía', async () => {

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { RitualReconocimiento, type IntegranteEquipo } from './RitualReconocimiento'
@@ -265,5 +265,31 @@ describe('RitualReconocimiento', () => {
     montar()
 
     expect(screen.getByText(/no quién se la dio/i)).toBeInTheDocument()
+  })
+
+  it('para quien organiza, agrupa a los participantes por equipo', () => {
+    render(
+      <RitualReconocimiento
+        companeros={[
+          { id: 'm1', nombre: 'Lucía Torres', equipo: 'Alfa' },
+          { id: 'm2', nombre: 'Mateo Rivas', equipo: 'Beta' },
+          { id: 'm3', nombre: 'Sofía Peña', equipo: 'Alfa' },
+        ]}
+        presupuesto={null}
+        fechaLimite={new Date(2026, 4, 20)}
+        onGuardar={vi.fn()}
+      />,
+    )
+
+    const alfa = screen.getByRole('heading', { name: 'Alfa' }).closest('section') as HTMLElement
+    expect(within(alfa).getByText('Lucía Torres')).toBeInTheDocument()
+    expect(within(alfa).getByText('Sofía Peña')).toBeInTheDocument()
+    expect(within(alfa).queryByText('Mateo Rivas')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Beta' })).toBeInTheDocument()
+  })
+
+  it('para quien participa, su equipo va sin título', () => {
+    montar()
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
   })
 })

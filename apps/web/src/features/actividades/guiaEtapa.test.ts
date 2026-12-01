@@ -75,13 +75,13 @@ describe('guiaEtapa', () => {
     expect(guia.nota).toMatch(/se archiva sola/)
   })
 
-  it('en desarrollo, quien organiza revisa la planeación y ajusta equipos y planeación desde Supervisión', () => {
+  it('en desarrollo, quien organiza revisa a los equipos y regresa a Creación para ajustar', () => {
     const guia = guiaEtapa(actividad({ fase: 'desarrollo' }))!
-    expect(guia.principal.donde).toBe('Supervisión › De equipos')
+    expect(guia.principal.donde).toBe('Supervisión › Equipos')
     expect(guia.tambien.map((p) => p.donde)).toEqual([
-      'Supervisión › De la planeación',
-      'Supervisión › De equipos › Ajustar equipos',
-      'Supervisión › De la planeación › Ajustar planeación',
+      'Supervisión › Operación de la planeación',
+      'Creación › Creación de equipos',
+      'Creación › Planeación',
     ])
   })
 

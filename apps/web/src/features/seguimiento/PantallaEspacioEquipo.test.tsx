@@ -156,8 +156,8 @@ describe('PantallaEspacioEquipo', () => {
 
     expect(await screen.findByText('Entregar el reporte final')).toBeInTheDocument()
     expect(screen.getByText('Club de robótica')).toBeInTheDocument()
-    // Su equipo es un bloque con título en la barra lateral.
-    expect(screen.getByText('Mi equipo: Alfa')).toBeInTheDocument()
+    // En su propio equipo, Proyecto es una pestaña con menú que dice la sección abierta.
+    expect(screen.getByRole('button', { name: 'Proyecto: Metas' })).toBeInTheDocument()
 
     // El formulario está cerrado de entrada: se abre con su botón.
     await usuario.click(screen.getByRole('button', { name: 'Agregar meta' }))

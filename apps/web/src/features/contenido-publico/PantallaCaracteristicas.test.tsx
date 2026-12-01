@@ -58,11 +58,11 @@ describe('PantallaCaracteristicas', () => {
 
     expect(await screen.findByRole('link', { name: 'Ir a Organizo' })).toHaveAttribute(
       'href',
-      '/actividades/organizo',
+      '/actividades/en-creacion',
     )
     expect(screen.getByRole('link', { name: 'Ir a Participo' })).toHaveAttribute(
       'href',
-      '/actividades/participo',
+      '/actividades/en-participacion',
     )
     expect(screen.queryByRole('link', { name: 'Crear cuenta' })).not.toBeInTheDocument()
   })

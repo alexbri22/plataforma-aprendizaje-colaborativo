@@ -160,7 +160,8 @@ function PanelRaiz({
     if (evento.key !== 'Tab' || !panel.current) return
 
     const enfocables = Array.from(panel.current.querySelectorAll<HTMLElement>(ENFOCABLES)).filter(
-      (elemento) => elemento.offsetParent !== null,
+      // Sin lo que está oculto: el contenido principal mientras se ve una vista.
+      (elemento) => !elemento.closest('[hidden]'),
     )
     if (enfocables.length === 0) {
       evento.preventDefault()

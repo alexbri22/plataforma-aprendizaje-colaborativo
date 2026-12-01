@@ -159,4 +159,37 @@ describe('PantallaUnirseConClave', () => {
     expect(screen.getByText('Proyecto de ecosistemas')).toBeInTheDocument()
     expect(navigateMock).not.toHaveBeenCalled()
   })
+
+  it('si ya está en la actividad, lo dice y ofrece abrirla', async () => {
+    vi.mocked(buscarActividadPorClave).mockRejectedValueOnce(
+      new ErrorActividad('Ya estás en esta actividad.', undefined, 'act-7'),
+    )
+
+    renderPantalla()
+
+    await userEvent.type(screen.getByLabelText('Clave de ingreso'), 'ECO4H7KP')
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    expect(await screen.findByText('Ya estás en esta actividad.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Abrir la actividad' })).toHaveAttribute(
+      'href',
+      '/actividades/act-7',
+    )
+  })
+
+  it('si la inscripción ya cerró, lo dice sin ofrecer abrirla', async () => {
+    vi.mocked(buscarActividadPorClave).mockRejectedValueOnce(
+      new ErrorActividad(
+        'La inscripción a esta actividad ya cerró. Pide a quien la organiza que te agregue.',
+      ),
+    )
+
+    renderPantalla()
+
+    await userEvent.type(screen.getByLabelText('Clave de ingreso'), 'ECO4H7KP')
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    expect(await screen.findByText(/La inscripción a esta actividad ya cerró/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Abrir la actividad' })).not.toBeInTheDocument()
+  })
 })

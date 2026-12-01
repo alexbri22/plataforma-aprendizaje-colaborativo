@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderConProveedores } from '../../pruebas/conProveedores'
 import type { Usuario } from '../cuentas'
 import { marcarPistaVista, obtenerPistasVistas } from './ayuda.api'
-import { Bienvenida } from './Bienvenida'
+import { GuiaInicio } from './GuiaInicio'
+import { reiniciarGuiaDeSesion } from './useGuiaInicio'
 import { BotonAyuda } from './BotonAyuda'
 
 // Mismo mock que AppShell.test.tsx: usePistas solo consulta con sesión.
@@ -29,7 +30,7 @@ describe('BotonAyuda', () => {
   })
 
   it('la primera vez se abre sola y "Entendido" la marca como vista', async () => {
-    vi.mocked(obtenerPistasVistas).mockResolvedValueOnce(['bienvenida'])
+    vi.mocked(obtenerPistasVistas).mockResolvedValueOnce(['guia-inicio'])
     const usuario = userEvent.setup()
     renderConProveedores(<BotonAyuda idPista="equipos" organiza enPausa={false} />)
 
@@ -43,7 +44,7 @@ describe('BotonAyuda', () => {
   })
 
   it('ya vista, solo se abre al hacer clic, con el texto de quien participa', async () => {
-    vi.mocked(obtenerPistasVistas).mockResolvedValueOnce(['bienvenida', 'equipos'])
+    vi.mocked(obtenerPistasVistas).mockResolvedValueOnce(['guia-inicio', 'equipos'])
     const usuario = userEvent.setup()
     renderConProveedores(<BotonAyuda idPista="equipos" organiza={false} enPausa={false} />)
 
@@ -55,7 +56,7 @@ describe('BotonAyuda', () => {
     expect(marcarPistaVista).not.toHaveBeenCalled()
   })
 
-  it('no se abre sola mientras la bienvenida está pendiente', async () => {
+  it('no se abre sola mientras la guía de inicio está abierta', async () => {
     vi.mocked(obtenerPistasVistas).mockResolvedValueOnce([])
     renderConProveedores(<BotonAyuda idPista="equipos" organiza enPausa />)
 
@@ -64,33 +65,75 @@ describe('BotonAyuda', () => {
   })
 })
 
-describe('Bienvenida', () => {
+describe('GuiaInicio', () => {
+  beforeEach(() => {
+    vi.mocked(marcarPistaVista).mockClear()
+    reiniciarGuiaDeSesion()
+  })
+
   function montar() {
     return renderConProveedores(
       <Routes>
-        <Route path="/" element={<Bienvenida />} />
-        <Route path="/actividades/nueva" element={<p>Crear actividad</p>} />
+        <Route path="/" element={<GuiaInicio />} />
+        <Route path="/actividades/nueva" element={<p>Pantalla de crear</p>} />
       </Routes>,
     )
   }
 
-  it('elegir Organizar pasa al último paso y lleva ahí al terminar', async () => {
+  it('tiene tres pasos: el texto de bienvenida, qué quieres hacer hoy y dónde está la ayuda', async () => {
+    vi.mocked(obtenerPistasVistas).mockResolvedValueOnce([])
+    const usuario = userEvent.setup()
+    montar()
+
+    expect(await screen.findByRole('dialog', { name: 'Bienvenido a Co3' })).toHaveTextContent(
+      /El trabajo en Co3 gira alrededor de las actividades colaborativas/,
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('dialog', { name: '¿Qué quieres hacer hoy?' })).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Decido después' }))
+    expect(screen.getByRole('dialog', { name: 'Si tienes dudas' })).toHaveTextContent(
+      /en la Descripción de cada actividad/,
+    )
+  })
+
+  it('elegir crear pasa al último paso y lleva ahí al terminar', async () => {
     vi.mocked(obtenerPistasVistas).mockResolvedValueOnce([])
     const usuario = userEvent.setup()
     montar()
 
     await usuario.click(await screen.findByRole('button', { name: 'Siguiente' }))
-    await usuario.click(screen.getByRole('button', { name: /Organizar/ }))
+    await usuario.click(screen.getByRole('button', { name: /Crear una actividad/ }))
 
     expect(screen.getByText('Paso 3 de 3')).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Crear mi actividad' }))
 
-    expect(await screen.findByText('Crear actividad')).toBeInTheDocument()
-    expect(vi.mocked(marcarPistaVista).mock.calls.at(-1)?.[0]).toBe('bienvenida')
+    expect(await screen.findByText('Pantalla de crear')).toBeInTheDocument()
+    // Sin "No volver a mostrar", solo se cierra por esta sesión.
+    expect(marcarPistaVista).not.toHaveBeenCalled()
   })
 
-  it('no aparece si ya se vio', async () => {
-    vi.mocked(obtenerPistasVistas).mockResolvedValueOnce(['bienvenida'])
+  it('"Saltar" la cierra por esta sesión; "No volver a mostrar" la marca en el servidor', async () => {
+    vi.mocked(obtenerPistasVistas).mockResolvedValue([])
+    const usuario = userEvent.setup()
+    const { unmount } = montar()
+
+    await usuario.click(await screen.findByRole('button', { name: 'Saltar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(marcarPistaVista).not.toHaveBeenCalled()
+    unmount()
+
+    // En la siguiente sesión vuelve a salir.
+    reiniciarGuiaDeSesion()
+    montar()
+    await usuario.click(await screen.findByRole('checkbox', { name: 'No volver a mostrar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Saltar' }))
+    await waitFor(() =>
+      expect(vi.mocked(marcarPistaVista).mock.calls.at(-1)?.[0]).toBe('guia-inicio'),
+    )
+  })
+
+  it('no aparece si se marcó "No volver a mostrar"', async () => {
+    vi.mocked(obtenerPistasVistas).mockResolvedValueOnce(['guia-inicio'])
     montar()
 
     await waitFor(() => expect(obtenerPistasVistas).toHaveBeenCalled())
