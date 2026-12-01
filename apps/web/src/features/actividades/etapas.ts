@@ -96,7 +96,12 @@ export function subetapasDe(
   etapa: EtapaActividad,
   { ritualAbierto }: OpcionesEtapa,
 ): DefSubetapa[] {
+  // Una función que quien organiza no habilitó no se muestra atenuada: no
+  // existe en la interfaz (nucleo §4.3). Solo se atenúa lo que todavía no
+  // llega, como Otorgar reconocimientos antes de que abra el cierre.
   const calificacion = actividad.configuracion?.calificacion === 'habilitada'
+  const reconocimientos =
+    (actividad.configuracion?.insignias ?? 'deshabilitado') !== 'deshabilitado'
 
   if (organizaActividad(actividad)) {
     if (etapa === 'creacion') {
@@ -116,8 +121,10 @@ export function subetapasDe(
     }
     return [
       sub('confirmar', 'Confirmar cierre'),
-      sub('reconocimientos', 'Otorgar reconocimientos', ritualAbierto),
-      sub('calificaciones', 'Calificaciones', calificacion),
+      ...(reconocimientos
+        ? [sub('reconocimientos', 'Otorgar reconocimientos', ritualAbierto)]
+        : []),
+      ...(calificacion ? [sub('calificaciones', 'Calificaciones')] : []),
       sub('publicacion', 'Publicación de proyectos'),
     ]
   }
@@ -143,8 +150,10 @@ export function subetapasDe(
   }
   return [
     // Otorgar reconocimientos solo existe mientras el ritual está abierto.
-    ...(ritualAbierto ? [sub('reconocimientos', 'Otorgar reconocimientos')] : []),
-    sub('calificaciones', 'Calificaciones', calificacion),
+    ...(ritualAbierto && reconocimientos
+      ? [sub('reconocimientos', 'Otorgar reconocimientos')]
+      : []),
+    ...(calificacion ? [sub('calificaciones', 'Calificaciones')] : []),
     sub('publicacion', 'Publicación de proyectos'),
   ]
 }

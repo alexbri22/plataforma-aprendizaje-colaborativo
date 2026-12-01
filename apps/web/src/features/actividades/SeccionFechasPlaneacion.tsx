@@ -181,15 +181,21 @@ export function SeccionFechasPlaneacion({
     }
   }
 
-  function campoFecha(campo: CampoFecha, tipo: 'date' | 'number') {
-    const bloqueado = puedeAjustarFechas ? motivoCampoFechaBloqueado(campo, fase) : null
+  const bloqueoDe = (campo: CampoFecha) =>
+    puedeAjustarFechas ? motivoCampoFechaBloqueado(campo, fase) : null
+
+  // Inicio y término van lado a lado: su ayuda y su motivo de bloqueo van
+  // debajo del par y no encima de cada uno, para que los dos campos queden a
+  // la misma altura.
+  function campoFecha(campo: CampoFecha, tipo: 'date' | 'number', enPar = false) {
+    const bloqueado = bloqueoDe(campo)
     const texto = TEXTO_FECHAS[campo]
     return (
       <div className={styles.campo}>
         <Input
           id={campo}
           label={texto.label}
-          ayuda={bloqueado ?? texto.ayuda}
+          ayuda={enPar ? undefined : (bloqueado ?? texto.ayuda)}
           type={tipo}
           min={tipo === 'number' ? 1 : undefined}
           value={valorDe(campo)}
@@ -211,11 +217,17 @@ export function SeccionFechasPlaneacion({
         </h2>
         <Card className={styles.tarjeta}>
           <div className={styles.par}>
-            {campoFecha('fechaInicio', 'date')}
-            {campoFecha('fechaTermino', 'date')}
+            {campoFecha('fechaInicio', 'date', true)}
+            {campoFecha('fechaTermino', 'date', true)}
           </div>
           <p className={styles.ayudaPar}>
             Las entregas y revisiones se reparten entre estas dos fechas.
+            {bloqueoDe('fechaInicio')
+              ? ` El inicio ya no se mueve: ${bloqueoDe('fechaInicio')?.toLowerCase()}`
+              : ''}
+            {bloqueoDe('fechaTermino')
+              ? ` El término ya no se mueve: ${bloqueoDe('fechaTermino')?.toLowerCase()}`
+              : ''}
           </p>
           {sinRecalcular.length > 0 ? (
             <AvisoAdvertencia
