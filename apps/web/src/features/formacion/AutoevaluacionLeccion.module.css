@@ -1,0 +1,174 @@
+/* Responder una autoevaluación (incremento 7). Calmado, como el resto del
+   visor; Confirmed Green al aprobar (DESIGN.md, "Course progress"). */
+.autoevaluacion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.titulo {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nota {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.aprobadaAntes {
+  margin: 0;
+  color: var(--color-success-ink);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.preguntas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pregunta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.enunciado {
+  padding: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+}
+
+.opciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.opcion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  cursor: pointer;
+}
+
+.opcion:has(input:checked) {
+  border-color: var(--color-primary);
+}
+
+.opcion input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--color-primary);
+}
+
+.opcion input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.pregunta:disabled .opcion {
+  cursor: default;
+}
+
+.opcionCorrecta {
+  border-color: var(--color-success);
+  background: var(--color-success-subtle);
+}
+
+.marcaCorrecta {
+  margin-left: auto;
+  color: var(--color-success-ink);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.acierto,
+.fallo,
+.resultado,
+.resultadoAprobado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.acierto p,
+.fallo p,
+.resultado p,
+.resultadoAprobado p {
+  margin: 0;
+}
+
+.acierto {
+  border: 1px solid var(--color-success);
+  background: var(--color-success-subtle);
+  color: var(--color-success-ink);
+}
+
+.fallo {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.resultado {
+  gap: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.resultadoAprobado {
+  gap: var(--space-3);
+  border: 1px solid var(--color-success);
+  background: var(--color-success-subtle);
+  color: var(--color-success-ink);
+}
+
+.veredicto {
+  font-weight: var(--font-weight-semibold);
+}

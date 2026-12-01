@@ -13,6 +13,7 @@ export { PantallaRuta } from './PantallaRuta'
 export { PantallaRutasAprendizaje } from './PantallaRutasAprendizaje'
 export { PantallaPlantillas } from './PantallaPlantillas'
 export { PantallaMisDiplomas } from './PantallaMisDiplomas'
+export { PantallaFormacionActividad } from './PantallaFormacionActividad'
 export { PantallaConstancia } from './PantallaConstancia'
 // Los editores de recursos y cursos: los usan el panel (modo admin) y quien
 // propone (modo autor), con las mismas piezas (nota del incremento 6).

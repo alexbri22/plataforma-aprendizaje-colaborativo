@@ -454,17 +454,17 @@ El panel es una superficie de trabajo densa y sobria, del mismo tipo que el rest
 
 Todos los endpoints exigen sesión de administrador, verificada en el servidor antes de ejecutar cualquier lógica. Los de cuentas y umbrales los expone el módulo dueño para que el panel no escriba sobre sus tablas.
 
-| Método | Ruta                                | Propósito                                                     | Estado                  |
-| ------ | ----------------------------------- | ------------------------------------------------------------- | ----------------------- |
-| GET    | /admin/usuarios                     | Lista de cuentas con su estado.                               | Implementado            |
-| POST   | /admin/usuarios/:id/contrasena      | Restablece la contraseña y cierra sesiones.                   | Implementado            |
-| PATCH  | /admin/usuarios/:id                 | Activa o desactiva la cuenta; al desactivar elimina sesiones. | Especificado, pendiente |
-| GET    | /admin/revisiones-contenido         | Cola de revisión.                                             | Especificado en 9.3     |
-| POST   | /admin/versiones-curso/:id/decision | Registra la decisión editorial con motivo.                    | Especificado en 9.3     |
-| POST   | /admin/recursos                     | Alta de recurso publicado por el administrador.               | Nuevo, propuesto        |
-| PATCH  | /admin/recursos/:id                 | Editar, reordenar o retirar un recurso.                       | Nuevo, propuesto        |
-| GET    | /admin/umbrales-insignias           | Lee requisitos y escala vigentes.                             | Nuevo, propuesto        |
-| PUT    | /admin/umbrales-insignias           | Reemplaza los parámetros tras validar la escala.              | Nuevo, propuesto        |
+| Método | Ruta                                | Propósito                                                     | Estado                      |
+| ------ | ----------------------------------- | ------------------------------------------------------------- | --------------------------- |
+| GET    | /admin/usuarios                     | Lista de cuentas con su estado.                               | Implementado                |
+| POST   | /admin/usuarios/:id/contrasena      | Restablece la contraseña y cierra sesiones.                   | Implementado                |
+| PATCH  | /admin/usuarios/:id                 | Activa o desactiva la cuenta; al desactivar elimina sesiones. | Implementado (incremento 7) |
+| GET    | /admin/revisiones-contenido         | Cola de revisión.                                             | Especificado en 9.3         |
+| POST   | /admin/versiones-curso/:id/decision | Registra la decisión editorial con motivo.                    | Especificado en 9.3         |
+| POST   | /admin/recursos                     | Alta de recurso publicado por el administrador.               | Nuevo, propuesto            |
+| PATCH  | /admin/recursos/:id                 | Editar, reordenar o retirar un recurso.                       | Nuevo, propuesto            |
+| GET    | /admin/umbrales-insignias           | Lee requisitos y escala vigentes.                             | Nuevo, propuesto            |
+| PUT    | /admin/umbrales-insignias           | Reemplaza los parámetros tras validar la escala.              | Nuevo, propuesto            |
 
 ### 12.7 Requisitos funcionales y pruebas
 
@@ -661,7 +661,7 @@ Progreso del alumno: inscripción, lecciones completadas, reflexión privada, "C
 
 ### Modelo implementado
 
-`inscripciones_curso`, `progreso_leccion`, `reflexiones_formativas` y `recursos_guardados`. El detalle está en el documento general, §4.4 y §5.5.
+`inscripciones_curso`, `progreso_leccion`, `reflexiones_formativas`, `resultados_autoevaluacion` (incremento 7) y `recursos_guardados`. El detalle está en el documento general, §4.4 y §5.5.
 
 ### API implementada (con sesión)
 
@@ -949,3 +949,89 @@ Las tres entradas de "Aprende colaborando" que estaban en el mapa sin pantalla. 
 ### Pendiente
 
 - Orden del submenú y nombre "diploma" o "constancia": por acordarse.
+
+## Nota de implementación: incremento 7 (25 de noviembre de 2026)
+
+Tres partes: la lección de autoevaluación, activar o desactivar cuentas desde el panel (ADM-02) y la formación de una actividad (INT-01, B6).
+
+### Decisiones
+
+- **Autoevaluación**, un tipo de lección nuevo: preguntas de opción múltiple (de 1 a 10, cada una con 2 a 5 opciones y exactamente una correcta) con retroalimentación por opción, para que equivocarse enseñe algo. Se aprueba con un mínimo de aciertos que define quien hace el curso (de 50 a 100 %, 70 por omisión). Intentos ilimitados.
+- **La calificación es del servidor.** La lección pública trae las preguntas sin la opción correcta ni la retroalimentación; al enviar, cada pregunta dice si se acertó y la retroalimentación de lo elegido. La opción correcta solo se revela al aprobar, para que reintentar no sea adivinar por descarte.
+- **Aprobar completa la lección**; una autoevaluación no se marca a mano (el API lo rechaza). Si es obligatoria, el curso no termina ni da constancia sin aprobarla. Marcar y aprobar terminan el curso por el mismo camino (`cerrarAvance` en `progreso.service.ts`).
+- **El resultado es privado**, como la reflexión: intentos, mejor porcentaje y si aprobó. Un intento peor después de aprobar no quita la aprobación.
+- **No se exige** una autoevaluación para publicar un curso: es opcional por curso, y los cursos y constancias existentes no cambian. Para publicarla hacen falta título, duración y preguntas; las instrucciones son opcionales.
+- **Editor:** el mismo para el panel y la autoría. La vista previa de revisión muestra las preguntas con su respuesta correcta y la retroalimentación.
+- **Cuentas (ADM-02):** `PATCH /api/admin/usuarios/:id` con `{ estadoCuenta }`. Desactivar cierra las sesiones en la misma transacción y no borra nada. Nadie cambia el estado de su propia cuenta. Se bloquean las dos filas (quien actúa y la cuenta afectada, en orden de id) y, con ellas bloqueadas, se comprueba que quien actúa siga siendo un administrador activo: dos administradores que se desactivan a la vez no dejan la plataforma sin administradores. El inicio de sesión y cada petición ya rechazaban una cuenta desactivada.
+
+- **Formación de una actividad (INT-01):** quien organiza, o un co-organizador con `configurar_actividad`, asigna cursos publicados a **todo el grupo** (hasta 5) o a **una persona** (hasta 5 más por persona), como **requeridos** (se espera que los terminen) o **sugeridos**. La acción nueva `configurar_formacion` vive en la tabla única de capacidades de Actividades, en todas las fases salvo archivada. **No bloquea nada** de la actividad: ni etapas ni calificación.
+  - Quien participa ve en `/actividades/:id/formacion` los cursos del grupo y los suyos ("Para ti"), con su propio estado (sin empezar, en curso, terminado); nunca los asignados a otra persona.
+  - Quien organiza ve, por curso, quién lo terminó y cuándo. Nada más: ni avance dentro del curso, ni respuestas, ni reflexiones. A quien participa se le dice en pantalla.
+  - Fronteras: la tabla es de Formación (`services/formacion/actividad.service.ts`); de Actividades solo se usan `exigirAccion`, `autorizarAccion` y `listarParticipantes`. Todas las escrituras de una actividad se forman detrás de un candado consultivo por actividad, para que dos asignaciones a la vez no repitan un curso ni pasen el límite (su prueba falla sin él).
+  - Un curso que ya es del grupo no se asigna a una persona; asignarlo al grupo absorbe las asignaciones individuales de ese curso. Quitar una asignación no borra el progreso de nadie. Un curso retirado queda como "Ya no disponible".
+  - Sin versiones de curso (VER-01 está fuera), la referencia es al curso y no a una versión concreta.
+  - En la barra de la actividad, "Formación" va en Creación para quien organiza y en Desarrollo para quien participa.
+
+### Modelo
+
+- `tipo_leccion` agrega `autoevaluacion`; `lecciones_curso.cuestionario` (JSONB, anulable) guarda el cuestionario completo.
+- `resultados_autoevaluacion` (id_inscripcion, id_leccion, intentos, mejor_porcentaje, aprobada, fecha_aprobacion, fecha_ultimo), privado y con borrado en cascada desde la inscripción y la lección.
+- `cursos_de_actividad` (id_asignacion, id_actividad, id_curso, id_membresia nulo para el grupo, requerido, fecha_asignacion), con borrado en cascada desde la actividad, el curso y la membresía.
+
+### API
+
+| Método | Ruta                                                | Qué hace                                                               |
+| ------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| POST   | /api/cursos/:id/lecciones/:idLeccion/autoevaluacion | Con sesión: califica un intento `{ respuestas }` (índice por pregunta) |
+| PATCH  | /api/admin/usuarios/:id                             | Administrador: `{ estadoCuenta: 'activa' \| 'desactivada' }`           |
+| GET    | /api/actividades/:id/formacion                      | Miembro: la formación de la actividad tal como la ve quien consulta    |
+| POST   | /api/actividades/:id/formacion                      | `configurar_formacion`: `{ idCurso, requerido, idMembresia? }`         |
+| PATCH  | /api/actividades/:id/formacion/:idAsignacion        | `configurar_formacion`: `{ requerido }`                                |
+| DELETE | /api/actividades/:id/formacion/:idAsignacion        | `configurar_formacion`: quita la asignación                            |
+
+### Pendiente
+
+- Lecciones con objetivo, desarrollo, recursos de apoyo y actividad de aprendizaje (observaciones del 12 de noviembre).
+
+## Nota de implementación: listas por páginas y popups que llevan al error (30 de noviembre de 2026)
+
+### Decisiones
+
+- **Por páginas desde la API** las listas que crecen sin límite. Mismo contrato que Recursos y Cursos: `?pagina&porPagina` (20 por omisión, 50 como máximo), respuesta `{ …, paginacion: { pagina, porPagina, total, totalPaginas } }`, y una página posterior a la última vuelve vacía con el total. Las que se agregaron:
+  - Cuentas (`GET /api/admin/usuarios`), con búsqueda `?q` por nombre, apellidos o correo (cada palabra debe aparecer en alguno) y filtro `?estado`. La página, la búsqueda y el estado viven en la URL.
+  - Solicitudes de cambio de nombre (`GET /api/admin/solicitudes-nombre`), de 5 en 5 en la tarjeta de arriba de Cuentas.
+  - Cola de revisión (`GET /api/admin/revisiones`). Se ordenan las dos tablas con pocas columnas y solo se buscan los nombres de autor de la página pedida.
+- **Por páginas en la pantalla** (`usePaginaLocal`, sobre `rebanar`) las listas que otras partes necesitan completas o que la API ya acota: Mi formación (en curso y terminados, de 9 en 9), Mis diplomas, Mis propuestas, Rutas de aprendizaje, y en la formación de una actividad los cursos "Para una persona" y la lista de quién terminó cada curso. `/me/formacion` sigue trayendo todo porque Rutas calcula el avance con ella.
+- "Otras rutas" en Recursos muestra hasta cuatro y enlaza a Rutas de aprendizaje. El modal "Asignar un curso" ahora tiene páginas.
+- **Popups:** `useLlevarAlPrimerError` (en `components/ui`) lleva la vista al primer campo en rojo (`aria-invalid`) o aviso (`role="alert"`) dentro del formulario y le pone el foco. Corre después de pintar, en cada intento fallido. Se usa en Escribir/Editar lección (con las preguntas de la autoevaluación), Asignar un curso, Restablecer contraseña, Rechazar solicitud, Activar o desactivar cuenta y en la decisión de una revisión.
+
+### Archivos de Cuentas que se tocaron (avisar a Alejandro)
+
+`services/cuentas/admin.service.ts`, `services/cuentas/solicitudesNombre.service.ts`, `services/cuentas/validacion.ts`, `routes/admin.ts`, `features/administracion/SolicitudesNombre.tsx` y `features/administracion/api.ts`.
+
+### Pendiente
+
+- Buscador en Admin → Cursos y Rutas (Recursos ya lo admite en la API, pero la pantalla no lo usa).
+- Revisar en el navegador el lado del administrador (no hay cuenta de admin local).
+
+## Nota de implementación: la formación se encuentra desde la actividad (1 de diciembre de 2026)
+
+Sale de un recorrido en el navegador con cuatro perfiles (organiza, coorganiza, participa y una cuenta nueva que se une con clave). Lo básico funcionaba; el problema era encontrarlo.
+
+### Decisiones
+
+- **"Formación" fuera de las etapas.** En el menú de la actividad es una entrada fija bajo el nombre, para todos los roles y en todas las etapas (`seccionFormacion` en `construirNavActividad.ts`). Antes, para quien participa, vivía en _Desarrollo_ y quien se acababa de unir no veía su curso requerido; para quien organiza, en _Creación_, que queda plegada al avanzar. Para quien participa lleva un punto de notificación (ver abajo).
+- **Aviso en "Datos de la actividad"** (`AvisoFormacionActividad`, que Actividades solo inserta). A quien participa le dice cuántos cursos requeridos le faltan y que puede empezar ya. A quien organiza sin cursos asignados, que puede asignarlos. Si no hay nada que decir, no ocupa lugar.
+- **El curso recuerda de qué actividad viene.** Los enlaces de la formación de una actividad llevan `?actividad=<id>`, que la ficha y las lecciones conservan (`origenActividad.ts`). La ficha regresa a "Formación de «actividad»" y dice si el curso es requerido o sugerido ahí. Al terminar, el aviso ofrece "Volver a la actividad". Sin sesión, sin membresía o sin el parámetro, todo se ve como antes. Va en la dirección y no en el estado de la navegación para que sobreviva a recargar.
+- **Mi formación: "Te los pidieron en tus actividades".** `GET /api/me/formacion/actividades` devuelve los cursos del grupo y los propios de cada actividad no archivada donde la persona participa, primero los requeridos, con su estado. La sección muestra los que faltan terminar; los terminados ya están en _Cursos_. Para las membresías se usa `listarMembresiasParaFormacion` de Actividades.
+- **Ajustes:** "Quitar" pide confirmación. El modal de asignar muestra el área y el nivel, y tiene "Ver curso ↗" en otra pestaña. En la lista de quién terminó, un curso terminado antes de asignarse dice "(antes de asignarlo)".
+
+- **El punto de "Formación" es una notificación** (decisión de Carlos). Se enciende cuando a quien participa le asignan un curso nuevo, requerido o sugerido, para el grupo o solo para él, y se apaga al entrar a "Formación" de esa actividad. Cambiar un curso entre requerido y sugerido no cuenta como nuevo; quitarlo y volver a asignarlo sí. La tabla `vistas_formacion_actividad` (de Formación, una fila por membresía) guarda la última vista; `GET …/formacion` devuelve `sinVer` y `nuevo` por curso, y `PUT …/formacion/vista` la marca (con dos a la vez se queda la fecha más reciente). En la pantalla, los cursos nuevos llevan "Nuevo" durante esa visita. Quien organiza no tiene punto. El aviso de "Datos de la actividad" sigue siendo de pendientes: se va al terminar los requeridos.
+
+### Archivos de Actividades que se tocaron (avisar a Alejandro)
+
+`construirNavActividad.ts` (y su prueba), `useNavActividad.ts`, `AppShell.tsx` (el punto de aviso en un ítem del nivel), `PantallaResumenActividad.tsx` (inserta el aviso, y su prueba simula la llamada) y `actividades.service.ts` (`listarMembresiasParaFormacion`).
+
+### Pendiente
+
+- Asignar un curso a un equipo completo.

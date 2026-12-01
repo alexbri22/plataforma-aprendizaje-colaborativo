@@ -230,6 +230,15 @@
   outline-offset: 2px;
 }
 
+/* Si el servidor no confirma el cierre, se dice aquí y se puede reintentar. */
+.errorSalir {
+  margin: 0;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+  color: var(--color-danger);
+}
+
 .columna {
   display: flex;
   flex-direction: column;
@@ -514,6 +523,13 @@ a.nivelItem:hover {
  * Apothecary Amber: es un aviso, no un reconocimiento. El texto que lo explica
  * va oculto a la vista y lo lee el lector de pantalla. No se llama .marca:
  * esa es la del logo, y compartir el nombre lo encogía a este punto. */
+/* Un ítem del nivel con un pendiente: el punto va al final de la línea. */
+.nivelItemConAviso {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .marcaAviso {
   flex: none;
   width: 0.5rem;

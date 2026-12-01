@@ -284,6 +284,8 @@ model Actividad {
   equipos          Equipo[]
   componentes      ComponenteCalificacion[]
   eventosHistorial Historial[]
+  // Formación de la actividad (INT-01, incremento 7 de Formación).
+  cursosAsignados  CursoDeActividad[]
 
   @@map("actividades")
 }
@@ -303,17 +305,21 @@ model Membresia {
   usuario   Usuario                         @relation(fields: [idUsuario], references: [idUsuario], onDelete: Cascade)
   permisos  PermisoCoorganizadorMembresia[]
 
-  insigniasOtorgadas    InsigniaOtorgada[]      @relation("otorgante")
-  insigniasRecibidas    InsigniaOtorgada[]      @relation("receptor")
+  insigniasOtorgadas    InsigniaOtorgada[]       @relation("otorgante")
+  insigniasRecibidas    InsigniaOtorgada[]       @relation("receptor")
   integranteEquipo      IntegranteEquipo?
   elementosDeEquipo     ElementoEspacioEquipo[]
   entradasBitacora      Bitacora[]
   respuestasInstrumento RespuestaInstrumento[]
   entregasInstrumento   EntregaInstrumento[]
-  puntajesRecibidos     PuntajeCapturado[]      @relation("puntajeRecibido")
-  puntajesCapturados    PuntajeCapturado[]      @relation("puntajeCapturado")
+  puntajesRecibidos     PuntajeCapturado[]       @relation("puntajeRecibido")
+  puntajesCapturados    PuntajeCapturado[]       @relation("puntajeCapturado")
   publicaciones         PublicacionProyecto[]
   comentarios           Comentario[]
+  // Cursos asignados solo a esta persona (INT-01).
+  cursosAsignados       CursoDeActividad[]
+  // Cuándo vio por última vez la formación de la actividad (INT-01).
+  vistaFormacion        VistaFormacionActividad?
 
   @@unique([idActividad, idUsuario])
   @@map("membresias")
@@ -746,6 +752,8 @@ enum TipoLeccion {
   lectura
   practica
   reflexion
+  // Incremento 7: un cuestionario que hay que aprobar.
+  autoevaluacion
 
   @@map("tipo_leccion")
 }
@@ -783,6 +791,7 @@ model Curso {
   lecciones     LeccionCurso[]
   inscripciones InscripcionCurso[]
   rutas         CursoRuta[]
+  actividades   CursoDeActividad[]
 
   @@index([estatus, orden])
   @@index([idUsuarioAutor, origen])
@@ -797,20 +806,26 @@ model Curso {
 // La unicidad (curso, orden) obliga a reordenar en dos pasos dentro de una
 // transacción (ver reordenarLecciones en cursos.service.ts).
 model LeccionCurso {
-  idLeccion   String      @id @default(uuid()) @map("id_leccion")
-  idCurso     String      @map("id_curso")
-  orden       Int
-  titulo      String      @default("")
-  tipo        TipoLeccion
-  idRecurso   String?     @map("id_recurso")
-  contenido   String      @default("")
-  obligatoria Boolean     @default(true)
-  duracionMin Int?        @map("duracion_min")
+  idLeccion    String      @id @default(uuid()) @map("id_leccion")
+  idCurso      String      @map("id_curso")
+  orden        Int
+  titulo       String      @default("")
+  tipo         TipoLeccion
+  idRecurso    String?     @map("id_recurso")
+  contenido    String      @default("")
+  obligatoria  Boolean     @default(true)
+  duracionMin  Int?        @map("duracion_min")
+  // Solo en una lección de autoevaluación: { minimoAprobatorio, preguntas },
+  // con la opción correcta y la retroalimentación de cada pregunta
+  // (CuestionarioAutoevaluacion en packages/shared). Nunca sale entero hacia
+  // quien responde.
+  cuestionario Json?
 
-  curso       Curso                @relation(fields: [idCurso], references: [idCurso], onDelete: Cascade)
-  recurso     RecursoFormativo?    @relation(fields: [idRecurso], references: [idRecurso], onDelete: Restrict)
+  curso       Curso                     @relation(fields: [idCurso], references: [idCurso], onDelete: Cascade)
+  recurso     RecursoFormativo?         @relation(fields: [idRecurso], references: [idRecurso], onDelete: Restrict)
   progresos   ProgresoLeccion[]
   reflexiones ReflexionFormativa[]
+  resultados  ResultadoAutoevaluacion[]
 
   @@unique([idCurso, orden])
   @@index([idRecurso])
@@ -1020,12 +1035,13 @@ model InscripcionCurso {
   // Para "Continúa aprendiendo": el curso que se tocó más recientemente.
   fechaUltimaActividad DateTime  @default(now()) @map("fecha_ultima_actividad")
 
-  usuario     Usuario              @relation(fields: [idUsuario], references: [idUsuario], onDelete: Cascade)
+  usuario     Usuario                   @relation(fields: [idUsuario], references: [idUsuario], onDelete: Cascade)
   // RESTRICT: un curso con inscripciones no se elimina, solo se retira, para
   // no borrar el progreso de nadie.
-  curso       Curso                @relation(fields: [idCurso], references: [idCurso], onDelete: Restrict)
+  curso       Curso                     @relation(fields: [idCurso], references: [idCurso], onDelete: Restrict)
   progresos   ProgresoLeccion[]
   reflexiones ReflexionFormativa[]
+  resultados  ResultadoAutoevaluacion[]
 
   @@unique([idUsuario, idCurso])
   @@index([idCurso])
@@ -1061,6 +1077,27 @@ model ReflexionFormativa {
   @@id([idInscripcion, idLeccion])
   @@index([idLeccion])
   @@map("reflexiones_formativas")
+}
+
+// Resultado de una persona en una lección de autoevaluación (incremento 7).
+// Privado, como la reflexión: solo lo ve la persona. Se guarda el mejor
+// porcentaje y si alguna vez aprobó; aprobar deja la lección completada
+// (progreso_leccion) y eso ya no se pierde aunque un intento posterior baje.
+model ResultadoAutoevaluacion {
+  idInscripcion   String    @map("id_inscripcion")
+  idLeccion       String    @map("id_leccion")
+  intentos        Int       @default(0)
+  mejorPorcentaje Int       @default(0) @map("mejor_porcentaje")
+  aprobada        Boolean   @default(false)
+  fechaAprobacion DateTime? @map("fecha_aprobacion")
+  fechaUltimo     DateTime  @default(now()) @map("fecha_ultimo")
+
+  inscripcion InscripcionCurso @relation(fields: [idInscripcion], references: [idInscripcion], onDelete: Cascade)
+  leccion     LeccionCurso     @relation(fields: [idLeccion], references: [idLeccion], onDelete: Cascade)
+
+  @@id([idInscripcion, idLeccion])
+  @@index([idLeccion])
+  @@map("resultados_autoevaluacion")
 }
 
 // Biblioteca personal: guardar no inicia un curso ni genera medición.
@@ -1229,4 +1266,43 @@ model RevisionContenido {
 
   @@index([tipoContenido, idContenido, fecha])
   @@map("revisiones_contenido")
+}
+
+// Formación de una actividad (INT-01, incremento 7 de Formación): un curso
+// publicado que quien organiza asigna, como requerido o sugerido, a todo el
+// grupo (id_membresia nulo) o a un solo participante. Es de Formación: la
+// lee y escribe services/formacion/actividad.service.ts, que pide a
+// Actividades la autorización (exigirAccion) y los participantes
+// (listarParticipantes) en lugar de leer sus tablas. Nunca bloquea nada de la
+// actividad. Que un curso no se repita para el mismo destinatario lo
+// garantiza el servicio con la actividad bloqueada.
+model CursoDeActividad {
+  idAsignacion    String   @id @default(uuid()) @map("id_asignacion")
+  idActividad     String   @map("id_actividad")
+  idCurso         String   @map("id_curso")
+  // Nulo: para todo el grupo. Con valor: solo para ese participante.
+  idMembresia     String?  @map("id_membresia")
+  requerido       Boolean  @default(true)
+  fechaAsignacion DateTime @default(now()) @map("fecha_asignacion")
+
+  actividad Actividad  @relation(fields: [idActividad], references: [idActividad], onDelete: Cascade)
+  curso     Curso      @relation(fields: [idCurso], references: [idCurso], onDelete: Cascade)
+  membresia Membresia? @relation(fields: [idMembresia], references: [idMembresia], onDelete: Cascade)
+
+  @@index([idActividad])
+  @@index([idCurso])
+  @@index([idMembresia])
+  @@map("cursos_de_actividad")
+}
+
+// Cuándo vio quien participa la formación de su actividad por última vez
+// (INT-01). Los cursos asignados después cuentan como nuevos: encienden el
+// punto del menú y llevan "Nuevo" en la pantalla. Sin fila, todo es nuevo.
+model VistaFormacionActividad {
+  idMembresia String   @id @map("id_membresia")
+  vistaEn     DateTime @map("vista_en")
+
+  membresia Membresia @relation(fields: [idMembresia], references: [idMembresia], onDelete: Cascade)
+
+  @@map("vistas_formacion_actividad")
 }

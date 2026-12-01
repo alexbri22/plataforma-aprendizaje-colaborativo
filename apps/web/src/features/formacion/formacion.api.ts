@@ -2,6 +2,8 @@ import type {
   AccionRevision,
   AreaHabilidad,
   CriterioPublicacion,
+  CuestionarioAutoevaluacion,
+  CuestionarioParaResponder,
   DecisionRevision,
   ElementoColaboracion,
   EstatusCurso,
@@ -123,6 +125,8 @@ export interface LeccionAdmin {
   duracionMin: number | null
   duracionEfectivaMin: number | null
   recurso: RecursoDeLeccion | null
+  /** Solo en una autoevaluación, con la opción correcta de cada pregunta. */
+  cuestionario: CuestionarioAutoevaluacion | null
 }
 
 export interface ResumenCursoAdmin {
@@ -167,6 +171,8 @@ export interface DatosLeccion {
   contenido: string
   obligatoria: boolean
   duracionMin: number | null
+  /** Solo en una autoevaluación; null en las demás. */
+  cuestionario: CuestionarioAutoevaluacion | null
 }
 
 export interface ResumenCursoPublico {
@@ -201,6 +207,8 @@ export interface CursoPublico extends ResumenCursoPublico {
 
 export interface LeccionPublica extends LeccionEnIndice {
   contenido: string
+  /** Solo en una autoevaluación: las preguntas, sin la respuesta correcta. */
+  cuestionario: CuestionarioParaResponder | null
   recurso: RecursoPublico | null
   anterior: { idLeccion: string; titulo: string } | null
   siguiente: { idLeccion: string; titulo: string } | null
@@ -556,6 +564,15 @@ export interface MiProgresoCurso {
   porcentaje: number
   siguiente: SiguienteLeccion | null
   reflexiones: ReflexionPropia[]
+  /** Mis resultados en las autoevaluaciones del curso; solo los veo yo. */
+  autoevaluaciones: MiAutoevaluacion[]
+}
+
+export interface MiAutoevaluacion {
+  idLeccion: string
+  intentos: number
+  mejorPorcentaje: number
+  aprobada: boolean
 }
 
 export interface ResultadoMarcar {
@@ -613,6 +630,29 @@ export async function guardarReflexion(
     json('PUT', { texto }),
   )
   return reflexion
+}
+
+/** Un intento calificado. La opción correcta (indiceCorrecto) solo llega al
+ * aprobar; antes, solo si acertaste y la retroalimentación de lo que elegiste. */
+export interface ResultadoAutoevaluacion extends ResultadoMarcar {
+  aciertos: number
+  total: number
+  porcentaje: number
+  minimoAprobatorio: number
+  aprobada: boolean
+  preguntas: { correcta: boolean; retroalimentacion: string; indiceCorrecto: number | null }[]
+}
+
+export function responderAutoevaluacion(
+  idCurso: string,
+  idLeccion: string,
+  respuestas: number[],
+): Promise<ResultadoAutoevaluacion> {
+  return pedir<ResultadoAutoevaluacion>(
+    `${rutaCursoPublico(idCurso)}/lecciones/${encodeURIComponent(idLeccion)}/autoevaluacion`,
+    'No pudimos revisar tus respuestas. Intenta de nuevo.',
+    json('POST', { respuestas }),
+  )
 }
 
 export interface MiCurso {
@@ -1211,12 +1251,14 @@ export interface DatosDecision {
 const rutaRevision = (tipo: TipoContenido, id: string) =>
   `/api/admin/revisiones/${tipo === 'recurso' ? 'recursos' : 'cursos'}/${encodeURIComponent(id)}`
 
-export async function listarColaRevision(): Promise<ElementoCola[]> {
-  const { propuestas } = await pedir<{ propuestas: ElementoCola[] }>(
-    '/api/admin/revisiones',
+/** Una página de la cola; `pagina` empieza en 1, como en la API. */
+export function listarColaRevision(
+  pagina: number,
+): Promise<{ propuestas: ElementoCola[]; paginacion: Paginacion }> {
+  return pedir<{ propuestas: ElementoCola[]; paginacion: Paginacion }>(
+    `/api/admin/revisiones?pagina=${pagina}`,
     'No pudimos cargar la cola de revisión.',
   )
-  return propuestas
 }
 
 export function obtenerRevision(tipo: TipoContenido, id: string): Promise<ContenidoEnRevision> {
@@ -1234,4 +1276,122 @@ export async function decidirRevision(
     json('POST', datos),
   )
   return estatus
+}
+
+// ---- Formación de una actividad (INT-01, incremento 7) ----
+
+export type EstadoEnCurso = 'sin_empezar' | 'en_curso' | 'terminado'
+
+export interface CursoAsignado {
+  idAsignacion: string
+  requerido: boolean
+  fechaAsignacion: string
+  /** Null: para todo el grupo. */
+  destinatario: { idMembresia: string; nombre: string } | null
+  curso: {
+    idCurso: string
+    titulo: string
+    resumen: string
+    duracionMin: number
+    numLecciones: number
+    /** False si el curso se retiró del catálogo. */
+    disponible: boolean
+  }
+  /** Solo para quien participa: su propio estado. */
+  miEstado?: EstadoEnCurso
+  /** Solo para quien participa: asignado después de la última vez que vio la
+   * formación de la actividad. */
+  nuevo?: boolean
+  /** Solo para quien organiza: quién lo terminó y cuándo, nada más. */
+  avance?: { idMembresia: string; nombre: string; fechaFinalizacion: string | null }[]
+}
+
+export interface FormacionDeActividad {
+  vista: 'organiza' | 'participa'
+  puedeConfigurar: boolean
+  /** Solo para quien participa: cuántos cursos no ha visto. */
+  sinVer?: number
+  asignaciones: CursoAsignado[]
+  /** Solo para quien organiza: a quién se le puede asignar un curso. */
+  participantes?: { idMembresia: string; nombre: string }[]
+}
+
+export interface DatosAsignacion {
+  idCurso: string
+  requerido: boolean
+  /** Null: para todo el grupo. */
+  idMembresia: string | null
+}
+
+function rutaFormacionActividad(idActividad: string): string {
+  return `/api/actividades/${encodeURIComponent(idActividad)}/formacion`
+}
+
+/** Un curso que me asignaron en una de mis actividades (para Mi formación). */
+export interface CursoDeMisActividades {
+  idAsignacion: string
+  requerido: boolean
+  actividad: { idActividad: string; nombre: string }
+  curso: CursoAsignado['curso']
+  miEstado: EstadoEnCurso
+}
+
+// GET /api/me/formacion/actividades: lo que me pidieron en las actividades
+// donde participo, primero lo requerido.
+export async function listarMisCursosDeActividades(): Promise<CursoDeMisActividades[]> {
+  const { cursos } = await pedir<{ cursos: CursoDeMisActividades[] }>(
+    '/api/me/formacion/actividades',
+    'No pudimos cargar los cursos de tus actividades. Intenta de nuevo.',
+  )
+  return cursos
+}
+
+export function obtenerFormacionDeActividad(idActividad: string): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    rutaFormacionActividad(idActividad),
+    'No pudimos cargar los cursos de la actividad. Intenta de nuevo.',
+  )
+}
+
+export function asignarCursoActividad(
+  idActividad: string,
+  datos: DatosAsignacion,
+): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    rutaFormacionActividad(idActividad),
+    'No pudimos asignar el curso. Intenta de nuevo.',
+    json('POST', datos),
+  )
+}
+
+export function cambiarRequeridoActividad(
+  idActividad: string,
+  idAsignacion: string,
+  requerido: boolean,
+): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    `${rutaFormacionActividad(idActividad)}/${encodeURIComponent(idAsignacion)}`,
+    'No pudimos cambiar el curso. Intenta de nuevo.',
+    json('PATCH', { requerido }),
+  )
+}
+
+/** Quien participa vio sus cursos: dejan de ser nuevos. */
+export function marcarFormacionVista(idActividad: string): Promise<void> {
+  return pedir<void>(
+    `${rutaFormacionActividad(idActividad)}/vista`,
+    'No pudimos marcar tus cursos como vistos.',
+    { method: 'PUT' },
+  )
+}
+
+export function quitarAsignacionActividad(
+  idActividad: string,
+  idAsignacion: string,
+): Promise<FormacionDeActividad> {
+  return pedir<FormacionDeActividad>(
+    `${rutaFormacionActividad(idActividad)}/${encodeURIComponent(idAsignacion)}`,
+    'No pudimos quitar el curso. Intenta de nuevo.',
+    { method: 'DELETE' },
+  )
 }

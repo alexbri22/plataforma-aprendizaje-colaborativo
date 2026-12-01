@@ -116,23 +116,38 @@ export async function descartarSolicitudPropia(
   }
 }
 
-export async function listarSolicitudesPendientes(): Promise<SolicitudNombreAdmin[]> {
-  const filas = await prisma.solicitudCambioNombre.findMany({
-    where: { estado: 'pendiente' },
-    orderBy: { creadaEn: 'asc' },
-    include: {
-      usuario: {
-        select: {
-          idUsuario: true,
-          nombre: true,
-          apellidoPaterno: true,
-          apellidoMaterno: true,
-          correo: true,
+export async function listarSolicitudesPendientes({
+  pagina,
+  porPagina,
+}: {
+  pagina: number
+  porPagina: number
+}): Promise<{
+  solicitudes: SolicitudNombreAdmin[]
+  paginacion: { pagina: number; porPagina: number; total: number; totalPaginas: number }
+}> {
+  const where = { estado: 'pendiente' as const }
+  const [filas, total] = await prisma.$transaction([
+    prisma.solicitudCambioNombre.findMany({
+      where,
+      orderBy: [{ creadaEn: 'asc' }, { idSolicitud: 'asc' }],
+      skip: (pagina - 1) * porPagina,
+      take: porPagina,
+      include: {
+        usuario: {
+          select: {
+            idUsuario: true,
+            nombre: true,
+            apellidoPaterno: true,
+            apellidoMaterno: true,
+            correo: true,
+          },
         },
       },
-    },
-  })
-  return filas.map((fila) => ({
+    }),
+    prisma.solicitudCambioNombre.count({ where }),
+  ])
+  const solicitudes = filas.map((fila) => ({
     idSolicitud: fila.idSolicitud,
     creadaEn: fila.creadaEn,
     solicitado: {
@@ -142,6 +157,10 @@ export async function listarSolicitudesPendientes(): Promise<SolicitudNombreAdmi
     },
     usuario: fila.usuario,
   }))
+  return {
+    solicitudes,
+    paginacion: { pagina, porPagina, total, totalPaginas: Math.ceil(total / porPagina) },
+  }
 }
 
 /**

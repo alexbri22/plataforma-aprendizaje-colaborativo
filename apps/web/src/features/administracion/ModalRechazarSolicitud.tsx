@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
-import { AvisoError, Button, Modal, Textarea } from '../../components/ui'
+import { useRef, useState, type FormEvent } from 'react'
+import { AvisoError, Button, Modal, Textarea, useLlevarAlPrimerError } from '../../components/ui'
 import { rechazarSolicitudNombre, type SolicitudNombreAdmin } from './api'
 import styles from './ModalRestablecerContrasena.module.css'
 
@@ -24,6 +24,9 @@ export function ModalRechazarSolicitud({ solicitud, onCerrar }: ModalRechazarSol
     onSuccess: onCerrar,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin', 'solicitudes-nombre'] }),
   })
+
+  const formulario = useRef<HTMLFormElement>(null)
+  useLlevarAlPrimerError(formulario, rechazar.error)
 
   if (!solicitud) return null
 
@@ -51,7 +54,7 @@ export function ModalRechazarSolicitud({ solicitud, onCerrar }: ModalRechazarSol
         </>
       }
     >
-      <form className={styles.formulario} onSubmit={manejarEnvio} noValidate>
+      <form ref={formulario} className={styles.formulario} onSubmit={manejarEnvio} noValidate>
         {rechazar.isError ? <AvisoError mensaje={rechazar.error.message} /> : null}
         <Textarea
           id="motivo-rechazo"

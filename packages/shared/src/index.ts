@@ -170,6 +170,9 @@ export {
   LARGO_MAXIMO_LECCION,
   LARGO_MAXIMO_MOTIVO,
   LARGO_MAXIMO_REFLEXION,
+  LIMITES_AUTOEVALUACION,
+  MAX_CURSOS_ACTIVIDAD,
+  porcentajeAciertos,
   LARGO_MAXIMO_RUTA,
   MAX_CURSOS_RUTA,
   MAX_ELEMENTOS_PREFERIDOS,
@@ -222,6 +225,10 @@ export {
 
 export type {
   AccionRevision,
+  CuestionarioAutoevaluacion,
+  CuestionarioParaResponder,
+  OpcionAutoevaluacion,
+  PreguntaAutoevaluacion,
   AreaHabilidad,
   CriterioPublicacion,
   DecisionRevision,

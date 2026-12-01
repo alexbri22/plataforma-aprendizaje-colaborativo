@@ -76,6 +76,7 @@ function leccion(parcial: Partial<LeccionPublica>): LeccionPublica {
   return {
     ...LECCIONES[0],
     contenido: '',
+    cuestionario: null,
     recurso: null,
     anterior: null,
     siguiente: null,

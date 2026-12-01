@@ -13,6 +13,7 @@ import {
   listarRecursosGuardados,
   listarRutas,
   obtenerMiFormacion,
+  listarMisCursosDeActividades,
   obtenerMisConstancias,
   obtenerPreferencias,
   obtenerRecomendaciones,
@@ -52,6 +53,7 @@ vi.mock('./formacion.api', async () => {
     obtenerPreferencias: vi.fn(),
     guardarPreferencias: vi.fn(),
     obtenerMisConstancias: vi.fn(),
+    listarMisCursosDeActividades: vi.fn(),
   }
 })
 
@@ -147,6 +149,7 @@ beforeEach(() => {
   vi.mocked(obtenerRecomendaciones).mockResolvedValue({ modo: 'editorial', recomendaciones: [] })
   vi.mocked(obtenerPreferencias).mockResolvedValue([])
   vi.mocked(obtenerMisConstancias).mockResolvedValue({ constancias: [], publicas: false })
+  vi.mocked(listarMisCursosDeActividades).mockResolvedValue([])
 })
 
 function constanciaPropia(parcial: Partial<ConstanciaPropia> = {}): ConstanciaPropia {
@@ -174,6 +177,8 @@ describe('Recursos con sesión y sin ella', () => {
     // "Continuar" vive en Mi formación (observaciones del 12 de noviembre).
     expect(screen.queryByText('Continúa aprendiendo')).not.toBeInTheDocument()
     expect(screen.queryByText('Empieza por aquí')).not.toBeInTheDocument()
+    // Dentro de la app la barra lateral ya lleva a todas partes.
+    expect(screen.queryByRole('link', { name: '← Volver al inicio' })).not.toBeInTheDocument()
   })
 
   it('sin sesión se presenta como "Aprender colaborando" y no pide el progreso', async () => {
@@ -183,6 +188,8 @@ describe('Recursos con sesión y sin ella', () => {
     expect(await screen.findByRole('heading', { name: 'Aprender colaborando' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Recursos' })).toBeInTheDocument()
     expect(obtenerMiFormacion).not.toHaveBeenCalled()
+    // Se llega desde el inicio: hay cómo volver a él.
+    expect(screen.getByRole('link', { name: '← Volver al inicio' })).toHaveAttribute('href', '/')
   })
 })
 
@@ -252,6 +259,90 @@ describe('Mi formación: cursos', () => {
       screen.queryByRole('group', { name: '¿Qué quieres fortalecer?' }),
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+  })
+
+  it('con muchos cursos los muestra por páginas, primero los que van en curso', async () => {
+    const enCurso = Array.from({ length: 8 }, (_, i) =>
+      miCurso({ idCurso: `e${i}`, titulo: `En curso ${i}` }),
+    )
+    const completados = Array.from({ length: 4 }, (_, i) =>
+      miCurso({
+        idCurso: `t${i}`,
+        titulo: `Terminado ${i}`,
+        fechaFinalizacion: '2026-11-10T12:00:00.000Z',
+        completadas: 4,
+        porcentaje: 100,
+        siguiente: null,
+      }),
+    )
+    vi.mocked(obtenerMiFormacion).mockResolvedValue(formacion({ enCurso, completados }))
+    const user = userEvent.setup()
+    renderEn('/mi-formacion')
+
+    expect(await screen.findByText('En curso 0')).toBeInTheDocument()
+    expect(screen.getByText('Terminado 0')).toBeInTheDocument()
+    expect(screen.queryByText('Terminado 1')).not.toBeInTheDocument()
+    const paginas = screen.getByRole('navigation', { name: 'Páginas de mis cursos' })
+    expect(paginas).toHaveTextContent('1–9 de 12')
+
+    await user.click(within(paginas).getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByText('Terminado 3')).toBeInTheDocument()
+    expect(screen.queryByText('En curso 0')).not.toBeInTheDocument()
+  })
+
+  it('lo que me pidieron en mis actividades va primero, sin lo terminado', async () => {
+    vi.mocked(listarMisCursosDeActividades).mockResolvedValue([
+      {
+        idAsignacion: 'as1',
+        requerido: true,
+        actividad: { idActividad: '8f9d75ba-e791-4577-855d-d816cdab3234', nombre: 'Taller' },
+        curso: {
+          idCurso: 'c9',
+          titulo: 'Reuniones breves',
+          resumen: '',
+          duracionMin: 22,
+          numLecciones: 4,
+          disponible: true,
+        },
+        miEstado: 'sin_empezar',
+      },
+      {
+        idAsignacion: 'as2',
+        requerido: false,
+        actividad: { idActividad: '8f9d75ba-e791-4577-855d-d816cdab3234', nombre: 'Taller' },
+        curso: {
+          idCurso: 'c8',
+          titulo: 'Ya terminado',
+          resumen: '',
+          duracionMin: 10,
+          numLecciones: 2,
+          disponible: true,
+        },
+        miEstado: 'terminado',
+      },
+    ])
+    renderEn('/mi-formacion')
+
+    const seccion = await screen.findByRole('region', {
+      name: 'Te los pidieron en tus actividades',
+    })
+    expect(within(seccion).getByText('Requerido')).toBeInTheDocument()
+    expect(within(seccion).getByRole('link', { name: 'Taller' })).toHaveAttribute(
+      'href',
+      '/actividades/8f9d75ba-e791-4577-855d-d816cdab3234/formacion',
+    )
+    expect(
+      within(seccion).getByRole('link', { name: /Empezar.*: Reuniones breves/ }),
+    ).toHaveAttribute('href', '/cursos/c9?actividad=8f9d75ba-e791-4577-855d-d816cdab3234')
+    expect(within(seccion).queryByText('Ya terminado')).not.toBeInTheDocument()
+  })
+
+  it('sin nada pendiente en sus actividades, esa sección no aparece', async () => {
+    renderEn('/mi-formacion')
+    await screen.findByText(/Todavía no empiezas ningún curso/)
+    expect(
+      screen.queryByRole('region', { name: 'Te los pidieron en tus actividades' }),
+    ).not.toBeInTheDocument()
   })
 
   it('sin cursos invita a explorar', async () => {

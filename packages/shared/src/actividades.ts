@@ -75,6 +75,11 @@ export const ACCIONES_ACTIVIDAD = [
   // (nucleo §10.3): una actividad externa, el proyecto o la bitácora. Quien
   // organiza y los co-organizadores con `calificar_y_comentar`.
   'capturar_puntaje',
+  // Formación de la actividad (INT-01, incremento 7 de Formación): asignar
+  // cursos publicados a toda la actividad o a un participante, como
+  // requeridos o sugeridos. Quien organiza y los co-organizadores con
+  // `configurar_actividad`; nunca bloquea otra acción de la actividad.
+  'configurar_formacion',
 ] as const
 
 export type AccionActividad = (typeof ACCIONES_ACTIVIDAD)[number]

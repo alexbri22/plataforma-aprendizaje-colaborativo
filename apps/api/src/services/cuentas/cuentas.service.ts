@@ -58,8 +58,11 @@ export function aUsuarioPublico(usuario: FilaUsuario): UsuarioPublico {
   }
 }
 
-async function crearSesion(idUsuario: string): Promise<SesionCreada> {
-  const sesion = await prisma.sesion.create({
+async function crearSesion(
+  idUsuario: string,
+  cliente: Prisma.TransactionClient = prisma,
+): Promise<SesionCreada> {
+  const sesion = await cliente.sesion.create({
     data: { id: generarIdSesion(), idUsuario, expiraEn: calcularExpiracionAbsoluta() },
   })
   return { id: sesion.id, expiraEn: sesion.expiraEn }
@@ -114,7 +117,20 @@ export async function iniciarSesion(
     throw new ErrorCuentaDesactivada()
   }
 
-  const sesion = await crearSesion(usuario.idUsuario)
+  // Verificar la contraseña tarda, y mientras tanto un administrador puede
+  // desactivar la cuenta o restablecer su contraseña; ambos cierran las
+  // sesiones. Una sesión creada después de ese cierre sobreviviría y volvería
+  // a dar acceso al reactivar la cuenta. Por eso la sesión se crea con la fila
+  // del usuario bloqueada (el mismo FOR UPDATE que toma cambiarEstadoCuenta) y
+  // releyendo el estado y la contraseña que se verificaron.
+  const sesion = await prisma.$transaction(async (tx) => {
+    const [fila] = await tx.$queryRaw<{ estado_cuenta: string; contrasena: string }[]>`
+      SELECT estado_cuenta, contrasena FROM usuarios
+      WHERE id_usuario = ${usuario.idUsuario} FOR UPDATE`
+    if (!fila || fila.contrasena !== usuario.contrasena) throw new ErrorCredencialesInvalidas()
+    if (fila.estado_cuenta === 'desactivada') throw new ErrorCuentaDesactivada()
+    return crearSesion(usuario.idUsuario, tx)
+  })
   return { usuario: aUsuarioPublico(usuario), sesion }
 }
 

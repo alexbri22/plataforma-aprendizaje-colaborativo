@@ -208,3 +208,22 @@
     transition: none;
   }
 }
+
+/* El nombre de la actividad en "Te los pidieron en tus actividades": un
+   enlace dentro de la línea gris, sin competir con el título. */
+.enlaceActividad {
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.enlaceActividad:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.enlaceActividad:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}

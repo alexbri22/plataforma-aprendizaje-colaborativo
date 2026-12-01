@@ -18,6 +18,10 @@
   box-sizing: border-box;
 }
 
+.volver {
+  margin-bottom: var(--space-6);
+}
+
 .introduccion {
   max-width: 65ch;
   padding-bottom: var(--space-8);

@@ -1,6 +1,7 @@
 import { Navigate, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
 import { Card, IconoCargando } from '../../components/ui'
+import { AvisoFormacionActividad } from '../formacion/AvisoFormacionActividad'
 import { useRitual } from '../insignias/useReconocimientos'
 import { primeraSeccionHabilitada } from './espacioEquipo'
 import { EtapasActividad } from './EtapasActividad'
@@ -73,6 +74,10 @@ export function PantallaResumenActividad({ soloResumen = false }: PantallaResume
     <AppShell seccionActiva="actividades" titulo={TITULO} contexto={contexto} ayuda="resumen">
       <div className={styles.contenido}>
         <EtapasActividad actividad={actividad} />
+
+        {/* De Formación (INT-01): cursos requeridos pendientes o, para quien
+            organiza, que puede asignarlos. Sin nada que decir, no ocupa lugar. */}
+        <AvisoFormacionActividad idActividad={actividad.id} />
 
         <Card className={styles.seccionCard}>
           <h2 className={styles.nombreActividad}>{actividad.nombre}</h2>

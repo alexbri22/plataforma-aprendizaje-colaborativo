@@ -9,7 +9,9 @@ import {
   marcarLeccion,
   obtenerMiFormacion,
   obtenerMiProgreso,
+  responderAutoevaluacion,
 } from '../services/formacion/progreso.service.js'
+import { validarRespuestasAutoevaluacion } from '../services/formacion/cursos.validacion.js'
 import {
   estaGuardado,
   guardarRecurso,
@@ -96,6 +98,23 @@ progresoRouter.put('/cursos/:id/lecciones/:idLeccion/reflexion', exigirSesion, a
   )
   res.status(200).json({ reflexion })
 })
+
+// POST /api/cursos/:id/lecciones/:idLeccion/autoevaluacion { respuestas }:
+// califica un intento (incremento 7). Aprobar completa la lección; si era lo
+// último, termina el curso y emite su constancia.
+progresoRouter.post(
+  '/cursos/:id/lecciones/:idLeccion/autoevaluacion',
+  exigirSesion,
+  async (req, res) => {
+    const resultado = await responderAutoevaluacion(
+      idDe(req),
+      req.params.id as string,
+      req.params.idLeccion as string,
+      validarRespuestasAutoevaluacion(req.body),
+    )
+    res.status(200).json(resultado)
+  },
+)
 
 // GET /api/me/formacion: mis cursos, en curso y terminados.
 progresoRouter.get('/me/formacion', exigirSesion, async (req, res) => {

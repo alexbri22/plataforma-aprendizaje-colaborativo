@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useCerrarSesionMutation, useSesion } from '../features/cuentas'
+import { useCerrarSesionEnServidor, useOlvidarSesion, useSesion } from '../features/cuentas'
 import { Bienvenida, BotonAyuda, usePistas, type PistaDePantalla } from '../features/ayuda'
 import { PanelHistorial } from '../features/historial'
 import { GrupoNav } from './GrupoNav'
@@ -348,12 +348,22 @@ function ItemNivel({ item }: { item: ItemNavActividad }) {
     <li>
       <Link
         to={item.to}
-        className={[styles.nivelItem, item.activo ? styles.navItemActivo : null]
+        className={[
+          styles.nivelItem,
+          item.aviso ? styles.nivelItemConAviso : null,
+          item.activo ? styles.navItemActivo : null,
+        ]
           .filter(Boolean)
           .join(' ')}
         aria-current={item.activo ? 'page' : undefined}
       >
         {item.etiqueta}
+        {item.aviso ? (
+          <>
+            <span className={styles.marcaAviso} aria-hidden="true" />
+            <span className={styles.srOnly}>({item.aviso})</span>
+          </>
+        ) : null}
       </Link>
     </li>
   )
@@ -535,7 +545,8 @@ export function AppShell({
 }: AppShellProps) {
   const navigate = useNavigate()
   const { usuario } = useSesion()
-  const cerrarSesionMutacion = useCerrarSesionMutation()
+  const cerrarSesionMutacion = useCerrarSesionEnServidor()
+  const olvidarSesion = useOlvidarSesion()
   const navActividad = useNavActividad(contexto)
   const pistas = usePistas()
   // Si la actividad no se pudo cargar, vuelve la navegación general: mejor
@@ -557,9 +568,32 @@ export function AppShell({
     document.title = [titulo, nombreActividad, 'Co3'].filter(Boolean).join(' · ')
   }, [titulo, nombreActividad])
 
-  async function manejarCerrarSesion() {
-    await cerrarSesionMutacion.mutateAsync()
-    navigate('/ingresar')
+  // Al salir se vuelve a la portada (pedido del 30 de noviembre), no al
+  // formulario de ingreso. En tres pasos:
+  // 1. Se cierra la sesión en el servidor. Mientras, el botón dice
+  //    "Cerrando sesión…"; si falla, se queda aquí con el error y se puede
+  //    reintentar: la sesión sigue viva y no se finge lo contrario.
+  // 2. Confirmado el cierre, se navega a la portada.
+  // 3. La sesión de este navegador se olvida al desmontarse esta pantalla (la
+  //    portada no usa AppShell). Si se olvidara antes, BrowserRouter navega
+  //    con una transición de React, que espera su turno; la sesión vacía es
+  //    urgente y se pinta primero, y la guarda de la pantalla protegida
+  //    (RutaProtegida, RutaAdmin), todavía en su ruta, mandaría a /ingresar.
+  const olvidarAlSalir = useRef(false)
+  useEffect(
+    () => () => {
+      if (olvidarAlSalir.current) olvidarSesion()
+    },
+    [olvidarSesion],
+  )
+
+  function manejarCerrarSesion() {
+    cerrarSesionMutacion.mutate(undefined, {
+      onSuccess: () => {
+        olvidarAlSalir.current = true
+        navigate('/')
+      },
+    })
   }
 
   return (
@@ -685,11 +719,16 @@ export function AppShell({
             type="button"
             className={styles.salir}
             onClick={manejarCerrarSesion}
-            disabled={cerrarSesionMutacion.isPending}
+            disabled={cerrarSesionMutacion.isPending || cerrarSesionMutacion.isSuccess}
           >
             <IconoSalir />
-            Cerrar sesión
+            {cerrarSesionMutacion.isPending ? 'Cerrando sesión…' : 'Cerrar sesión'}
           </button>
+          {cerrarSesionMutacion.isError ? (
+            <p role="alert" className={styles.errorSalir}>
+              No pudimos cerrar tu sesión. Intenta de nuevo.
+            </p>
+          ) : null}
         </div>
       </aside>
 

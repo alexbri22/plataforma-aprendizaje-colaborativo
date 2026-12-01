@@ -122,10 +122,44 @@ export function VistaPreviaCurso({ curso }: { curso: CursoAdmin }) {
             </h4>
             {l.tipo === 'recurso' ? <LeccionDeRecurso leccion={l} /> : null}
             {l.contenido ? <Markdown fuente={l.contenido} /> : null}
+            {l.cuestionario ? <PreguntasConRespuesta leccion={l} /> : null}
           </li>
         ))}
       </ol>
     </article>
+  )
+}
+
+/** Las preguntas de una autoevaluación con su respuesta correcta y la
+ * retroalimentación de cada opción (incremento 7): quien revisa necesita ver
+ * todo lo que leerá la persona, no solo lo que se le pregunta. */
+function PreguntasConRespuesta({ leccion }: { leccion: LeccionAdmin }) {
+  const cuestionario = leccion.cuestionario
+  if (!cuestionario) return null
+  return (
+    <div className={styles.cuestionario}>
+      <p className={styles.aviso}>Para aprobar: {cuestionario.minimoAprobatorio} % de aciertos.</p>
+      <ol className={styles.preguntas}>
+        {cuestionario.preguntas.map((p, i) => (
+          <li key={i}>
+            <p className={styles.enunciado}>{p.enunciado}</p>
+            <ul className={styles.opciones}>
+              {p.opciones.map((o, j) => (
+                <li key={j} className={o.correcta ? styles.opcionCorrecta : undefined}>
+                  <span>
+                    {o.texto}
+                    {o.correcta ? <strong> (correcta)</strong> : null}
+                  </span>
+                  {o.retroalimentacion ? (
+                    <span className={styles.retro}>{o.retroalimentacion}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 

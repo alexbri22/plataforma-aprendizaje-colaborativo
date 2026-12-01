@@ -36,6 +36,8 @@ export type SeccionActividad =
   | 'bitacora'
   | 'bitacoras'
   | 'bitacora-integrante'
+  // Formación de la actividad (INT-01, incremento 7 de Formación).
+  | 'formacion'
 
 /** Dónde está la persona: dentro de una actividad, o dentro de un equipo
  * (que cuelga de una actividad). */
@@ -50,6 +52,10 @@ export interface ItemNavActividad {
    * tiene pantalla, o que se habilita en una etapa posterior. */
   to?: string
   activo: boolean
+  /** Un pendiente junto al ítem: el punto lo acompaña y este texto lo
+   * explica a quien usa lector de pantalla ("1 curso requerido sin
+   * terminar"). */
+  aviso?: string
 }
 
 export interface GrupoNavActividad {
@@ -112,6 +118,10 @@ interface Datos {
   miEquipo?: Equipo
   ritual?: { abierto: boolean; aplicados: boolean }
   contexto: ContextoNav
+  /** Cursos que le asignaron a quien participa y que todavía no ve
+   * (Formación, INT-01): una notificación que se apaga al entrar a verlos.
+   * Sin el dato, no hay aviso. */
+  cursosNuevos?: number
 }
 
 export type Etapa = 'creacion' | 'desarrollo' | 'cierre'
@@ -156,6 +166,28 @@ function item(
   activo: boolean,
 ): EntradaNavActividad {
   return { tipo: 'item', clave, etiqueta, to, activo }
+}
+
+// Formación de la actividad (INT-01, módulo Formación): los cursos que quien
+// organiza asigna al grupo o a una persona. Va fuera de las etapas, justo bajo
+// el nombre de la actividad, porque no depende de ninguna: se asignan y se
+// toman desde que alguien se une hasta el cierre, y ninguno bloquea nada.
+// Dentro de una etapa quedaba plegada ("Hecha" o "Próxima") justo cuando
+// servía: quien acaba de unirse no se enteraba de un curso requerido.
+function seccionFormacion(id: string, activo: boolean, aviso?: string): SeccionNavActividad {
+  return {
+    clave: 'formacion',
+    entradas: [
+      {
+        tipo: 'item',
+        clave: 'formacion',
+        etiqueta: 'Formación',
+        to: `/actividades/${id}/formacion`,
+        activo,
+        ...(aviso ? { aviso } : {}),
+      },
+    ],
+  }
 }
 
 // Una etapa próxima se puede abrir para ver qué tendrá, pero nada lleva a
@@ -250,6 +282,7 @@ export function construirNavActividad({
   miEquipo,
   ritual,
   contexto,
+  cursosNuevos = 0,
 }: Datos): NavActividad {
   const { seccion } = contexto
   const id = actividad.id
@@ -306,6 +339,7 @@ export function construirNavActividad({
       titulo: nombreActividad,
       subtitulos: cierre ? [cierre] : [],
       secciones: [
+        seccionFormacion(id, seccion === 'formacion'),
         {
           clave: 'etapas',
           entradas: etapas(actual, {
@@ -433,6 +467,13 @@ export function construirNavActividad({
       ...(cierre ? [cierre] : []),
     ],
     secciones: [
+      seccionFormacion(
+        id,
+        seccion === 'formacion',
+        cursosNuevos > 0
+          ? `${cursosNuevos} ${cursosNuevos === 1 ? 'curso nuevo' : 'cursos nuevos'} sin ver`
+          : undefined,
+      ),
       {
         clave: 'etapas',
         entradas: etapas(actual, {

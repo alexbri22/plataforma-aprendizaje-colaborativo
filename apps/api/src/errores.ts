@@ -55,6 +55,7 @@ export type CodigoError =
   | 'propuesta_no_eliminable'
   | 'revision_desactualizada'
   | 'limite_propuestas'
+  | 'asignacion_no_encontrada'
 
 export abstract class ErrorDominio extends Error {
   abstract readonly codigo: CodigoError
@@ -461,6 +462,15 @@ export class ErrorArchivoInvalido extends ErrorDominio {
 
   constructor(mensaje: string) {
     super(mensaje)
+  }
+}
+
+export class ErrorAsignacionNoEncontrada extends ErrorDominio {
+  readonly codigo = 'asignacion_no_encontrada' as const
+  readonly status = 404
+
+  constructor() {
+    super('Este curso ya no está asignado en la actividad.')
   }
 }
 

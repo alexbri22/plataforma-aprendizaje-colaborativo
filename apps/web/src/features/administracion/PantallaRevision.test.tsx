@@ -88,15 +88,18 @@ function renderEn(ruta: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(obtenerSesionActual).mockResolvedValue(ADMIN)
-  vi.mocked(listarColaRevision).mockResolvedValue([
-    {
-      tipo: 'recurso',
-      id: 'p1',
-      titulo: RECURSO.titulo,
-      autor: 'Ana García López',
-      fechaEnvio: '2026-11-02T00:00:00.000Z',
-    },
-  ])
+  vi.mocked(listarColaRevision).mockResolvedValue({
+    propuestas: [
+      {
+        tipo: 'recurso',
+        id: 'p1',
+        titulo: RECURSO.titulo,
+        autor: 'Ana García López',
+        fechaEnvio: '2026-11-02T00:00:00.000Z',
+      },
+    ],
+    paginacion: { pagina: 1, porPagina: 20, total: 1, totalPaginas: 1 },
+  })
   vi.mocked(obtenerRevision).mockResolvedValue({
     tipo: 'recurso',
     recurso: RECURSO,
@@ -121,6 +124,24 @@ describe('cola de revisión', () => {
       'href',
       '/admin/revisiones/recursos/p1',
     )
+  })
+
+  it('con muchas propuestas, pide la página siguiente al servidor', async () => {
+    const primera = await listarColaRevision(1)
+    vi.mocked(listarColaRevision).mockImplementation((pagina) =>
+      Promise.resolve({
+        propuestas: primera.propuestas.map((p) => ({ ...p, id: `p${pagina}` })),
+        paginacion: { pagina, porPagina: 20, total: 21, totalPaginas: 2 },
+      }),
+    )
+    renderEn('/admin/revisiones')
+
+    const paginas = await screen.findByRole('navigation', { name: 'Páginas de propuestas' })
+    expect(paginas).toHaveTextContent('1–20 de 21')
+    await userEvent.click(within(paginas).getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByText('21–21 de 21')).toBeInTheDocument()
+    expect(listarColaRevision).toHaveBeenLastCalledWith(2)
   })
 })
 

@@ -1,4 +1,6 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
 import { renderConProveedores } from '../pruebas/conProveedores'
 import { describe, expect, it, vi } from 'vitest'
 import type { Usuario } from '../features/cuentas'
@@ -21,7 +23,13 @@ vi.mock('../features/cuentas/useSesion', async () => {
   return {
     ...real,
     useSesion: () => ({ usuario, cargando: false }),
-    useCerrarSesionMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useCerrarSesionEnServidor: () => ({
+      mutate: (_: unknown, opciones?: { onSuccess?: () => void }) => opciones?.onSuccess?.(),
+      isPending: false,
+      isSuccess: false,
+      isError: false,
+    }),
+    useOlvidarSesion: () => vi.fn(),
   }
 })
 
@@ -56,5 +64,27 @@ describe('AppShell', () => {
       'aria-current',
       'page',
     )
+  })
+
+  // Pedido del 30 de noviembre: al salir se vuelve a la portada.
+  it('cerrar sesión lleva a la portada', async () => {
+    const user = userEvent.setup()
+    renderConProveedores(
+      <Routes>
+        <Route
+          path="/recursos"
+          element={
+            <AppShell seccionActiva="recursos" titulo="Pantalla">
+              <p>contenido</p>
+            </AppShell>
+          }
+        />
+        <Route path="/" element={<p>Portada</p>} />
+      </Routes>,
+      { ruta: '/recursos' },
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByText('Portada')).toBeInTheDocument()
   })
 })
