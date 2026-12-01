@@ -2,7 +2,10 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { AppShell, type SeccionApp } from '../../components/AppShell'
 import { Button, IconoCargando, Input } from '../../components/ui'
 import { filtrarPorConsulta, INFO_CONSULTA, type ConsultaActividades } from './consultas'
+import { ORDEN_ETAPAS, etapaActual, etiquetaDeTarjeta } from './etapas'
 import { TarjetaActividad } from './TarjetaActividad'
+import type { Actividad } from './tipos'
+import { leerUltimaSubetapa } from './ultimaSubetapa'
 import { useActividades } from './useActividades'
 import styles from './PantallaMisActividades.module.css'
 
@@ -35,6 +38,22 @@ const SECCION_POR_CONSULTA: Record<ConsultaActividades, SeccionApp> = {
   cierre: 'actividades-cierre',
   participacion: 'actividades-participacion',
   archivadas: 'actividades-archivadas',
+}
+
+// Las tarjetas van agrupadas por etapa y, dentro de cada una, por pestaña,
+// en el mismo orden que las pestañas (Descripción, Planeación, Inscripción,
+// Creación de equipos...): así no parecen puestas al azar. Archivadas y las
+// que no tienen pestaña van al final; dentro de un grupo, el orden de la API.
+function ordenarPorSubetapa(actividades: Actividad[]): Actividad[] {
+  const clave = (actividad: Actividad) => {
+    const etiqueta = etiquetaDeTarjeta(actividad, leerUltimaSubetapa(actividad.id))
+    if (!etiqueta) return [ORDEN_ETAPAS.length, 0]
+    return [ORDEN_ETAPAS.indexOf(etapaActual(actividad)), etiqueta.indice]
+  }
+  return actividades
+    .map((actividad, posicion) => ({ actividad, posicion, orden: clave(actividad) }))
+    .sort((a, b) => a.orden[0] - b.orden[0] || a.orden[1] - b.orden[1] || a.posicion - b.posicion)
+    .map(({ actividad }) => actividad)
 }
 
 // Minúsculas y sin acentos, para que "genetica" encuentre "Debate de genética".
@@ -95,12 +114,14 @@ export function PantallaMisActividades({ consulta }: PantallaMisActividadesProps
   }
 
   const termino = normalizarTexto(busqueda.trim())
-  const actividadesVisibles = actividadesConsulta.filter(
-    (actividad) =>
-      termino === '' ||
-      normalizarTexto(
-        `${actividad.nombre} ${actividad.claveIngreso ?? ''} ${actividad.nombreOrganizador}`,
-      ).includes(termino),
+  const actividadesVisibles = ordenarPorSubetapa(
+    actividadesConsulta.filter(
+      (actividad) =>
+        termino === '' ||
+        normalizarTexto(
+          `${actividad.nombre} ${actividad.claveIngreso ?? ''} ${actividad.nombreOrganizador}`,
+        ).includes(termino),
+    ),
   )
 
   return (

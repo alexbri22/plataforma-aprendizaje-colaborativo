@@ -37,5 +37,8 @@
 .campos {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  /* Por abajo: el formato lleva una ayuda encima (la plantilla) y la fecha
+     no; así los dos controles quedan a la misma altura. */
+  align-items: end;
   gap: var(--space-3);
 }

@@ -13,6 +13,9 @@
   font-family: var(--font-family-base);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
+  /* Explícita: un botón no hereda la altura de línea y un enlace sí; sin
+     esto, una pestaña que abre un menú quedaba más baja que las demás. */
+  line-height: var(--line-height-normal);
   color: var(--color-text-muted);
   cursor: pointer;
   padding: var(--space-2) var(--space-4);

@@ -247,8 +247,10 @@ export function construirNavActividad({
     const pestana: PestanaNav = {
       clave: s.clave,
       etiqueta: s.etiqueta,
-      to: s.disponible ? destinoSubetapa(actividad, etapaVista, s.clave) : undefined,
-      activo: esMarcada(etapaVista, s.clave),
+      // En una etapa que todavía no empieza se ven sus pestañas, todas
+      // deshabilitadas: no hay nada que abrir todavía, solo el aviso.
+      to: s.disponible && !futura ? destinoSubetapa(actividad, etapaVista, s.clave) : undefined,
+      activo: !futura && esMarcada(etapaVista, s.clave),
     }
     // En una etapa que todavía no empieza no hay secciones que abrir.
     if (futura) return pestana
