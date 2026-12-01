@@ -252,7 +252,6 @@ describe('GET /api/actividades/:id', () => {
         'cerrar_inscripcion',
         'agregar_coorganizador',
         'configurar_calificacion',
-        'editar_descripcion',
         'ajustar_fechas',
       ]),
     )
@@ -319,7 +318,28 @@ describe('GET /api/actividades/:id', () => {
 })
 
 describe('PATCH /api/actividades/:id', () => {
-  it('corrige la descripción y lo registra en el historial', async () => {
+  it('cambia los equipos esperados y lo registra en el historial', async () => {
+    const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
+    const { id } = await crearActividad(cookieOrganizador)
+
+    const respuesta = await request(app)
+      .patch(`/api/actividades/${id}`)
+      .set('Cookie', cookieOrganizador)
+      .send({ numeroEquiposEsperado: 6 })
+
+    expect(respuesta.status).toBe(200)
+    expect(respuesta.body.actividad.numeroEquiposEsperado).toBe(6)
+    expect(respuesta.body.calendariosSinRecalcular).toEqual([])
+    const evento = await prisma.historial.findFirst({
+      where: { idActividad: id, tipoEvento: 'actividad_modificada' },
+    })
+    expect(evento?.datos).toMatchObject({
+      antes: { numeroEquiposEsperado: DATOS_ACTIVIDAD.numeroEquiposEsperado },
+      despues: { numeroEquiposEsperado: 6 },
+    })
+  })
+
+  it('la descripción no se edita después de crear la actividad', async () => {
     const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
     const { id } = await crearActividad(cookieOrganizador)
 
@@ -328,16 +348,9 @@ describe('PATCH /api/actividades/:id', () => {
       .set('Cookie', cookieOrganizador)
       .send({ nombre: 'Ecosistemas urbanos' })
 
-    expect(respuesta.status).toBe(200)
-    expect(respuesta.body.actividad.nombre).toBe('Ecosistemas urbanos')
-    expect(respuesta.body.calendariosSinRecalcular).toEqual([])
-    const evento = await prisma.historial.findFirst({
-      where: { idActividad: id, tipoEvento: 'actividad_modificada' },
-    })
-    expect(evento?.datos).toMatchObject({
-      antes: { nombre: DATOS_ACTIVIDAD.nombre },
-      despues: { nombre: 'Ecosistemas urbanos' },
-    })
+    expect(respuesta.status).toBe(400)
+    const actividad = await prisma.actividad.findUniqueOrThrow({ where: { idActividad: id } })
+    expect(actividad.nombre).toBe(DATOS_ACTIVIDAD.nombre)
   })
 
   it('al mover el término, recalcula el calendario generado y conserva sus identificadores', async () => {
@@ -394,7 +407,7 @@ describe('PATCH /api/actividades/:id', () => {
     const respuesta = await request(app)
       .patch(`/api/actividades/${id}`)
       .set('Cookie', cookieParticipante)
-      .send({ objetivo: 'Otro objetivo' })
+      .send({ numeroEquiposEsperado: 2 })
 
     expect(respuesta.status).toBe(403)
   })
@@ -568,7 +581,8 @@ describe('POST /api/actividades/:id/inscripcion/cierre', () => {
     const respuestaUnion = await request(app)
       .post(`/api/claves/${claveIngreso}/union`)
       .set('Cookie', cookieTardio)
-    expect(respuestaUnion.status).toBe(404)
+    expect(respuestaUnion.status).toBe(409)
+    expect(respuestaUnion.body.codigo).toBe('inscripcion_cerrada')
   })
 
   it('rechaza con 422 si no hay ningún participante', async () => {

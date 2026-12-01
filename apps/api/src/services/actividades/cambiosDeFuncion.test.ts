@@ -64,35 +64,83 @@ describe('evaluarCambioEnCurso', () => {
     })
   })
 
-  it('espacio_equipo: tocar un elemento ya habilitado con datos se impide', () => {
-    const antes = espacio({
-      metas: 'opcional',
+  // Cada elemento se juzga por separado (revisión del 30 nov).
+  const TODOS_OPCIONALES = espacio({
+    metas: 'opcional',
+    planeacion: 'opcional',
+    avances: 'opcional',
+    recursos: 'opcional',
+    producto: 'opcional',
+  })
+
+  it('espacio_equipo: pasar un elemento con contenido entre opcional y obligatorio se permite', () => {
+    const despues = espacio({
+      metas: 'obligatorio',
       planeacion: 'opcional',
       avances: 'opcional',
       recursos: 'opcional',
       producto: 'opcional',
     })
-    for (const despues of [
-      espacio({
-        metas: 'deshabilitado',
-        planeacion: 'opcional',
-        avances: 'opcional',
-        recursos: 'opcional',
-        producto: 'opcional',
-      }),
-      espacio({
-        metas: 'obligatorio',
-        planeacion: 'opcional',
-        avances: 'opcional',
-        recursos: 'opcional',
-        producto: 'opcional',
-      }),
-    ]) {
-      expect(evaluarCambioEnCurso('espacio_equipo', antes, despues, CON_DATOS)).toEqual({
-        permitido: false,
-        motivo: CON_DATOS,
-      })
-    }
+    expect(
+      evaluarCambioEnCurso(
+        'espacio_equipo',
+        TODOS_OPCIONALES,
+        despues,
+        CON_DATOS,
+        new Set(['metas']),
+      ),
+    ).toEqual({ permitido: true })
+  })
+
+  it('espacio_equipo: deshabilitar un elemento solo se impide si ese elemento tiene contenido', () => {
+    const sinMetas = espacio({
+      metas: 'deshabilitado',
+      planeacion: 'opcional',
+      avances: 'opcional',
+      recursos: 'opcional',
+      producto: 'opcional',
+    })
+    expect(
+      evaluarCambioEnCurso(
+        'espacio_equipo',
+        TODOS_OPCIONALES,
+        sinMetas,
+        CON_DATOS,
+        new Set(['metas']),
+      ),
+    ).toEqual({ permitido: false, motivo: 'Metas ya tiene contenido: no puede deshabilitarse.' })
+    // Otro elemento tiene contenido, pero Metas no: sí se puede.
+    expect(
+      evaluarCambioEnCurso(
+        'espacio_equipo',
+        TODOS_OPCIONALES,
+        sinMetas,
+        CON_DATOS,
+        new Set(['avances']),
+      ),
+    ).toEqual({ permitido: true })
+  })
+
+  it('espacio_equipo: varios bloqueados se nombran juntos', () => {
+    const sinDos = espacio({
+      metas: 'deshabilitado',
+      planeacion: 'opcional',
+      avances: 'deshabilitado',
+      recursos: 'opcional',
+      producto: 'opcional',
+    })
+    expect(
+      evaluarCambioEnCurso(
+        'espacio_equipo',
+        TODOS_OPCIONALES,
+        sinDos,
+        CON_DATOS,
+        new Set(['metas', 'avances']),
+      ),
+    ).toEqual({
+      permitido: false,
+      motivo: 'Metas, Avances ya tienen contenido: no pueden deshabilitarse.',
+    })
   })
 
   it('formacion_equipos, con su motivo fijo, no cambia una vez cerrada', () => {

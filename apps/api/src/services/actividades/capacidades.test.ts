@@ -245,15 +245,7 @@ describe('autorizar: ajustar_periodos', () => {
   })
 })
 
-describe('autorizar: editar_descripcion y ajustar_fechas', () => {
-  it('la descripción se corrige solo durante la creación', () => {
-    const permitidas: EstadoActividad[] = ['configuracion', 'inscripcion', 'formacion_equipos']
-    for (const estado of TODAS_LAS_FASES) {
-      const resultado = autorizar(actor('organizador'), 'editar_descripcion', { estado })
-      expect(resultado.concedido).toBe(permitidas.includes(estado))
-    }
-  })
-
+describe('autorizar: ajustar_fechas', () => {
   it('las fechas se mueven hasta el cierre; no en una actividad archivada', () => {
     for (const estado of TODAS_LAS_FASES) {
       const resultado = autorizar(actor('organizador'), 'ajustar_fechas', { estado })
@@ -262,20 +254,20 @@ describe('autorizar: editar_descripcion y ajustar_fechas', () => {
   })
 
   it('un co-organizador necesita configurar_actividad y un participante nunca puede', () => {
-    for (const accion of ['editar_descripcion', 'ajustar_fechas'] as const) {
-      const en = { estado: 'inscripcion' } as const
-      expect(autorizar(actor('co_organizador', ['gestionar_equipos']), accion, en)).toEqual({
+    const en = { estado: 'inscripcion' } as const
+    expect(autorizar(actor('co_organizador', ['gestionar_equipos']), 'ajustar_fechas', en)).toEqual(
+      {
         concedido: false,
         motivo: 'rol',
-      })
-      expect(autorizar(actor('co_organizador', ['configurar_actividad']), accion, en)).toEqual({
-        concedido: true,
-      })
-      expect(autorizar(actor('participante'), accion, en)).toEqual({
-        concedido: false,
-        motivo: 'rol',
-      })
-    }
+      },
+    )
+    expect(
+      autorizar(actor('co_organizador', ['configurar_actividad']), 'ajustar_fechas', en),
+    ).toEqual({ concedido: true })
+    expect(autorizar(actor('participante'), 'ajustar_fechas', en)).toEqual({
+      concedido: false,
+      motivo: 'rol',
+    })
   })
 })
 
@@ -314,7 +306,6 @@ const ACCIONES_DE_ACTIVIDADES: AccionActividad[] = [
   'iniciar_cierre',
   'archivar',
   'agregar_coorganizador',
-  'editar_descripcion',
   'ajustar_fechas',
 ]
 
@@ -572,7 +563,6 @@ describe('capacidadesDe', () => {
         'cerrar_inscripcion',
         'agregar_coorganizador',
         'configurar_calificacion',
-        'editar_descripcion',
         'ajustar_fechas',
       ]),
     )
