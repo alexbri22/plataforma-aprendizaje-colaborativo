@@ -6,6 +6,8 @@ import type { UsuarioPublico } from '../services/cuentas/cuentas.service.js'
 import {
   asignarCurso,
   cambiarRequerido,
+  listarMisCursosDeActividades,
+  marcarFormacionVista,
   obtenerFormacionDeActividad,
   quitarAsignacion,
   type ContextoFormacion,
@@ -42,6 +44,13 @@ function validarAsignacion(cuerpo: unknown): DatosAsignacion {
   }
 }
 
+// GET /api/me/formacion/actividades: los cursos que le asignaron a quien
+// consulta en las actividades donde participa (para "Mi formación").
+formacionActividadRouter.get('/me/formacion/actividades', exigirSesion, async (req, res) => {
+  const actor = req.actor as UsuarioPublico
+  res.status(200).json({ cursos: await listarMisCursosDeActividades(actor.idUsuario) })
+})
+
 // GET /api/actividades/{id}/formacion: lo que ve quien consulta. Quien
 // organiza, todas las asignaciones con quién terminó cada curso; quien
 // participa, las del grupo y las suyas, con su propio estado.
@@ -52,6 +61,18 @@ formacionActividadRouter.get(
   async (req, res) => {
     const actor = req.actor as UsuarioPublico
     res.status(200).json(await obtenerFormacionDeActividad(contextoDe(req), actor.idUsuario))
+  },
+)
+
+// PUT /api/actividades/{id}/formacion/vista: quien participa ya vio sus
+// cursos; los que tenía dejan de ser nuevos y se apaga el punto del menú.
+formacionActividadRouter.put(
+  '/actividades/:id/formacion/vista',
+  exigirSesion,
+  cargarContextoActividad,
+  async (req, res) => {
+    await marcarFormacionVista(contextoDe(req))
+    res.status(204).end()
   },
 )
 

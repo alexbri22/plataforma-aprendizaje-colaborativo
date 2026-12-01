@@ -1,7 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
-import { AvisoError, Badge, Button, Card, IconoCargando, Paginacion } from '../../components/ui'
+import {
+  AvisoError,
+  Badge,
+  Button,
+  Card,
+  IconoCargando,
+  Modal,
+  Paginacion,
+} from '../../components/ui'
 import type { CursoAsignado, EstadoEnCurso, FormacionDeActividad } from './formacion.api'
 import { formatoFecha } from './formato'
 import { IconoFlecha } from './iconos'
@@ -10,6 +18,7 @@ import { usePaginaLocal } from './usePaginaLocal'
 import {
   useCambiarRequerido,
   useFormacionDeActividad,
+  useMarcarFormacionVista,
   useQuitarAsignacion,
 } from './useFormacionActividad'
 import styles from './FormacionActividad.module.css'
@@ -39,7 +48,7 @@ export function PantallaFormacionActividad() {
         ) : consulta.data.vista === 'organiza' ? (
           <VistaOrganiza idActividad={id} formacion={consulta.data} />
         ) : (
-          <VistaParticipa formacion={consulta.data} />
+          <VistaParticipa idActividad={id} formacion={consulta.data} />
         )}
       </div>
     </AppShell>
@@ -58,11 +67,19 @@ function EtiquetaRequerido({ requerido }: { requerido: boolean }) {
   )
 }
 
-function TituloCurso({ curso }: { curso: CursoAsignado['curso'] }) {
+// Los enlaces al curso llevan la actividad de origen: desde el curso y sus
+// lecciones se puede volver aquí (origenActividad.tsx).
+function TituloCurso({
+  curso,
+  idActividad,
+}: {
+  curso: CursoAsignado['curso']
+  idActividad: string
+}) {
   return (
     <h3 className={styles.titulo}>
       {curso.disponible ? (
-        <Link to={`/cursos/${curso.idCurso}`}>{curso.titulo}</Link>
+        <Link to={`/cursos/${curso.idCurso}?actividad=${idActividad}`}>{curso.titulo}</Link>
       ) : (
         curso.titulo
       )}
@@ -188,6 +205,9 @@ function TarjetaOrganiza({
   // En un grupo grande la lista de quién lo terminó va por páginas.
   const paginaAvance = usePaginaLocal(avance, POR_PAGINA_AVANCE)
   const ocupado = cambiar.isPending || quitar.isPending
+  // Quitar pide confirmación: se borra al instante y, para volver, habría que
+  // asignarlo de nuevo.
+  const [confirmandoQuitar, setConfirmandoQuitar] = useState(false)
 
   return (
     <Card className={styles.tarjeta}>
@@ -198,7 +218,7 @@ function TarjetaOrganiza({
         </span>
         <span>{minutos(a.curso)}</span>
       </div>
-      <TituloCurso curso={a.curso} />
+      <TituloCurso curso={a.curso} idActividad={idActividad} />
       {a.destinatario ? <p className={styles.nota}>Para {a.destinatario.nombre}</p> : null}
 
       <details className={styles.avance}>
@@ -214,6 +234,9 @@ function TarjetaOrganiza({
               {p.fechaFinalizacion ? (
                 <span className={styles.terminado}>
                   Terminó el {formatoFecha(p.fechaFinalizacion)}
+                  {/* Cuenta como terminado, pero quien organiza debe saber que
+                      no lo hizo por esta actividad. */}
+                  {p.fechaFinalizacion < a.fechaAsignacion ? ' (antes de asignarlo)' : ''}
                 </span>
               ) : (
                 <span className={styles.nota}>Pendiente</span>
@@ -251,12 +274,34 @@ function TarjetaOrganiza({
             size="sm"
             disabled={ocupado}
             aria-label={`Quitar «${a.curso.titulo}»${a.destinatario ? ` de ${a.destinatario.nombre}` : ''}`}
-            onClick={() => quitar.mutate(a.idAsignacion)}
+            onClick={() => setConfirmandoQuitar(true)}
           >
             Quitar
           </Button>
         </div>
       ) : null}
+
+      <Modal
+        abierto={confirmandoQuitar}
+        onCerrar={() => setConfirmandoQuitar(false)}
+        titulo="¿Quitar este curso?"
+        descripcion={`«${a.curso.titulo}» dejará de aparecer ${a.destinatario ? `para ${a.destinatario.nombre}` : 'para todo el grupo'} en esta actividad. El avance de cada persona en el curso se queda.`}
+      >
+        <div className={styles.acciones}>
+          <Button variant="secondary" onClick={() => setConfirmandoQuitar(false)}>
+            Cancelar
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirmandoQuitar(false)
+              quitar.mutate(a.idAsignacion)
+            }}
+          >
+            Sí, quitar
+          </Button>
+        </div>
+      </Modal>
     </Card>
   )
 }
@@ -269,7 +314,22 @@ const ETIQUETAS_ESTADO: Record<EstadoEnCurso, string> = {
   terminado: 'Terminado',
 }
 
-function VistaParticipa({ formacion }: { formacion: FormacionDeActividad }) {
+function VistaParticipa({
+  idActividad,
+  formacion,
+}: {
+  idActividad: string
+  formacion: FormacionDeActividad
+}) {
+  // Entrar aquí es verlos: el punto de "Formación" en el menú se apaga. Las
+  // etiquetas "Nuevo" se quedan durante esta visita.
+  const marcarVista = useMarcarFormacionVista(idActividad)
+  const { mutate: marcar } = marcarVista
+  const hayNuevos = (formacion.sinVer ?? 0) > 0
+  useEffect(() => {
+    if (hayNuevos) marcar()
+  }, [hayNuevos, marcar])
+
   return (
     <>
       <div className={styles.introduccion}>
@@ -292,6 +352,14 @@ function VistaParticipa({ formacion }: { formacion: FormacionDeActividad }) {
               <Card className={styles.tarjeta}>
                 <div className={styles.meta}>
                   <span className={styles.insignias}>
+                    {/* Como "Decisión nueva" en Mis propuestas, con el mismo
+                        punto que encendía el menú. */}
+                    {a.nuevo ? (
+                      <span className={styles.nuevo}>
+                        <span className={styles.puntoNuevo} aria-hidden="true" />
+                        Nuevo
+                      </span>
+                    ) : null}
                     <EtiquetaRequerido requerido={a.requerido} />
                     {a.destinatario ? <Badge variant="neutral">Para ti</Badge> : null}
                     {a.miEstado === 'terminado' ? (
@@ -304,11 +372,14 @@ function VistaParticipa({ formacion }: { formacion: FormacionDeActividad }) {
                   </span>
                   <span>{minutos(a.curso)}</span>
                 </div>
-                <TituloCurso curso={a.curso} />
+                <TituloCurso curso={a.curso} idActividad={idActividad} />
                 {a.curso.resumen ? <p className={styles.nota}>{a.curso.resumen}</p> : null}
                 <div className={styles.accionesTarjeta}>
                   {a.curso.disponible ? (
-                    <Link to={`/cursos/${a.curso.idCurso}`} className={styles.enlace}>
+                    <Link
+                      to={`/cursos/${a.curso.idCurso}?actividad=${idActividad}`}
+                      className={styles.enlace}
+                    >
                       {a.miEstado === 'en_curso'
                         ? 'Continuar'
                         : a.miEstado === 'terminado'

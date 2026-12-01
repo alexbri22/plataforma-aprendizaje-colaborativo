@@ -193,6 +193,55 @@ describe('GET /api/admin/usuarios: páginas y filtros', () => {
   })
 })
 
+describe('iniciar sesión mientras se desactiva la cuenta', () => {
+  // La desactivación toma la fila del usuario, la marca desactivada y borra
+  // sus sesiones; aquí se queda a medio camino (sin confirmar) mientras la
+  // persona inicia sesión. Sin el bloqueo en iniciarSesion, el inicio leía la
+  // cuenta activa y creaba su sesión después del borrado: esa sesión
+  // sobrevivía y volvía a dar acceso al reactivar la cuenta.
+  it('no deja ninguna sesión viva', async () => {
+    const ada = await registrar(DATOS_USUARIO)
+    await prisma.sesion.deleteMany({ where: { idUsuario: ada.id } })
+    // Con el pool ya abierto, el inicio de sesión no espera conexión.
+    await Promise.all(
+      Array.from({ length: 4 }, () => prisma.$transaction((tx) => tx.$queryRaw`SELECT 1`)),
+    )
+
+    let soltar!: () => void
+    const suelta = new Promise<void>((r) => (soltar = r))
+    let bloqueada!: () => void
+    const yaBloqueada = new Promise<void>((r) => (bloqueada = r))
+    const desactivacion = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM usuarios WHERE id_usuario = ${ada.id} FOR UPDATE`
+        await tx.usuario.update({
+          where: { idUsuario: ada.id },
+          data: { estadoCuenta: 'desactivada' },
+        })
+        await tx.sesion.deleteMany({ where: { idUsuario: ada.id } })
+        bloqueada()
+        await suelta
+      },
+      { timeout: 20_000 },
+    )
+    await yaBloqueada
+
+    const inicio = request(app)
+      .post('/api/sesion')
+      .send({ correo: DATOS_USUARIO.correo, contrasena: DATOS_USUARIO.contrasena })
+      .then((r) => r)
+    // Tiempo para que el inicio verifique la contraseña y llegue a la fila.
+    await new Promise((r) => setTimeout(r, 1500))
+    soltar()
+    await desactivacion
+    const respuesta = await inicio
+
+    expect(respuesta.status).toBe(401)
+    expect(respuesta.body.codigo).toBe('cuenta_desactivada')
+    expect(await prisma.sesion.count({ where: { idUsuario: ada.id } })).toBe(0)
+  }, 30_000)
+})
+
 describe('POST /api/admin/usuarios/:id/contrasena', () => {
   it('responde 403 a una cuenta de usuario', async () => {
     const usuario = await registrar(DATOS_USUARIO)

@@ -1013,3 +1013,25 @@ Tres partes: la lección de autoevaluación, activar o desactivar cuentas desde 
 
 - Buscador en Admin → Cursos y Rutas (Recursos ya lo admite en la API, pero la pantalla no lo usa).
 - Revisar en el navegador el lado del administrador (no hay cuenta de admin local).
+
+## Nota de implementación: la formación se encuentra desde la actividad (1 de diciembre de 2026)
+
+Sale de un recorrido en el navegador con cuatro perfiles (organiza, coorganiza, participa y una cuenta nueva que se une con clave). Lo básico funcionaba; el problema era encontrarlo.
+
+### Decisiones
+
+- **"Formación" fuera de las etapas.** En el menú de la actividad es una entrada fija bajo el nombre, para todos los roles y en todas las etapas (`seccionFormacion` en `construirNavActividad.ts`). Antes, para quien participa, vivía en _Desarrollo_ y quien se acababa de unir no veía su curso requerido; para quien organiza, en _Creación_, que queda plegada al avanzar. Para quien participa lleva un punto de notificación (ver abajo).
+- **Aviso en "Datos de la actividad"** (`AvisoFormacionActividad`, que Actividades solo inserta). A quien participa le dice cuántos cursos requeridos le faltan y que puede empezar ya. A quien organiza sin cursos asignados, que puede asignarlos. Si no hay nada que decir, no ocupa lugar.
+- **El curso recuerda de qué actividad viene.** Los enlaces de la formación de una actividad llevan `?actividad=<id>`, que la ficha y las lecciones conservan (`origenActividad.ts`). La ficha regresa a "Formación de «actividad»" y dice si el curso es requerido o sugerido ahí. Al terminar, el aviso ofrece "Volver a la actividad". Sin sesión, sin membresía o sin el parámetro, todo se ve como antes. Va en la dirección y no en el estado de la navegación para que sobreviva a recargar.
+- **Mi formación: "Te los pidieron en tus actividades".** `GET /api/me/formacion/actividades` devuelve los cursos del grupo y los propios de cada actividad no archivada donde la persona participa, primero los requeridos, con su estado. La sección muestra los que faltan terminar; los terminados ya están en _Cursos_. Para las membresías se usa `listarMembresiasParaFormacion` de Actividades.
+- **Ajustes:** "Quitar" pide confirmación. El modal de asignar muestra el área y el nivel, y tiene "Ver curso ↗" en otra pestaña. En la lista de quién terminó, un curso terminado antes de asignarse dice "(antes de asignarlo)".
+
+- **El punto de "Formación" es una notificación** (decisión de Carlos). Se enciende cuando a quien participa le asignan un curso nuevo, requerido o sugerido, para el grupo o solo para él, y se apaga al entrar a "Formación" de esa actividad. Cambiar un curso entre requerido y sugerido no cuenta como nuevo; quitarlo y volver a asignarlo sí. La tabla `vistas_formacion_actividad` (de Formación, una fila por membresía) guarda la última vista; `GET …/formacion` devuelve `sinVer` y `nuevo` por curso, y `PUT …/formacion/vista` la marca (con dos a la vez se queda la fecha más reciente). En la pantalla, los cursos nuevos llevan "Nuevo" durante esa visita. Quien organiza no tiene punto. El aviso de "Datos de la actividad" sigue siendo de pendientes: se va al terminar los requeridos.
+
+### Archivos de Actividades que se tocaron (avisar a Alejandro)
+
+`construirNavActividad.ts` (y su prueba), `useNavActividad.ts`, `AppShell.tsx` (el punto de aviso en un ítem del nivel), `PantallaResumenActividad.tsx` (inserta el aviso, y su prueba simula la llamada) y `actividades.service.ts` (`listarMembresiasParaFormacion`).
+
+### Pendiente
+
+- Asignar un curso a un equipo completo.

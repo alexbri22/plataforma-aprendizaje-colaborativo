@@ -262,3 +262,42 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* "Ver curso ↗" en cada opción del modal de asignar: discreto, para revisar
+   el curso en otra pestaña antes de elegirlo. */
+.verCurso {
+  width: fit-content;
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.verCurso:hover {
+  text-decoration: underline;
+}
+
+.verCurso:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* "Nuevo": un curso asignado después de la última vez que la persona entró
+   aquí. Texto en el primario con el punto del menú; no es un Badge para no
+   confundirse con "Requerido". */
+.nuevo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.puntoNuevo {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}

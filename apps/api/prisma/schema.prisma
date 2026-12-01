@@ -305,19 +305,21 @@ model Membresia {
   usuario   Usuario                         @relation(fields: [idUsuario], references: [idUsuario], onDelete: Cascade)
   permisos  PermisoCoorganizadorMembresia[]
 
-  insigniasOtorgadas    InsigniaOtorgada[]      @relation("otorgante")
-  insigniasRecibidas    InsigniaOtorgada[]      @relation("receptor")
+  insigniasOtorgadas    InsigniaOtorgada[]       @relation("otorgante")
+  insigniasRecibidas    InsigniaOtorgada[]       @relation("receptor")
   integranteEquipo      IntegranteEquipo?
   elementosDeEquipo     ElementoEspacioEquipo[]
   entradasBitacora      Bitacora[]
   respuestasInstrumento RespuestaInstrumento[]
   entregasInstrumento   EntregaInstrumento[]
-  puntajesRecibidos     PuntajeCapturado[]      @relation("puntajeRecibido")
-  puntajesCapturados    PuntajeCapturado[]      @relation("puntajeCapturado")
+  puntajesRecibidos     PuntajeCapturado[]       @relation("puntajeRecibido")
+  puntajesCapturados    PuntajeCapturado[]       @relation("puntajeCapturado")
   publicaciones         PublicacionProyecto[]
   comentarios           Comentario[]
   // Cursos asignados solo a esta persona (INT-01).
   cursosAsignados       CursoDeActividad[]
+  // Cuándo vio por última vez la formación de la actividad (INT-01).
+  vistaFormacion        VistaFormacionActividad?
 
   @@unique([idActividad, idUsuario])
   @@map("membresias")
@@ -1291,4 +1293,16 @@ model CursoDeActividad {
   @@index([idCurso])
   @@index([idMembresia])
   @@map("cursos_de_actividad")
+}
+
+// Cuándo vio quien participa la formación de su actividad por última vez
+// (INT-01). Los cursos asignados después cuentan como nuevos: encienden el
+// punto del menú y llevan "Nuevo" en la pantalla. Sin fila, todo es nuevo.
+model VistaFormacionActividad {
+  idMembresia String   @id @map("id_membresia")
+  vistaEn     DateTime @map("vista_en")
+
+  membresia Membresia @relation(fields: [idMembresia], references: [idMembresia], onDelete: Cascade)
+
+  @@map("vistas_formacion_actividad")
 }

@@ -1299,6 +1299,9 @@ export interface CursoAsignado {
   }
   /** Solo para quien participa: su propio estado. */
   miEstado?: EstadoEnCurso
+  /** Solo para quien participa: asignado después de la última vez que vio la
+   * formación de la actividad. */
+  nuevo?: boolean
   /** Solo para quien organiza: quién lo terminó y cuándo, nada más. */
   avance?: { idMembresia: string; nombre: string; fechaFinalizacion: string | null }[]
 }
@@ -1306,6 +1309,8 @@ export interface CursoAsignado {
 export interface FormacionDeActividad {
   vista: 'organiza' | 'participa'
   puedeConfigurar: boolean
+  /** Solo para quien participa: cuántos cursos no ha visto. */
+  sinVer?: number
   asignaciones: CursoAsignado[]
   /** Solo para quien organiza: a quién se le puede asignar un curso. */
   participantes?: { idMembresia: string; nombre: string }[]
@@ -1320,6 +1325,25 @@ export interface DatosAsignacion {
 
 function rutaFormacionActividad(idActividad: string): string {
   return `/api/actividades/${encodeURIComponent(idActividad)}/formacion`
+}
+
+/** Un curso que me asignaron en una de mis actividades (para Mi formación). */
+export interface CursoDeMisActividades {
+  idAsignacion: string
+  requerido: boolean
+  actividad: { idActividad: string; nombre: string }
+  curso: CursoAsignado['curso']
+  miEstado: EstadoEnCurso
+}
+
+// GET /api/me/formacion/actividades: lo que me pidieron en las actividades
+// donde participo, primero lo requerido.
+export async function listarMisCursosDeActividades(): Promise<CursoDeMisActividades[]> {
+  const { cursos } = await pedir<{ cursos: CursoDeMisActividades[] }>(
+    '/api/me/formacion/actividades',
+    'No pudimos cargar los cursos de tus actividades. Intenta de nuevo.',
+  )
+  return cursos
 }
 
 export function obtenerFormacionDeActividad(idActividad: string): Promise<FormacionDeActividad> {
@@ -1349,6 +1373,15 @@ export function cambiarRequeridoActividad(
     `${rutaFormacionActividad(idActividad)}/${encodeURIComponent(idAsignacion)}`,
     'No pudimos cambiar el curso. Intenta de nuevo.',
     json('PATCH', { requerido }),
+  )
+}
+
+/** Quien participa vio sus cursos: dejan de ser nuevos. */
+export function marcarFormacionVista(idActividad: string): Promise<void> {
+  return pedir<void>(
+    `${rutaFormacionActividad(idActividad)}/vista`,
+    'No pudimos marcar tus cursos como vistos.',
+    { method: 'PUT' },
   )
 }
 

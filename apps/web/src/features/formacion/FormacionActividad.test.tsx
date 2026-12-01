@@ -12,6 +12,7 @@ import {
   listarCursos,
   obtenerFormacionDeActividad,
   quitarAsignacionActividad,
+  marcarFormacionVista,
   type CursoAsignado,
   type FormacionDeActividad,
 } from './formacion.api'
@@ -66,6 +67,7 @@ vi.mock('./formacion.api', async () => {
     asignarCursoActividad: vi.fn(),
     cambiarRequeridoActividad: vi.fn(),
     quitarAsignacionActividad: vi.fn(),
+    marcarFormacionVista: vi.fn(),
     listarCursos: vi.fn(),
   }
 })
@@ -207,9 +209,45 @@ describe('quien organiza', () => {
     await user.click(within(grupo).getByRole('button', { name: 'Cambiar a sugerido' }))
     expect(cambiarRequeridoActividad).toHaveBeenCalledWith('act-1', 'as1', false)
 
-    await user.click(screen.getByRole('button', { name: 'Quitar «Retrospectivas» de Beto Díaz' }))
+    // Quitar pide confirmación: cancelar no borra nada.
+    const quitar = screen.getByRole('button', { name: 'Quitar «Retrospectivas» de Beto Díaz' })
+    await user.click(quitar)
+    const confirmacion = screen.getByRole('dialog', { name: '¿Quitar este curso?' })
+    expect(confirmacion).toHaveTextContent(
+      '«Retrospectivas» dejará de aparecer para Beto Díaz en esta actividad.',
+    )
+    await user.click(within(confirmacion).getByRole('button', { name: 'Cancelar' }))
+    expect(quitarAsignacionActividad).not.toHaveBeenCalled()
+
+    await user.click(quitar)
+    await user.click(screen.getByRole('button', { name: 'Sí, quitar' }))
     expect(quitarAsignacionActividad).toHaveBeenCalledWith('act-1', 'as2')
     expect(await screen.findByText('Todavía no hay cursos para todo el grupo.')).toBeInTheDocument()
+  })
+
+  it('si alguien lo terminó antes de asignarlo, lo dice', async () => {
+    const user = userEvent.setup()
+    vi.mocked(obtenerFormacionDeActividad).mockResolvedValue({
+      ...ORGANIZA,
+      asignaciones: [
+        asignacion({
+          avance: [
+            {
+              idMembresia: 'm-ana',
+              nombre: 'Ana López',
+              fechaFinalizacion: '2026-11-10T12:00:00.000Z',
+            },
+          ],
+        }),
+      ],
+    })
+    renderPantalla()
+
+    const grupo = await screen.findByRole('region', { name: 'Para todo el grupo' })
+    await user.click(within(grupo).getByText('1 de 1 lo terminó'))
+    expect(
+      within(grupo).getByText('Terminó el 10 de noviembre de 2026 (antes de asignarlo)'),
+    ).toBeInTheDocument()
   })
 
   it('asigna un curso a una sola persona, como sugerido', async () => {
@@ -231,8 +269,8 @@ describe('quien organiza', () => {
           idCurso: 'c3',
           titulo: 'Escucha activa',
           resumen: '',
-          area: null,
-          nivel: null,
+          area: 'comunicacion',
+          nivel: 'inicial',
           elementos: [],
           numLecciones: 2,
           duracionMin: 20,
@@ -248,6 +286,13 @@ describe('quien organiza', () => {
     const dialogo = screen.getByRole('dialog', { name: 'Asignar un curso' })
     // El que ya es del grupo no se puede elegir.
     expect(await within(dialogo).findByRole('radio', { name: /Acuerdos claros/ })).toBeDisabled()
+    // Cada opción dice de qué trata y deja revisarla en otra pestaña.
+    expect(
+      within(dialogo).getByText('Comunicación · Inicial · 2 lecciones · 20 min'),
+    ).toBeInTheDocument()
+    expect(
+      within(dialogo).getByRole('link', { name: 'Ver «Escucha activa» en otra pestaña' }),
+    ).toHaveAttribute('target', '_blank')
     await user.click(within(dialogo).getByRole('radio', { name: /Escucha activa/ }))
     await user.selectOptions(within(dialogo).getByLabelText('Para'), 'm-ana')
     await user.selectOptions(within(dialogo).getByLabelText('Cómo'), 'sugerido')
@@ -303,8 +348,58 @@ describe('quien participa', () => {
     expect(within(tarjetas[1]).getByText('Para ti')).toBeInTheDocument()
     expect(within(tarjetas[1]).getByRole('link', { name: /Continuar/ })).toHaveAttribute(
       'href',
-      '/cursos/c2',
+      '/cursos/c2?actividad=act-1',
     )
     expect(screen.queryByRole('button', { name: 'Asignar un curso' })).not.toBeInTheDocument()
+  })
+
+  it('al entrar con cursos nuevos los marca como vistos y señala cuál es nuevo', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue({
+      ...ACTIVIDAD,
+      rol: 'participante',
+      capacidades: [],
+    })
+    vi.mocked(marcarFormacionVista).mockResolvedValue(undefined)
+    vi.mocked(obtenerFormacionDeActividad).mockResolvedValue({
+      vista: 'participa',
+      puedeConfigurar: false,
+      sinVer: 1,
+      asignaciones: [
+        asignacion({ miEstado: 'en_curso', nuevo: false }),
+        asignacion({
+          idAsignacion: 'as2',
+          curso: { ...CURSO, idCurso: 'c2', titulo: 'Retrospectivas' },
+          miEstado: 'sin_empezar',
+          nuevo: true,
+        }),
+      ],
+    })
+    renderPantalla()
+
+    const lista = await screen.findByRole('list', { name: 'Mis cursos de la actividad' })
+    const tarjetas = within(lista).getAllByRole('listitem')
+    expect(within(tarjetas[1]).getByText('Nuevo')).toBeInTheDocument()
+    expect(within(tarjetas[0]).queryByText('Nuevo')).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(marcarFormacionVista).toHaveBeenCalledWith('act-1'))
+    // La etiqueta se queda durante esta visita.
+    expect(within(tarjetas[1]).getByText('Nuevo')).toBeInTheDocument()
+  })
+
+  it('sin cursos nuevos no marca nada', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue({
+      ...ACTIVIDAD,
+      rol: 'participante',
+      capacidades: [],
+    })
+    vi.mocked(obtenerFormacionDeActividad).mockResolvedValue({
+      vista: 'participa',
+      puedeConfigurar: false,
+      sinVer: 0,
+      asignaciones: [asignacion({ miEstado: 'en_curso', nuevo: false })],
+    })
+    renderPantalla()
+
+    await screen.findByRole('list', { name: 'Mis cursos de la actividad' })
+    expect(marcarFormacionVista).not.toHaveBeenCalled()
   })
 })

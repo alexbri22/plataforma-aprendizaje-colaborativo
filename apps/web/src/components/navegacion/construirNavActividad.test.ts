@@ -87,13 +87,7 @@ describe('construirNavActividad: quien organiza', () => {
     expect(nav.volver).toEqual({ etiqueta: 'Organizo', to: '/actividades/organizo' })
     expect(etapas(nav).map((e) => e.etiqueta)).toEqual(['Creación', 'Desarrollo', 'Cierre'])
     expect(porEtapa(nav)).toEqual({
-      creacion: [
-        'Datos de la actividad',
-        'Planificar',
-        'Formación',
-        'Inscripción',
-        'Conformación de equipos',
-      ],
+      creacion: ['Datos de la actividad', 'Planificar', 'Inscripción', 'Conformación de equipos'],
       desarrollo: ['Operación de la planeación', 'Equipos', 'Evaluación y retroalimentación'],
       cierre: [
         'Confirmar cierre de actividad',
@@ -315,18 +309,36 @@ describe('construirNavActividad: quien participa', () => {
       ...sobrescribir,
     })
 
-  // INT-01 (incremento 7 de Formación): los cursos que le asignaron.
-  it('tiene "Formación" en Desarrollo, que se marca al estar ahí', () => {
+  // INT-01 (Formación): los cursos que le asignaron. Fuera de las etapas,
+  // bajo el nombre de la actividad: se ve desde que se une, aunque la
+  // actividad siga en Creación.
+  it('tiene "Formación" fuera de las etapas, desde Creación, y se marca al estar ahí', () => {
     const nav = construirNavActividad({
-      actividad: participante(),
-      miEquipo: EQUIPO,
+      actividad: participante({ fase: 'inscripcion' }),
       contexto: { idActividad: 'a1', seccion: 'formacion' },
     })
-    const formacion = hojas(etapas(nav).find((e) => e.clave === 'desarrollo')!.entradas).find(
-      (h) => h.etiqueta === 'Formación',
-    )
-    expect(formacion?.to).toBe('/actividades/a1/formacion')
+    expect(nav.secciones[0].clave).toBe('formacion')
+    expect(enlace(nav, 'Formación')).toBe('/actividades/a1/formacion')
     expect(activos(nav)).toEqual(['Formación'])
+    expect(Object.values(porEtapa(nav)).flat()).not.toContain('Formación')
+  })
+
+  it('con cursos nuevos sin ver, "Formación" lleva un aviso que lo explica', () => {
+    const conPendientes = construirNavActividad({
+      actividad: participante(),
+      miEquipo: EQUIPO,
+      contexto: { idActividad: 'a1', seccion: 'resumen' },
+      cursosNuevos: 2,
+    })
+    const item = conPendientes.secciones[0].entradas[0]
+    expect(item).toMatchObject({ aviso: '2 cursos nuevos sin ver' })
+
+    const sinPendientes = construirNavActividad({
+      actividad: participante(),
+      miEquipo: EQUIPO,
+      contexto: { idActividad: 'a1', seccion: 'resumen' },
+    })
+    expect(sinPendientes.secciones[0].entradas[0]).not.toHaveProperty('aviso')
   })
 
   it('ve las etapas, con "Mi equipo" como título dentro de Desarrollo', () => {

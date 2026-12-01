@@ -44,6 +44,11 @@ vi.mock('./formacion.api', async () => {
     obtenerMiFormacion: vi.fn().mockResolvedValue({ enCurso: [], completados: [] }),
     obtenerPreferencias: vi.fn().mockResolvedValue([]),
     obtenerMisConstancias: vi.fn().mockResolvedValue({ constancias: [], publicas: false }),
+    listarMisCursosDeActividades: vi.fn().mockResolvedValue([]),
+    listarRecursosGuardados: vi.fn().mockResolvedValue({
+      recursos: [],
+      paginacion: { pagina: 1, porPagina: 9, total: 0, totalPaginas: 0 },
+    }),
   }
 })
 

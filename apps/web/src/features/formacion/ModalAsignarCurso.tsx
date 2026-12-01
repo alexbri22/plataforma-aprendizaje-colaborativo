@@ -1,4 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { ETIQUETAS_AREA, ETIQUETAS_NIVEL_CURSO } from '@plataforma/shared'
 import {
   AvisoError,
   Button,
@@ -118,8 +120,26 @@ export function ModalAsignarCurso({
                     <span className={styles.nota}>
                       {delGrupo
                         ? 'Ya está asignado a todo el grupo'
-                        : `${c.numLecciones} ${c.numLecciones === 1 ? 'lección' : 'lecciones'} · ${c.duracionMin} min`}
+                        : [
+                            c.area ? ETIQUETAS_AREA[c.area] : null,
+                            c.nivel ? ETIQUETAS_NIVEL_CURSO[c.nivel] : null,
+                            `${c.numLecciones} ${c.numLecciones === 1 ? 'lección' : 'lecciones'}`,
+                            `${c.duracionMin} min`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                     </span>
+                    {/* Para revisarlo antes de asignarlo, sin perder lo elegido
+                        aquí: se abre en otra pestaña. */}
+                    <Link
+                      to={`/cursos/${c.idCurso}`}
+                      target="_blank"
+                      rel="noopener"
+                      className={styles.verCurso}
+                      aria-label={`Ver «${c.titulo}» en otra pestaña`}
+                    >
+                      Ver curso ↗
+                    </Link>
                   </span>
                 </label>
               )

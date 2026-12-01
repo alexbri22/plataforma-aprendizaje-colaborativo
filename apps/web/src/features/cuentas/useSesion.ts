@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import {
   cerrarSesion,
   iniciarSesion,
@@ -59,12 +60,27 @@ export function useRegistrarUsuarioMutation() {
 }
 
 export function useCerrarSesionMutation() {
-  const queryClient = useQueryClient()
+  const olvidarSesion = useOlvidarSesion()
   return useMutation({
     mutationFn: cerrarSesion,
-    onSuccess: () => {
-      limpiarCachePrivada(queryClient)
-      queryClient.setQueryData(CLAVE_SESION, null)
-    },
+    onSuccess: olvidarSesion,
   })
+}
+
+/** Cierra la sesión solo en el servidor; la de este navegador se queda hasta
+ * llamar a useOlvidarSesion. Para quien necesita elegir cuándo se borra: la
+ * barra de la app (AppShell) primero sale de la pantalla protegida y luego la
+ * olvida, para que la guarda de esa ruta no mande a /ingresar. */
+export function useCerrarSesionEnServidor() {
+  return useMutation({ mutationFn: cerrarSesion })
+}
+
+/** Borra de este navegador la sesión y todo lo privado de la cuenta, sin
+ * llamar al servidor. */
+export function useOlvidarSesion() {
+  const queryClient = useQueryClient()
+  return useCallback(() => {
+    limpiarCachePrivada(queryClient)
+    queryClient.setQueryData(CLAVE_SESION, null)
+  }, [queryClient])
 }

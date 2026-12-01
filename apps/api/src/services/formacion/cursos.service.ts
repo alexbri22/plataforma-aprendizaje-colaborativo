@@ -758,6 +758,22 @@ export async function actualizarLeccion(
         cuestionario: columnaCuestionario(final.cuestionario),
       },
     })
+    // Una lección que se marcaba a mano y pasa a autoevaluación solo cuenta
+    // como hecha al aprobarla: la marca heredada se borra en las inscripciones
+    // abiertas que no la tengan aprobada. Si no, calcularProgreso la seguiría
+    // contando y el curso podría terminar, con constancia, sin responderla.
+    // Las inscripciones ya terminadas conservan su avance.
+    if (actual.tipo !== 'autoevaluacion' && tipo === 'autoevaluacion') {
+      await tx.progresoLeccion.deleteMany({
+        where: {
+          idLeccion,
+          inscripcion: {
+            fechaFinalizacion: null,
+            resultados: { none: { idLeccion, aprobada: true } },
+          },
+        },
+      })
+    }
     return cerrarCambioDeLecciones(tx, idCurso, idLeccion)
   })
   return aAdmin(fila)

@@ -78,6 +78,7 @@ function como(quien: Cuenta) {
     patch: (ruta: string, cuerpo: object) =>
       request(app).patch(ruta).set('Cookie', quien.cookie).send(cuerpo),
     delete: (ruta: string) => request(app).delete(ruta).set('Cookie', quien.cookie),
+    put: (ruta: string) => request(app).put(ruta).set('Cookie', quien.cookie).send({}),
   }
 }
 
@@ -309,6 +310,48 @@ describe('qué se puede asignar', () => {
     expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     expect(await prisma.cursoDeActividad.count({ where: { idActividad: a.id } })).toBe(1)
   })
+
+  // La petición leyó la actividad en inscripción y espera su turno mientras
+  // otra transacción la archiva. Sin releer la fase bajo el bloqueo, la
+  // asignación entraba con la fase vieja, ya archivada la actividad.
+  it('una asignación que esperaba mientras se archivaba la actividad no entra', async () => {
+    const a = await actividad()
+    const idCurso = await cursoPublicado('Acuerdos claros')
+    const membresia = await prisma.membresia.findFirstOrThrow({
+      where: { idActividad: a.id, idUsuario: cuentas.olga.id },
+      include: { permisos: true },
+    })
+    const ctx = { idActividad: a.id, estado: 'inscripcion' as const, membresia }
+    await Promise.all(
+      Array.from({ length: 4 }, () => prisma.$transaction((tx) => tx.$queryRaw`SELECT 1`)),
+    )
+
+    let soltar!: () => void
+    const suelta = new Promise<void>((r) => (soltar = r))
+    let bloqueada!: () => void
+    const yaBloqueada = new Promise<void>((r) => (bloqueada = r))
+    const archivo = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM actividades WHERE id_actividad = ${a.id} FOR UPDATE`
+        await tx.actividad.update({ where: { idActividad: a.id }, data: { estado: 'archivada' } })
+        bloqueada()
+        await suelta
+      },
+      { timeout: 20_000 },
+    )
+    await yaBloqueada
+
+    const asignacion = asignarCurso(ctx, { idCurso, requerido: true, idMembresia: null }).then(
+      () => 'entró',
+      (error: Error) => error.message,
+    )
+    await new Promise((r) => setTimeout(r, 500))
+    soltar()
+    await archivo
+
+    expect(await asignacion).toBe('Una actividad archivada ya no cambia su formación.')
+    expect(await prisma.cursoDeActividad.count({ where: { idActividad: a.id } })).toBe(0)
+  }, 30_000)
 })
 
 describe('qué ve cada quien', () => {
@@ -407,5 +450,114 @@ describe('qué ve cada quien', () => {
       .post(otra.ruta, { idCurso, requerido: true })
       .expect(201)
     await como(cuentas.olga).delete(`${a.ruta}/${body.asignaciones[0].idAsignacion}`).expect(404)
+  })
+})
+
+describe('Mi formación: los cursos de mis actividades', () => {
+  it('junta los del grupo y los propios de cada actividad donde participa, primero los requeridos', async () => {
+    const a = await actividad()
+    const b = await actividad()
+    const acuerdos = await cursoPublicado('Acuerdos claros')
+    const reuniones = await cursoPublicado('Reuniones breves')
+    const retros = await cursoPublicado('Retrospectivas')
+    await como(cuentas.olga).post(a.ruta, { idCurso: acuerdos, requerido: false }).expect(201)
+    await como(cuentas.olga)
+      .post(b.ruta, { idCurso: reuniones, requerido: true, idMembresia: b.membresias.ana })
+      .expect(201)
+    // De Beto: Ana no lo ve.
+    await como(cuentas.olga)
+      .post(a.ruta, { idCurso: retros, requerido: true, idMembresia: a.membresias.beto })
+      .expect(201)
+    await terminarCurso(cuentas.ana, acuerdos)
+
+    const { body } = await como(cuentas.ana).get('/api/me/formacion/actividades').expect(200)
+
+    expect(
+      body.cursos.map((c: { curso: { titulo: string }; requerido: boolean; miEstado: string }) => [
+        c.curso.titulo,
+        c.requerido,
+        c.miEstado,
+      ]),
+    ).toEqual([
+      ['Reuniones breves', true, 'sin_empezar'],
+      ['Acuerdos claros', false, 'terminado'],
+    ])
+    expect(body.cursos[0].actividad).toEqual({
+      idActividad: b.id,
+      nombre: DATOS_ACTIVIDAD.nombre,
+    })
+  })
+
+  it('no cuenta las actividades archivadas ni las que organiza', async () => {
+    const a = await actividad()
+    const acuerdos = await cursoPublicado('Acuerdos claros')
+    await como(cuentas.olga).post(a.ruta, { idCurso: acuerdos, requerido: true }).expect(201)
+
+    const deOlga = await como(cuentas.olga).get('/api/me/formacion/actividades').expect(200)
+    expect(deOlga.body.cursos).toEqual([])
+
+    await prisma.actividad.update({ where: { idActividad: a.id }, data: { estado: 'archivada' } })
+    const deAna = await como(cuentas.ana).get('/api/me/formacion/actividades').expect(200)
+    expect(deAna.body.cursos).toEqual([])
+  })
+
+  it('exige sesión', async () => {
+    await request(app).get('/api/me/formacion/actividades').expect(401)
+  })
+})
+
+describe('cursos nuevos: el punto del menú', () => {
+  type Asignada = { curso: { titulo: string }; nuevo: boolean }
+  const nuevos = (body: { asignaciones: Asignada[] }) =>
+    body.asignaciones.filter((a) => a.nuevo).map((a) => a.curso.titulo)
+
+  it('lo asignado después de la última vista es nuevo, requerido o sugerido; ver lo apaga', async () => {
+    const a = await actividad()
+    const acuerdos = await cursoPublicado('Acuerdos claros')
+    const reuniones = await cursoPublicado('Reuniones breves')
+    const retros = await cursoPublicado('Retrospectivas')
+    await como(cuentas.olga).post(a.ruta, { idCurso: acuerdos, requerido: true }).expect(201)
+    await como(cuentas.olga)
+      .post(a.ruta, { idCurso: reuniones, requerido: false, idMembresia: a.membresias.ana })
+      .expect(201)
+
+    // Sin haber entrado nunca, todo es nuevo.
+    const antes = await como(cuentas.ana).get(a.ruta).expect(200)
+    expect(antes.body.sinVer).toBe(2)
+    expect(nuevos(antes.body)).toEqual(['Acuerdos claros', 'Reuniones breves'])
+
+    await como(cuentas.ana).put(`${a.ruta}/vista`).expect(204)
+    const vista = await como(cuentas.ana).get(a.ruta).expect(200)
+    expect(vista.body.sinVer).toBe(0)
+    expect(nuevos(vista.body)).toEqual([])
+
+    // Cambiar de requerido a sugerido no es nuevo; asignar otro sí.
+    await como(cuentas.olga)
+      .patch(`${a.ruta}/${vista.body.asignaciones[0].idAsignacion}`, { requerido: false })
+      .expect(200)
+    await como(cuentas.olga).post(a.ruta, { idCurso: retros, requerido: false }).expect(201)
+    const despues = await como(cuentas.ana).get(a.ruta).expect(200)
+    expect(despues.body.sinVer).toBe(1)
+    expect(nuevos(despues.body)).toEqual(['Retrospectivas'])
+
+    // Lo de Ana no cuenta para Beto ni al revés: Beto no ha visto nada.
+    const deBeto = await como(cuentas.beto).get(a.ruta).expect(200)
+    expect(deBeto.body.sinVer).toBe(2)
+  })
+
+  it('quien organiza no tiene punto ni guarda vista', async () => {
+    const a = await actividad()
+    const acuerdos = await cursoPublicado('Acuerdos claros')
+    await como(cuentas.olga).post(a.ruta, { idCurso: acuerdos, requerido: true }).expect(201)
+
+    const { body } = await como(cuentas.olga).get(a.ruta).expect(200)
+    expect(body).not.toHaveProperty('sinVer')
+    await como(cuentas.olga).put(`${a.ruta}/vista`).expect(204)
+    expect(await prisma.vistaFormacionActividad.count()).toBe(0)
+  })
+
+  it('quien no es miembro no marca nada: 404', async () => {
+    const a = await actividad()
+    await como(cuentas.ajena).put(`${a.ruta}/vista`).expect(404)
   })
 })

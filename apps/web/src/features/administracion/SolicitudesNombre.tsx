@@ -64,7 +64,9 @@ export function SolicitudesNombre() {
   // lista sondeada cambia, la tabla de cuentas se relee para mostrar el nombre
   // nuevo. Gracias al structural sharing de TanStack Query, `data` solo cambia
   // de referencia cuando cambia el contenido, no en cada vuelta del sondeo.
-  const datos = solicitudes.data?.solicitudes
+  // La respuesta completa, con su paginación: si otro administrador aprueba
+  // una solicitud de otra página, estas filas no cambian, pero el total sí.
+  const datos = solicitudes.data
   const anteriores = useRef(datos)
   useEffect(() => {
     if (anteriores.current && anteriores.current !== datos) {

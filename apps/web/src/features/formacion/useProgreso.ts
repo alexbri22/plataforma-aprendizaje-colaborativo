@@ -13,6 +13,7 @@ import {
   guardarPreferencias,
   guardarReflexion,
   inscribirse,
+  listarMisCursosDeActividades,
   listarRecursosGuardados,
   marcarLeccion,
   responderAutoevaluacion,
@@ -42,6 +43,8 @@ const raizPropia = (idUsuario: string) => ['formacion', 'me', idUsuario] as cons
 const claves = (idUsuario: string) => ({
   progreso: (idCurso: string) => [...raizPropia(idUsuario), 'curso', idCurso] as const,
   misCursos: [...raizPropia(idUsuario), 'cursos'] as const,
+  // Bajo misCursos: al avanzar en un curso se invalidan los dos.
+  deMisActividades: [...raizPropia(idUsuario), 'cursos', 'actividades'] as const,
   guardados: [...raizPropia(idUsuario), 'guardados'] as const,
   recomendaciones: [...raizPropia(idUsuario), 'recomendaciones'] as const,
   preferencias: [...raizPropia(idUsuario), 'preferencias'] as const,
@@ -166,6 +169,16 @@ export function useMiFormacion() {
   return useQuery({
     queryKey: claves(idUsuario).misCursos,
     queryFn: obtenerMiFormacion,
+    enabled: idUsuario !== '',
+  })
+}
+
+/** Lo que me pidieron en mis actividades (INT-01). Sin sesión no se pide. */
+export function useMisCursosDeActividades() {
+  const idUsuario = useIdUsuario()
+  return useQuery({
+    queryKey: claves(idUsuario).deMisActividades,
+    queryFn: listarMisCursosDeActividades,
     enabled: idUsuario !== '',
   })
 }

@@ -244,6 +244,55 @@ describe('armar una autoevaluación', () => {
   })
 })
 
+describe('convertir una lección marcada en autoevaluación', () => {
+  it('borra la marca de quien no terminó el curso y conserva el avance de quien ya lo terminó', async () => {
+    const c = await cursoConAutoevaluacion()
+    // Una lectura extra, que se marca a mano; es la que se convierte.
+    const conLectura = await como(admin)
+      .post(`/api/admin/cursos/${c.idCurso}/lecciones`, {
+        tipo: 'lectura',
+        titulo: 'Para leer',
+        contenido: 'Un texto breve.',
+        duracionMin: 5,
+      })
+      .expect(201)
+    const lectura = conLectura.body.curso.lecciones.at(-1).idLeccion as string
+    // Grace termina el curso completo; Ana solo marca la lectura.
+    for (const idLeccion of [c.lecciones[0], c.lecciones[1], lectura]) {
+      await como(admin)
+        .put(`/api/cursos/${c.idCurso}/lecciones/${idLeccion}/completada`)
+        .expect(200)
+    }
+    await como(admin)
+      .post(`/api/cursos/${c.idCurso}/lecciones/${c.lecciones[2]}/autoevaluacion`, {
+        respuestas: [1, 0],
+      })
+      .expect(200)
+    await como(ana).put(`/api/cursos/${c.idCurso}/lecciones/${lectura}/completada`).expect(200)
+
+    await como(admin)
+      .patch(`/api/admin/cursos/${c.idCurso}/lecciones/${lectura}`, {
+        tipo: 'autoevaluacion',
+        cuestionario: CUESTIONARIO,
+      })
+      .expect(200)
+
+    // Ana ya no la tiene hecha: para terminar tendrá que aprobarla.
+    expect((await miProgreso(c.idCurso)).leccionesCompletadas).not.toContain(lectura)
+    for (const idLeccion of c.lecciones.slice(0, 2)) {
+      await como(ana).put(`/api/cursos/${c.idCurso}/lecciones/${idLeccion}/completada`).expect(200)
+    }
+    await responder(c, [1, 0]).expect(200)
+    expect((await miProgreso(c.idCurso)).fechaFinalizacion).toBeNull()
+    expect(await prisma.constancia.count({ where: { idUsuario: ana.id } })).toBe(0)
+
+    // Grace ya había terminado: su avance y su constancia se quedan.
+    const deGrace = await como(admin).get(`/api/me/cursos/${c.idCurso}`).expect(200)
+    expect(deGrace.body.progreso.leccionesCompletadas).toContain(lectura)
+    expect(deGrace.body.progreso.fechaFinalizacion).not.toBeNull()
+  })
+})
+
 describe('responder una autoevaluación', () => {
   it('lo público trae las preguntas, pero nunca cuál es la correcta', async () => {
     const c = await cursoConAutoevaluacion()

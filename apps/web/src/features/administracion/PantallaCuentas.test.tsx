@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { obtenerSesionActual } from '../cuentas/api'
 import { PantallaCuentas } from './PantallaCuentas'
@@ -378,6 +378,56 @@ describe('PantallaCuentas', () => {
       )
     })
 
+    it('al volver con Atrás, el campo muestra la búsqueda de la URL restaurada', async () => {
+      vi.mocked(listarCuentas).mockImplementation(({ pagina }) =>
+        Promise.resolve(paginaDe([CUENTA_ACTIVA], pagina, 25)),
+      )
+      function Atras() {
+        const navigate = useNavigate()
+        return (
+          <button type="button" onClick={() => navigate(-1)}>
+            Atrás
+          </button>
+        )
+      }
+      const usuario = userEvent.setup()
+      render(
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <MemoryRouter>
+            <PantallaCuentas />
+            <Atras />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+
+      // Busca «ana», pasa a la página 2 y luego busca «beto».
+      const campo = await screen.findByLabelText('Buscar cuentas')
+      await usuario.type(campo, 'ana')
+      await waitFor(() =>
+        expect(listarCuentas).toHaveBeenLastCalledWith(expect.objectContaining({ texto: 'ana' })),
+      )
+      const paginas = await screen.findByRole('navigation', { name: 'Páginas de cuentas' })
+      await usuario.click(within(paginas).getByRole('button', { name: 'Siguiente' }))
+      await usuario.clear(campo)
+      await usuario.type(campo, 'beto')
+      await waitFor(() =>
+        expect(listarCuentas).toHaveBeenLastCalledWith(expect.objectContaining({ texto: 'beto' })),
+      )
+
+      await usuario.click(screen.getByRole('button', { name: 'Atrás' }))
+
+      await waitFor(() => expect(campo).toHaveValue('ana'))
+      expect(listarCuentas).toHaveBeenLastCalledWith(
+        expect.objectContaining({ texto: 'ana', pagina: 1 }),
+      )
+      // Pasada la espera del debounce, la búsqueda vieja no vuelve a la URL.
+      await new Promise((r) => setTimeout(r, 400))
+      expect(campo).toHaveValue('ana')
+      expect(listarCuentas).toHaveBeenLastCalledWith(expect.objectContaining({ texto: 'ana' }))
+    })
+
     it('filtra por estado y, sin resultados, ofrece quitar los filtros', async () => {
       vi.mocked(listarCuentas).mockImplementation(({ estado }) =>
         Promise.resolve(estado ? paginaDe([]) : paginaDe([CUENTA_ACTIVA])),
@@ -415,4 +465,26 @@ describe('PantallaCuentas', () => {
       ).toHaveTextContent('1–5 de 7')
     })
   })
+  it('si otro administrador aprueba una solicitud de otra página, relee las cuentas', async () => {
+    vi.mocked(listarCuentas).mockResolvedValue(paginaDe([CUENTA_ACTIVA]))
+    const pagina = (total: number) => ({
+      solicitudes: [SOLICITUD],
+      paginacion: { pagina: 1, porPagina: 5, total, totalPaginas: Math.ceil(total / 5) },
+    })
+    // Las cinco filas de la primera página no cambian; solo baja el total.
+    vi.mocked(listarSolicitudesNombre).mockResolvedValueOnce(pagina(7)).mockResolvedValue(pagina(6))
+    renderPantalla()
+
+    await screen.findByRole('heading', { name: 'Solicitudes de cambio de nombre (7)' })
+    const llamadas = vi.mocked(listarCuentas).mock.calls.length
+    // El sondeo relee cada 2 s.
+    await screen.findByRole(
+      'heading',
+      { name: 'Solicitudes de cambio de nombre (6)' },
+      { timeout: 4000 },
+    )
+    await waitFor(() =>
+      expect(vi.mocked(listarCuentas).mock.calls.length).toBeGreaterThan(llamadas),
+    )
+  }, 10_000)
 })

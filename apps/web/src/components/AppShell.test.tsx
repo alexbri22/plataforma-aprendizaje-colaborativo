@@ -23,7 +23,13 @@ vi.mock('../features/cuentas/useSesion', async () => {
   return {
     ...real,
     useSesion: () => ({ usuario, cargando: false }),
-    useCerrarSesionMutation: () => ({ mutate: vi.fn(), isPending: false }),
+    useCerrarSesionEnServidor: () => ({
+      mutate: (_: unknown, opciones?: { onSuccess?: () => void }) => opciones?.onSuccess?.(),
+      isPending: false,
+      isSuccess: false,
+      isError: false,
+    }),
+    useOlvidarSesion: () => vi.fn(),
   }
 })
 

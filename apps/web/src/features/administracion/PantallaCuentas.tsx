@@ -51,6 +51,16 @@ export function PantallaCuentas() {
   const estado = leerEstado(parametros.get('estado'))
   const textoEnUrl = parametros.get('q') ?? ''
   const [busqueda, setBusqueda] = useState(textoEnUrl)
+  // Si la búsqueda de la URL cambia por fuera del campo (Atrás, Adelante), el
+  // campo la sigue: lo que se ve escrito es siempre el criterio de la tabla.
+  // Se ajusta durante el render, no en un efecto, para no pintar antes el
+  // criterio viejo. Al cambiar el borrador también se reinicia la espera del
+  // debounce, así que una búsqueda pendiente no pisa la URL restaurada.
+  const [qVisto, setQVisto] = useState(textoEnUrl)
+  if (textoEnUrl !== qVisto) {
+    setQVisto(textoEnUrl)
+    if (busqueda.trim() !== textoEnUrl) setBusqueda(textoEnUrl)
+  }
   const texto = useValorDiferido(busqueda.trim())
 
   // Cambiar los filtros vuelve a la primera página.

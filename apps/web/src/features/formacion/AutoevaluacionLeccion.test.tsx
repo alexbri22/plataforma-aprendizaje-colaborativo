@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -258,5 +258,66 @@ describe('autoevaluación en el visor', () => {
     )
     expect(within(seccion).queryByRole('button', { name: 'Revisar mis respuestas' })).toBeNull()
     expect(obtenerMiProgreso).not.toHaveBeenCalled()
+  })
+
+  it('con sesión se puede responder aunque falle la consulta del progreso', async () => {
+    const user = userEvent.setup()
+    vi.mocked(obtenerMiProgreso).mockRejectedValue(new Error('sin conexión'))
+    vi.mocked(responderAutoevaluacion).mockResolvedValue(resultado({}))
+    renderVisor()
+
+    const seccion = await screen.findByRole('region', { name: 'Autoevaluación' })
+    const opcion = await within(seccion).findByLabelText('Quién, qué y para cuándo')
+    await vi.waitFor(() => expect(opcion).toBeEnabled())
+    expect(within(seccion).queryByText(/crea una cuenta/)).not.toBeInTheDocument()
+    await user.click(opcion)
+    await user.click(within(seccion).getByLabelText('En la memoria'))
+    await user.click(within(seccion).getByRole('button', { name: 'Revisar mis respuestas' }))
+    expect(responderAutoevaluacion).toHaveBeenCalledWith('c1', 'l1', [1, 1])
+  })
+
+  it('si cambian las preguntas, las respuestas empiezan en blanco', async () => {
+    const user = userEvent.setup()
+    vi.mocked(responderAutoevaluacion).mockResolvedValue(resultado({}))
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/cursos/c1/lecciones/l1']}>
+          <Routes>
+            <Route path="/cursos/:id/lecciones/:idLeccion" element={<PantallaLeccion />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const seccion = await screen.findByRole('region', { name: 'Autoevaluación' })
+    await user.click(await within(seccion).findByLabelText('Quién, qué y para cuándo'))
+    await user.click(within(seccion).getByLabelText('En la memoria'))
+
+    // El curso se actualizó con una tercera pregunta y la lección se relee.
+    const conTres = {
+      ...LECCION,
+      cuestionario: {
+        ...LECCION.cuestionario!,
+        preguntas: [
+          ...LECCION.cuestionario!.preguntas,
+          {
+            enunciado: '¿Quién revisa el acuerdo?',
+            opciones: [{ texto: 'Todo el equipo' }, { texto: 'Nadie' }],
+          },
+        ],
+      },
+    }
+    vi.mocked(obtenerLeccion).mockResolvedValue(conTres)
+    await act(() => queryClient.invalidateQueries())
+
+    // El formulario se montó de nuevo: se busca la sección otra vez.
+    await screen.findByLabelText('Todo el equipo')
+    const nueva = screen.getByRole('region', { name: 'Autoevaluación' })
+    expect(within(nueva).getByLabelText('En la memoria')).not.toBeChecked()
+    await user.click(within(nueva).getByLabelText('Quién, qué y para cuándo'))
+    await user.click(within(nueva).getByLabelText('En la memoria'))
+    await user.click(within(nueva).getByLabelText('Todo el equipo'))
+    await user.click(within(nueva).getByRole('button', { name: 'Revisar mis respuestas' }))
+    expect(responderAutoevaluacion).toHaveBeenCalledWith('c1', 'l1', [1, 1, 0])
   })
 })

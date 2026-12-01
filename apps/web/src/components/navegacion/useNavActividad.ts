@@ -1,6 +1,12 @@
 import { useActividad } from '../../features/actividades'
 import { useEquipo } from '../../features/equipos/useEquipos'
 import { useRitual } from '../../features/insignias'
+// Directo del hook, no del índice de Formación: el índice exporta pantallas
+// que montan AppShell, y eso cerraría un ciclo de importaciones.
+import {
+  cursosSinVer,
+  useFormacionDeActividad,
+} from '../../features/formacion/useFormacionActividad'
 import { construirNavActividad, type ContextoNav, type NavActividad } from './construirNavActividad'
 
 export interface EstadoNavActividad {
@@ -33,6 +39,12 @@ export function useNavActividad(contexto: ContextoNav | undefined): EstadoNavAct
 
   const ritualQuery = useRitual(idActividad, { enabled: Boolean(idActividad) })
 
+  // Formación (INT-01): solo quien participa lleva aviso, de cursos que le
+  // asignaron y no ha visto; se apaga al entrar a Formación. Es la misma query que la pantalla de Formación: al entrar
+  // ahí sale de la caché.
+  const participa = actividad?.rol === 'participante'
+  const formacionQuery = useFormacionDeActividad(idActividad, { enabled: participa })
+
   if (!contexto) {
     return { cargando: false, nav: null, idActividad: null, idEquipo: null }
   }
@@ -46,6 +58,7 @@ export function useNavActividad(contexto: ContextoNav | undefined): EstadoNavAct
         miEquipo,
         ritual: ritualQuery.data?.contexto,
         contexto,
+        cursosNuevos: participa ? cursosSinVer(formacionQuery.data) : 0,
       })
     : null
 

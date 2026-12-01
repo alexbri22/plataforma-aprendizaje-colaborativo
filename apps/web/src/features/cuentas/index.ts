@@ -32,4 +32,6 @@ export {
   useIniciarSesionMutation,
   useRegistrarUsuarioMutation,
   useCerrarSesionMutation,
+  useCerrarSesionEnServidor,
+  useOlvidarSesion,
 } from './useSesion'

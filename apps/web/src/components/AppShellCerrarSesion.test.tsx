@@ -71,4 +71,39 @@ describe('cerrar sesión desde una pantalla protegida', () => {
     expect(screen.queryByText('Ingresar')).not.toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
   })
+
+  it('si el servidor no confirma el cierre, se queda, lo dice y deja reintentar', async () => {
+    vi.mocked(obtenerSesionActual).mockResolvedValue(ANA)
+    vi.mocked(cerrarSesion)
+      .mockRejectedValueOnce(new Error('sin conexión'))
+      .mockResolvedValueOnce(undefined)
+    const user = userEvent.setup()
+    window.history.replaceState(null, '', '/privada')
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/privada" element={<RutaProtegida>{pantalla()}</RutaProtegida>} />
+            <Route path="/" element={<p>Portada</p>} />
+            <Route path="/ingresar" element={<p>Ingresar</p>} />
+          </Routes>
+        </BrowserRouter>
+      </QueryClientProvider>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos cerrar tu sesión. Intenta de nuevo.',
+    )
+    expect(window.location.pathname).toBe('/privada')
+    // La sesión de este navegador sigue: no se fingió el cierre.
+    expect(queryClient.getQueryData(['sesion'])).toEqual(ANA)
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+    expect(await screen.findByText('Portada')).toBeInTheDocument()
+    expect(queryClient.getQueryData(['sesion'])).toBeNull()
+  })
 })
