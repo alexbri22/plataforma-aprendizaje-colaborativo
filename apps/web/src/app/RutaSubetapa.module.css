@@ -11,3 +11,10 @@
   font-size: var(--font-size-base);
   color: var(--color-text-muted);
 }
+
+.aviso {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  color: var(--color-text-muted);
+}

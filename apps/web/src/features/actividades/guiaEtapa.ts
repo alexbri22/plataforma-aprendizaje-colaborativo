@@ -95,11 +95,11 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
               texto: 'Revisa qué vence y qué sigue, y cuánto llevan entregado.',
             },
             {
-              donde: 'Supervisión › De equipos › Ajustar equipos',
+              donde: 'Creación › Creación de equipos',
               texto: 'Reasigna integrantes o edita un equipo si hace falta.',
             },
             {
-              donde: 'Supervisión › De la planeación › Ajustar planeación',
+              donde: 'Creación › Planeación',
               texto: 'Ajusta el calendario de entregas si hace falta.',
             },
           ],

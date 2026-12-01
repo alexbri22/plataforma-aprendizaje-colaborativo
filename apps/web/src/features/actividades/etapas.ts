@@ -3,10 +3,12 @@ import { SECCIONES_ESPACIO_EQUIPO, estaHabilitada } from './espacioEquipo'
 import type { Actividad, FaseActividad } from './tipos'
 
 // Etapas y subetapas de una actividad (reunión de noviembre): dentro de una
-// actividad, el encabezado muestra solo las subetapas de la etapa en curso,
-// como pestañas, y la ruta lleva la etapa: /actividades/:id/:etapa/:subetapa.
-// Pedir otra etapa redirige a la actual. Función pura para probarla sin
-// renderizar.
+// actividad, el encabezado muestra la línea de etapas y, debajo, las
+// subetapas de la etapa que se está viendo, como pestañas. La ruta lleva la
+// etapa: /actividades/:id/:etapa/:subetapa. Todas las etapas se pueden abrir
+// (revisión del 30 nov: quien organiza no debe quedar atrapado en la etapa en
+// curso); una etapa que todavía no empieza muestra un aviso en lugar de sus
+// pantallas. Función pura para probarla sin renderizar.
 
 export type EtapaActividad = 'creacion' | 'supervision' | 'cierre'
 
@@ -40,16 +42,10 @@ export function etapaActual(actividad: Pick<Actividad, 'fase'>): EtapaActividad 
 
 export const ORDEN_ETAPAS: EtapaActividad[] = ['creacion', 'supervision', 'cierre']
 
-/** Quien participa puede regresar a una etapa que ya pasó (no adelantarse);
- * quien organiza solo abre la etapa en curso. */
-export function etapaConsultable(
-  actividad: Pick<Actividad, 'fase' | 'rol'>,
-  etapa: EtapaActividad,
-): boolean {
-  const actual = etapaActual(actividad)
-  if (etapa === actual) return true
-  if (actividad.rol !== 'participante') return false
-  return ORDEN_ETAPAS.indexOf(etapa) < ORDEN_ETAPAS.indexOf(actual)
+/** Si la etapa todavía no empieza: se puede abrir, pero solo muestra un
+ * aviso. */
+export function etapaFutura(actividad: Pick<Actividad, 'fase'>, etapa: EtapaActividad): boolean {
+  return ORDEN_ETAPAS.indexOf(etapa) > ORDEN_ETAPAS.indexOf(etapaActual(actividad))
 }
 
 export type Subetapa =
@@ -184,12 +180,14 @@ export function rutaProceso(actividad: Actividad): string | null {
   return `/equipos/${actividad.idMiEquipo}/proceso/${TAREAS_PROCESO_COLABORATIVO[0].tarea}`
 }
 
-/** A dónde lleva cada pestaña. */
+/** A dónde lleva cada pestaña. En una etapa que todavía no empieza, todas
+ * llevan a su aviso, también Proyecto y Proceso. */
 export function destinoSubetapa(
   actividad: Actividad,
   etapa: EtapaActividad,
   subetapa: Subetapa,
 ): string {
+  if (etapaFutura(actividad, etapa)) return rutaSubetapa(actividad.id, etapa, subetapa)
   const equipo =
     subetapa === 'proyecto'
       ? rutaProyecto(actividad)
@@ -226,15 +224,11 @@ export function resolverSubetapa(
   })
 
   if (!esEtapa(etapaPedida)) return inicial()
-
-  // Quien participa puede regresar a una etapa que ya pasó.
-  const etapa = etapaConsultable(actividad, etapaPedida) ? etapaPedida : actual
-
-  // Los ajustes de Creación durante la Supervisión se hacen en paneles
-  // laterales desde De la planeación y De equipos, no abriendo Creación.
-  if (etapaPedida !== etapa) return inicial()
+  const etapa = etapaPedida
 
   const def = subetapasDe(actividad, etapa, opciones).find((s) => s.clave === subetapaPedida)
+  // Una etapa que todavía no empieza muestra su aviso en cualquier pestaña.
+  if (def && etapaFutura(actividad, etapa)) return { tipo: 'mostrar', etapa, subetapa: def.clave }
   if (!def || !def.disponible) {
     if (etapa === actual) return inicial()
     return {

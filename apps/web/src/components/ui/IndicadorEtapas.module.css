@@ -2,8 +2,9 @@
    etapa debajo. Columnas iguales: la primera bolita se alinea al borde
    izquierdo, la de en medio al centro y la última al borde derecho, así los
    tramos miden lo mismo aunque los nombres tengan largos distintos. La línea
-   azul llega hasta la etapa en curso (--progreso, de 0 a 1); la etapa que se
-   está viendo lleva bolita más grande, halo y texto azul. */
+   azul llega hasta la etapa en curso (--progreso, de 0 a 1). Solo la bolita
+   de la etapa que se está viendo va rellena (revisión del 30 nov); las demás
+   son anillos: azules hasta la etapa en curso, grises las que faltan. */
 .lista {
   --tamano-marca: var(--space-4);
   --grosor-linea: 3px;
@@ -82,17 +83,19 @@
   height: var(--tamano-marca);
   /* Centrada en la altura de la pista, la de cualquier tamaño. */
   margin: calc((var(--alto-pista) - var(--tamano-marca)) / 2) 0;
+  box-sizing: border-box;
+  border: 2px solid var(--color-border-strong);
   border-radius: var(--radius-full);
-  background: var(--color-border-strong);
+  background: var(--color-bg);
   transition:
     width 0.15s ease,
     height 0.15s ease,
     margin 0.15s ease;
 }
 
-.completada,
-.actual {
-  background: var(--color-primary);
+.marca.completada,
+.marca.actual {
+  border-color: var(--color-primary);
 }
 
 a.paso:hover {
@@ -116,6 +119,8 @@ a.vista:hover {
   width: var(--tamano-vista);
   height: var(--tamano-vista);
   margin: calc((var(--alto-pista) - var(--tamano-vista)) / 2) 0;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
   box-shadow: 0 0 0 var(--space-1) var(--color-primary-subtle);
 }
 

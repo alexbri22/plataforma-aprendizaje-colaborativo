@@ -1,16 +1,7 @@
 import { useId, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
-import {
-  AvisoError,
-  Badge,
-  Button,
-  Card,
-  IconoCargando,
-  PanelLateral,
-  Paginacion,
-  rebanar,
-} from '../../components/ui'
+import { AvisoError, Badge, Card, IconoCargando, Paginacion, rebanar } from '../../components/ui'
 import { useAvanceDeInstrumentos, useMisInstrumentos } from '../evaluacion/useRespuestas'
 import {
   construirAgenda,
@@ -25,8 +16,6 @@ import {
   type ElementoConCalendario,
 } from '@plataforma/shared'
 import { estaHabilitada } from './espacioEquipo'
-import { organizaActividad, puedePlanificar } from './etapas'
-import { ContenidoPlaneacion } from './PantallaConfiguracion'
 import { formatearFecha } from './formato'
 import { useActividad, useEntregasPorPeriodo, usePeriodos } from './useActividades'
 import styles from './PantallaOperacion.module.css'
@@ -234,7 +223,6 @@ export function PantallaOperacion() {
   )
 
   const contexto = { idActividad: id, seccion: 'operacion' } as const
-  const [ajustesAbiertos, setAjustesAbiertos] = useState(false)
   const consultas = [
     actividadQuery,
     periodosQuery,
@@ -277,23 +265,8 @@ export function PantallaOperacion() {
         calificacionHabilitada,
       })
 
-  // Los ajustes de la planeación (funciones, calendarios, calificación y
-  // fechas) se hacen en un panel lateral, sin salir de la Supervisión.
-  const puedeAjustar = organizaActividad(actividad) && puedePlanificar(actividad)
-  const ajustar = puedeAjustar ? (
-    <Button size="sm" onClick={() => setAjustesAbiertos(true)}>
-      Ajustar planeación
-    </Button>
-  ) : undefined
-
   return (
-    <AppShell
-      seccionActiva="actividades"
-      titulo={TITULO}
-      contexto={contexto}
-      ayuda="operacion"
-      acciones={ajustar}
-    >
+    <AppShell seccionActiva="actividades" titulo={TITULO} contexto={contexto} ayuda="operacion">
       <div className={styles.contenido}>
         {fallo ? (
           <AvisoError
@@ -309,17 +282,6 @@ export function PantallaOperacion() {
           secciones.map((seccion) => <Grupo key={seccion.grupo} seccion={seccion} hoy={hoy} />)
         )}
       </div>
-
-      {puedeAjustar ? (
-        <PanelLateral
-          abierto={ajustesAbiertos}
-          titulo="Ajustar planeación"
-          ancho="amplio"
-          onCerrar={() => setAjustesAbiertos(false)}
-        >
-          <ContenidoPlaneacion actividad={actividad} />
-        </PanelLateral>
-      ) : null}
     </AppShell>
   )
 }

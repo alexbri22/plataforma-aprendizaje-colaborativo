@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
-import { IconoCargando } from '../components/ui'
+import { Card, IconoCargando } from '../components/ui'
 import {
   PantallaConfiguracion,
   PantallaConfirmarCierre,
   PantallaInscripcion,
   PantallaOperacion,
   PantallaResumenActividad,
+  ETIQUETA_ETAPA,
+  ETIQUETA_ETAPA_PARTICIPA,
   etapaActual,
+  etapaFutura,
   leerUltimaSubetapa,
   organizaActividad,
   resolverSubetapa,
@@ -50,9 +53,38 @@ const PARTICIPA: Pantallas = {
   'cierre/calificaciones': <PantallaMisResultados />,
 }
 
+// Una etapa que todavía no empieza: sus pestañas se ven, pero en lugar de
+// sus pantallas, un aviso (revisión del 30 nov).
+function AvisoEtapaFutura({
+  idActividad,
+  etapa,
+  subetapa,
+  nombreEtapa,
+}: {
+  idActividad: string
+  etapa: EtapaActividad
+  subetapa: Subetapa
+  nombreEtapa: string
+}) {
+  return (
+    <AppShell
+      seccionActiva="actividades"
+      titulo={nombreEtapa}
+      contexto={{ idActividad, seccion: 'resumen', pestana: [etapa, subetapa] }}
+    >
+      <Card>
+        <p className={styles.aviso}>
+          {nombreEtapa} todavía no comienza. Cuando la actividad llegue a esta etapa, aquí podrás
+          trabajar en ella.
+        </p>
+      </Card>
+    </AppShell>
+  )
+}
+
 // /actividades/:id y /actividades/:id/:etapa/:subetapa (reunión de
-// noviembre): solo se abre la etapa en curso; cualquier otra lleva a ella
-// (features/actividades/etapas.ts).
+// noviembre): cualquier etapa se abre; la que todavía no empieza muestra un
+// aviso (features/actividades/etapas.ts).
 export function RutaSubetapa() {
   const {
     id = '',
@@ -97,6 +129,18 @@ export function RutaSubetapa() {
     preferida: ultima?.etapa === etapaActual(actividad) ? ultima.subetapa : undefined,
   })
   if (resolucion.tipo === 'redirigir') return <Navigate to={resolucion.to} replace />
+
+  if (etapaFutura(actividad, resolucion.etapa)) {
+    const nombres = organizaActividad(actividad) ? ETIQUETA_ETAPA : ETIQUETA_ETAPA_PARTICIPA
+    return (
+      <AvisoEtapaFutura
+        idActividad={id}
+        etapa={resolucion.etapa}
+        subetapa={resolucion.subetapa}
+        nombreEtapa={nombres[resolucion.etapa]}
+      />
+    )
+  }
 
   const pantallas = organizaActividad(actividad) ? ORGANIZA : PARTICIPA
   const pantalla = pantallas[`${resolucion.etapa}/${resolucion.subetapa}`]

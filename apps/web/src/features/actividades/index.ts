@@ -32,7 +32,7 @@ export {
   ETIQUETA_ETAPA,
   ETIQUETA_ETAPA_PARTICIPA,
   ORDEN_ETAPAS,
-  etapaConsultable,
+  etapaFutura,
   subetapaInicial,
   destinoSubetapa,
   etapaActual,

@@ -82,10 +82,8 @@ export function PantallaConfiguracion() {
   )
 }
 
-// Lo que se planea de la actividad: la pestaña Planeación de Creación y,
-// durante la Supervisión, el panel de «Ajustar planeación» de De la
-// planeación (propuesta del 21 nov: los ajustes se hacen sin salir de la
-// etapa en curso).
+// Lo que se planea de la actividad: la pestaña Planeación de Creación, a la
+// que quien organiza regresa por la línea de etapas durante la Supervisión.
 export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
   const id = actividad.id
   const configurarMutacion = useConfigurarFuncionMutation(id)
