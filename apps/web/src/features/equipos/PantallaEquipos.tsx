@@ -144,7 +144,7 @@ export interface PantallaEquiposProps {
 
 export function PantallaEquipos({ vista }: PantallaEquiposProps) {
   const { id = '' } = useParams<{ id: string }>()
-  const titulo = vista === 'conformacion' ? 'Creación de equipos' : 'De equipos'
+  const titulo = vista === 'conformacion' ? 'Creación de equipos' : 'Equipos'
   const contexto = { idActividad: id, seccion: vista } as const
   const actividadQuery = useActividad(id)
   const equiposQuery = useEquipos(id)

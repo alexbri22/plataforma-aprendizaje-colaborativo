@@ -332,7 +332,7 @@ function EncabezadoActividad({
   )
 }
 
-// Dentro de un equipo que se revisa: su nombre (con la flecha a De equipos)
+// Dentro de un equipo que se revisa: su nombre (con la flecha a Equipos)
 // y los menús Proyecto y Proceso colaborativo con sus secciones.
 function EncabezadoEquipo({ equipo }: { equipo: NonNullable<NavActividad['equipo']> }) {
   return (

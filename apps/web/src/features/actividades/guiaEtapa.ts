@@ -78,20 +78,20 @@ export function guiaEtapa(actividad: Actividad): GuiaEtapa | null {
       case 'desarrollo':
         return {
           principal: {
-            donde: 'Supervisión › De equipos',
+            donde: 'Supervisión › Equipos',
             texto: 'Entra al espacio de cada equipo para revisar y comentar sus metas y avances.',
           },
           tambien: [
             ...(bitacoraHabilitada(actividad.configuracion?.bitacora_individual)
               ? [
                   {
-                    donde: 'Supervisión › De equipos › Proceso colaborativo › Bitácoras',
+                    donde: 'Supervisión › Equipos › Proceso colaborativo › Bitácoras',
                     texto: 'Lee la bitácora de cada participante.',
                   },
                 ]
               : []),
             {
-              donde: 'Supervisión › De la planeación',
+              donde: 'Supervisión › Operación de la planeación',
               texto: 'Revisa qué vence y qué sigue, y cuánto llevan entregado.',
             },
             {

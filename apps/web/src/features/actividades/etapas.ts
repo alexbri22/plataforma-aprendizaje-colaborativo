@@ -109,8 +109,8 @@ export function subetapasDe(
     }
     if (etapa === 'supervision') {
       return [
-        sub('planeacion', 'De la planeación'),
-        sub('equipos', 'De equipos'),
+        sub('planeacion', 'Operación de la planeación'),
+        sub('equipos', 'Equipos'),
         sub('evaluacion', 'Evaluación y retroalimentación'),
       ]
     }
@@ -136,8 +136,8 @@ export function subetapasDe(
     return [
       ...(rutaProyecto(actividad) ? [sub('proyecto', 'Proyecto')] : []),
       ...(actividad.idMiEquipo ? [sub('proceso', 'Proceso colaborativo')] : []),
-      sub('planeacion', 'De la planeación'),
-      sub('equipos', 'De equipos'),
+      sub('planeacion', 'Operación de la planeación'),
+      sub('equipos', 'Equipos'),
       sub('evaluacion', 'Evaluación y retroalimentación'),
     ]
   }
@@ -255,8 +255,8 @@ const ETIQUETA_SUBETAPA_ORGANIZA: Record<EtapaActividad, Partial<Record<Subetapa
     equipos: 'Creación de equipos',
   },
   supervision: {
-    planeacion: 'De la planeación',
-    equipos: 'De equipos',
+    planeacion: 'Operación de la planeación',
+    equipos: 'Equipos',
     evaluacion: 'Evaluación y retroalimentación',
   },
   cierre: {

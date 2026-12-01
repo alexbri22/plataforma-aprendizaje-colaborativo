@@ -110,7 +110,7 @@ interface Datos {
 }
 
 // Qué pestaña corresponde a cada pantalla. Las del espacio de un equipo se
-// resuelven aparte (Proyecto, Proceso o De equipos).
+// resuelven aparte (Proyecto, Proceso o Equipos).
 const SUBETAPA_POR_SECCION: Partial<Record<SeccionActividad, [EtapaActividad, Subetapa]>> = {
   resumen: ['creacion', 'descripcion'],
   planificar: ['creacion', 'planeacion'],
@@ -223,7 +223,7 @@ export function construirNavActividad({
   const enProceso = SECCIONES_PROCESO.includes(seccion)
 
   // La pestaña marcada: en el propio equipo, Proyecto o Proceso; en
-  // cualquier otro equipo, De equipos.
+  // cualquier otro equipo, Equipos.
   const marcada: [EtapaActividad, Subetapa] | undefined = idEquipoAbierto
     ? ['supervision', enMiEquipo ? (enProceso ? 'proceso' : 'proyecto') : 'equipos']
     : (('pestana' in contexto ? contexto.pestana : undefined) ?? SUBETAPA_POR_SECCION[seccion])

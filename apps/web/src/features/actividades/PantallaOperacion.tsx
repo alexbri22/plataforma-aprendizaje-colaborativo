@@ -20,7 +20,7 @@ import { formatearFecha } from './formato'
 import { useActividad, useEntregasPorPeriodo, usePeriodos } from './useActividades'
 import styles from './PantallaOperacion.module.css'
 
-const TITULO = 'De la planeación'
+const TITULO = 'Operación de la planeación'
 const TAMANO_PAGINA = 10
 
 const FORMATO_DIA = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' })

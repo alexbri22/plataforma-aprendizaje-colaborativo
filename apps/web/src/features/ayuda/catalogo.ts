@@ -38,12 +38,12 @@ export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
     participa: 'Si la formación es libre, únete al equipo que quieras mientras haya lugar.',
   },
   operacion: {
-    titulo: 'De la planeación',
+    titulo: 'Operación de la planeación',
     organiza: 'Lo planeado, por fecha: qué vence, qué sigue y cuánto llevan entregado los equipos.',
     participa: 'Lo que te toca, por fecha: qué tienes pendiente y qué viene después.',
   },
   equipos: {
-    titulo: 'De equipos',
+    titulo: 'Equipos',
     organiza: 'Entra al espacio de cada equipo para revisar y comentar su trabajo.',
     participa: 'Todos los equipos de la actividad. Desde aquí entras al tuyo.',
   },
