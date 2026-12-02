@@ -168,13 +168,9 @@ describe('construirNavActividad: quien organiza', () => {
 })
 
 describe('construirNavActividad: Formación para quien organiza', () => {
-  it('también la ve junto al nombre, sin aviso de cursos nuevos', () => {
-    const n = construirNavActividad({
-      actividad: actividad(),
-      contexto: { idActividad: 'a1', seccion: 'resumen' },
-      cursosNuevos: 3,
-    })
-    expect(n.formacion).toEqual({ to: '/actividades/a1/formacion', activo: false })
+  it('no es una pestaña: vive en Planeación', () => {
+    const n = nav(actividad(), { idActividad: 'a1', seccion: 'resumen' })
+    expect(pestanas(n)).not.toContain('Formación')
   })
 })
 
@@ -182,26 +178,35 @@ describe('construirNavActividad: quien participa', () => {
   const participante = (extra: Partial<Actividad> = {}) =>
     actividad({ rol: 'participante', idMiEquipo: 'e1', ...extra })
 
-  // INT-01 (Formación): los cursos que le asignaron. Junto al nombre de la
-  // actividad, no entre las pestañas: se ve desde que se une, en cualquier
-  // etapa.
-  it('tiene "Formación" fuera de las pestañas, desde Creación, y se marca al estar ahí', () => {
+  // INT-01 (Formación): los cursos que le asignaron, una pestaña de
+  // Desarrollo.
+  it('en Desarrollo tiene la pestaña Formación, que se marca al estar ahí', () => {
+    const n = nav(participante(), { idActividad: 'a1', seccion: 'formacion' })
+    expect(pestanas(n)).toContain('Formación')
+    expect(enlace(n, 'Formación')).toBe('/actividades/a1/formacion')
+    expect(marcada(n)).toBe('Formación')
+    expect(n.marcada).toEqual({ etapa: 'supervision', subetapa: 'formacion' })
+  })
+
+  it('abierta desde Inscripción no marca ninguna pestaña ni muestra las de Desarrollo', () => {
     const n = nav(participante({ fase: 'inscripcion' }), {
       idActividad: 'a1',
       seccion: 'formacion',
     })
-    expect(n.formacion).toEqual({ to: '/actividades/a1/formacion', activo: true })
+    expect(etapas(n).find((e) => e.vista)?.etiqueta).toBe('Inscripción')
     expect(pestanas(n)).not.toContain('Formación')
     expect(marcada(n)).toBeUndefined()
   })
 
-  it('con cursos nuevos sin ver, "Formación" lleva un aviso que lo explica', () => {
-    const contexto = { idActividad: 'a1', seccion: 'resumen' } as const
-    const con = construirNavActividad({ actividad: participante(), contexto, cursosNuevos: 2 })
-    expect(con.formacion).toMatchObject({ activo: false, aviso: '2 cursos nuevos sin ver' })
-    const uno = construirNavActividad({ actividad: participante(), contexto, cursosNuevos: 1 })
-    expect(uno.formacion.aviso).toBe('1 curso nuevo sin ver')
-    expect(nav(participante(), contexto).formacion).not.toHaveProperty('aviso')
+  it('con cursos nuevos sin ver, la pestaña Formación lleva un aviso que lo explica', () => {
+    const contexto = { idActividad: 'a1', seccion: 'operacion' } as const
+    const formacion = (cursosNuevos?: number) =>
+      construirNavActividad({ actividad: participante(), contexto, cursosNuevos }).pestanas.find(
+        (p) => p.clave === 'formacion',
+      )
+    expect(formacion(2)?.aviso).toBe('2 cursos nuevos sin ver')
+    expect(formacion(1)?.aviso).toBe('1 curso nuevo sin ver')
+    expect(formacion()).not.toHaveProperty('aviso')
   })
 
   it('en Desarrollo, Proyecto y Proceso son menús con las secciones de su equipo', () => {

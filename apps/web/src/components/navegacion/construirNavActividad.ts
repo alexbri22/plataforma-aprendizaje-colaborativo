@@ -99,21 +99,6 @@ export interface NavActividad {
   /** La pestaña de la etapa en curso que se está viendo, para recordarla. */
   marcada?: { etapa: EtapaActividad; subetapa: Subetapa }
   equipo?: NavEquipo
-  /** Formación de la actividad (INT-01): los cursos asignados. */
-  formacion: EnlaceFormacion
-}
-
-/** Formación no es de ninguna etapa: se asignan y se toman cursos desde que
- * alguien se une hasta el cierre, y ninguno bloquea nada. Por eso va junto al
- * nombre de la actividad y no entre las pestañas, que cambian con la etapa;
- * dentro de una quedaría oculta justo cuando sirve (quien acaba de unirse no
- * se enteraría de un curso requerido). */
-export interface EnlaceFormacion {
-  to: string
-  activo: boolean
-  /** Un pendiente: el punto lo acompaña y este texto lo explica a quien usa
-   * lector de pantalla ("2 cursos nuevos sin ver"). Solo quien participa. */
-  aviso?: string
 }
 
 interface Datos {
@@ -246,9 +231,18 @@ export function construirNavActividad({
 
   // La pestaña marcada: en el propio equipo, Proyecto o Proceso; en
   // cualquier otro equipo, Equipos.
+  // Formación es una pestaña de Desarrollo, pero quien participa también la
+  // abre desde Inscripción (el aviso de Descripción): ahí no marca nada, para
+  // no mostrar las pestañas de una etapa que todavía no empieza.
+  const formacion: [EtapaActividad, Subetapa] | undefined =
+    seccion === 'formacion' && !organiza && actual !== 'creacion'
+      ? ['supervision', 'formacion']
+      : undefined
   const marcada: [EtapaActividad, Subetapa] | undefined = idEquipoAbierto
     ? ['supervision', enMiEquipo ? (enProceso ? 'proceso' : 'proyecto') : 'equipos']
-    : (('pestana' in contexto ? contexto.pestana : undefined) ?? SUBETAPA_POR_SECCION[seccion])
+    : (('pestana' in contexto ? contexto.pestana : undefined) ??
+      formacion ??
+      SUBETAPA_POR_SECCION[seccion])
   // Cualquier etapa se puede estar viendo: la línea de etapas lleva a todas.
   const etapaVista = marcada ? marcada[0] : actual
   const futura = etapaFutura(actividad, etapaVista)
@@ -276,6 +270,9 @@ export function construirNavActividad({
     }
     // En una etapa que todavía no empieza no hay secciones que abrir.
     if (futura) return pestana
+    if (s.clave === 'formacion' && cursosNuevos > 0) {
+      pestana.aviso = `${cursosNuevos} ${cursosNuevos === 1 ? 'curso nuevo' : 'cursos nuevos'} sin ver`
+    }
     if (idMiEquipo && s.clave === 'proyecto') {
       pestana.menu = seccionesProyecto(actividad, idMiEquipo, enMiEquipo ? seccion : null)
     }
@@ -348,14 +345,5 @@ export function construirNavActividad({
     marcada:
       marcada && marcada[0] === actual ? { etapa: marcada[0], subetapa: marcada[1] } : undefined,
     equipo: navEquipo,
-    formacion: {
-      to: `/actividades/${id}/formacion`,
-      activo: seccion === 'formacion',
-      ...(!organiza && cursosNuevos > 0
-        ? {
-            aviso: `${cursosNuevos} ${cursosNuevos === 1 ? 'curso nuevo' : 'cursos nuevos'} sin ver`,
-          }
-        : {}),
-    },
   }
 }

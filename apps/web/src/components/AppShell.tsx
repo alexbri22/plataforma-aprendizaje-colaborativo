@@ -318,35 +318,11 @@ function EncabezadoActividad({
             <p className={styles.actividadSubtitulo}>{nav.subtitulos.join(' · ')}</p>
           ) : null}
         </div>
-        <div className={styles.acciones}>
-          <EnlaceFormacionActividad formacion={nav.formacion} />
-          {acciones}
-        </div>
+        {acciones ? <div className={styles.acciones}>{acciones}</div> : null}
       </div>
       {nav.etapas ? <IndicadorEtapas label="Etapas" pasos={nav.etapas} /> : null}
       <PestanasNav label={nav.nombreActividad} items={nav.pestanas} />
     </header>
-  )
-}
-
-// Formación de la actividad (INT-01): junto al nombre y no entre las
-// pestañas, porque no es de ninguna etapa (construirNavActividad). El punto
-// avisa de cursos nuevos sin ver.
-function EnlaceFormacionActividad({ formacion }: { formacion: NavActividad['formacion'] }) {
-  return (
-    <Link
-      to={formacion.to}
-      className={styles.formacion}
-      aria-current={formacion.activo ? 'page' : undefined}
-    >
-      Formación
-      {formacion.aviso ? (
-        <>
-          <span className={styles.marcaAviso} aria-hidden="true" />
-          <span className={styles.srOnly}>({formacion.aviso})</span>
-        </>
-      ) : null}
-    </Link>
   )
 }
 

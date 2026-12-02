@@ -14,6 +14,7 @@ import { SeccionFechasPlaneacion } from './SeccionFechasPlaneacion'
 import filas from './SeccionFechasPlaneacion.module.css'
 import { SeccionProyectoColaborativo } from './SeccionProyectoColaborativo'
 import { PesosComponentes } from '../evaluacion/PesosComponentes'
+import { SeccionFormacionPlaneacion } from '../formacion/PantallaFormacionActividad'
 import { SeccionProcesoColaborativo } from '../evaluacion/SeccionProcesoColaborativo'
 import { usePonderacion } from '../evaluacion/usePonderacion'
 import type { Actividad } from './tipos'
@@ -290,6 +291,10 @@ export function ContenidoPlaneacion({ actividad }: { actividad: Actividad }) {
             estadoBitacora={estados.bitacora_individual}
             guardarFuncion={guardar}
           />
+
+          {/* Asignar cursos es planear la actividad (INT-01): de Formación,
+              Actividades solo la inserta. */}
+          <SeccionFormacionPlaneacion idActividad={id} />
         </div>
       )}
     </>

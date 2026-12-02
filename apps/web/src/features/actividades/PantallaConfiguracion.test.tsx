@@ -88,6 +88,24 @@ vi.mock('../evaluacion/ponderacion.api', async () => {
   return { ...real, obtenerPonderacion: vi.fn(() => Promise.resolve(ponderacionPorDefecto())) }
 })
 
+// La sección de Formación (INT-01): quien organiza asigna cursos aquí.
+vi.mock('../formacion/formacion.api', async () => {
+  const real = await vi.importActual<typeof import('../formacion/formacion.api')>(
+    '../formacion/formacion.api',
+  )
+  return {
+    ...real,
+    obtenerFormacionDeActividad: vi.fn(() =>
+      Promise.resolve({
+        vista: 'organiza' as const,
+        puedeConfigurar: true,
+        asignaciones: [],
+        participantes: [],
+      }),
+    ),
+  }
+})
+
 function renderPantalla(id: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -196,6 +214,9 @@ describe('PantallaConfiguracion', () => {
     expect(within(proyecto).getByLabelText('Estado de Metas')).toBeInTheDocument()
     expect(within(proyecto).getByLabelText('Estado de Avances')).toBeInTheDocument()
     expect(within(proyecto).getByLabelText('Estado de Materiales')).toBeInTheDocument()
+    // Asignar cursos es planear la actividad: Formación es una sección más.
+    const formacion = await screen.findByRole('region', { name: 'Formación' })
+    expect(within(formacion).getByRole('button', { name: 'Asignar un curso' })).toBeInTheDocument()
   })
 
   it('el reporte de trabajo ya no es una función aparte: no aparece en General', async () => {

@@ -970,7 +970,7 @@ Tres partes: la lección de autoevaluación, activar o desactivar cuentas desde 
   - Fronteras: la tabla es de Formación (`services/formacion/actividad.service.ts`); de Actividades solo se usan `exigirAccion`, `autorizarAccion` y `listarParticipantes`. Todas las escrituras de una actividad se forman detrás de un candado consultivo por actividad, para que dos asignaciones a la vez no repitan un curso ni pasen el límite (su prueba falla sin él).
   - Un curso que ya es del grupo no se asigna a una persona; asignarlo al grupo absorbe las asignaciones individuales de ese curso. Quitar una asignación no borra el progreso de nadie. Un curso retirado queda como "Ya no disponible".
   - Sin versiones de curso (VER-01 está fuera), la referencia es al curso y no a una versión concreta.
-  - En la barra de la actividad, "Formación" va en Creación para quien organiza y en Desarrollo para quien participa.
+  - Dentro de la actividad (arquitectura de información del 21 nov), quien organiza asigna los cursos y ve quién los terminó en una sección "Formación" de Planeación (Creación): asignarlos es planear la actividad, y Planeación se edita hasta el cierre. Quien participa tiene la pestaña "Formación" en Desarrollo, con un punto si hay cursos nuevos sin ver; durante la Inscripción se entera por el aviso de Descripción, que lleva a la misma pantalla (`/actividades/:id/formacion`). Esa ruta lleva a quien organiza a Planeación.
 
 ### Modelo
 

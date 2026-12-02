@@ -16,6 +16,9 @@ export interface PestanaNav {
   /** Un grupo con secciones (Proyecto, Proceso colaborativo): la pestaña
    * abre un menú con ellas y dice cuál está abierta. */
   menu?: PestanaNav[]
+  /** Un pendiente: el punto lo acompaña y este texto lo explica a quien usa
+   * lector de pantalla ("2 cursos nuevos sin ver"). */
+  aviso?: string
 }
 
 export interface PestanasNavProps {
@@ -48,6 +51,12 @@ export function PestanasNav({ label, items, tamano = 'md' }: PestanasNavProps) {
                 aria-current={item.activo ? 'page' : undefined}
               >
                 {item.etiqueta}
+                {item.aviso ? (
+                  <>
+                    <span className={styles.aviso} aria-hidden="true" />
+                    <span className={styles.srOnly}>({item.aviso})</span>
+                  </>
+                ) : null}
               </Link>
             ) : (
               <span

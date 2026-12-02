@@ -84,9 +84,24 @@ describe('subetapasDe', () => {
 
   it('quien participa ve Proyecto y Proceso solo si ya tiene equipo', () => {
     const p = actividad({ rol: 'participante' })
-    expect(claves(p, 'supervision')).toEqual(['planeacion', 'equipos', 'evaluacion'])
+    expect(claves(p, 'supervision')).toEqual(['formacion', 'planeacion', 'equipos', 'evaluacion'])
     const conEquipo = { ...p, idMiEquipo: 'e1', configuracion: {} }
-    expect(claves(conEquipo, 'supervision').slice(0, 2)).toEqual(['proyecto', 'proceso'])
+    expect(claves(conEquipo, 'supervision').slice(0, 3)).toEqual([
+      'proyecto',
+      'proceso',
+      'formacion',
+    ])
+  })
+
+  it('Formación es una pestaña de Desarrollo para quien participa, no para quien organiza', () => {
+    const p = actividad({ rol: 'participante' })
+    expect(destinoSubetapa(p, 'supervision', 'formacion')).toBe('/actividades/a1/formacion')
+    expect(resolverSubetapa(p, 'supervision', 'formacion', CERRADO)).toEqual({
+      tipo: 'redirigir',
+      to: '/actividades/a1/formacion',
+    })
+    expect(claves(actividad(), 'supervision')).not.toContain('formacion')
+    expect(claves(actividad(), 'creacion')).not.toContain('formacion')
   })
 
   it('quien participa no ve Conformación de equipos si los arma quien organiza', () => {

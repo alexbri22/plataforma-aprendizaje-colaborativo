@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
 import {
   AvisoError,
@@ -30,11 +30,20 @@ import styles from './FormacionActividad.module.css'
  * requeridos o sugeridos, y ve quién los terminó; quien participa ve los
  * suyos con su estado. No bloquea nada de la actividad. Confirmed Green para
  * "Terminado", como el resto del progreso de Formación.
+ *
+ * Dónde vive (arquitectura de información del 21 nov): para quien participa
+ * es la pestaña Formación de Desarrollo, esta pantalla. Para quien organiza,
+ * asignar cursos es planear la actividad: es una sección de Planeación
+ * (SeccionFormacionPlaneacion), y esta ruta lo lleva ahí.
  */
 export function PantallaFormacionActividad() {
   const { id = '' } = useParams<{ id: string }>()
   const consulta = useFormacionDeActividad(id)
   const contexto = { idActividad: id, seccion: 'formacion' } as const
+
+  if (consulta.data?.vista === 'organiza') {
+    return <Navigate to={`/actividades/${id}/creacion/planeacion#formacion`} replace />
+  }
 
   return (
     <AppShell seccionActiva="actividades" titulo="Formación" contexto={contexto}>
@@ -45,13 +54,47 @@ export function PantallaFormacionActividad() {
           </div>
         ) : consulta.isError ? (
           <AvisoError mensaje={consulta.error.message} />
-        ) : consulta.data.vista === 'organiza' ? (
-          <VistaOrganiza idActividad={id} formacion={consulta.data} />
         ) : (
           <VistaParticipa idActividad={id} formacion={consulta.data} />
         )}
       </div>
     </AppShell>
+  )
+}
+
+/** La formación en Planeación, para quien organiza: los cursos asignados y
+ * quién los terminó. Llegar con #formacion (desde la ruta de Formación o el
+ * aviso de Descripción) la trae a la vista. */
+export function SeccionFormacionPlaneacion({ idActividad }: { idActividad: string }) {
+  const consulta = useFormacionDeActividad(idActividad)
+  const { hash } = useLocation()
+  const ref = useRef<HTMLElement>(null)
+  const lista = consulta.data !== undefined
+  useEffect(() => {
+    if (lista && hash === '#formacion') ref.current?.scrollIntoView?.({ block: 'start' })
+  }, [lista, hash])
+
+  if (consulta.data && consulta.data.vista !== 'organiza') return null
+  return (
+    <section
+      ref={ref}
+      id="formacion"
+      aria-labelledby="titulo-formacion"
+      className={styles.seccionPlaneacion}
+    >
+      <h2 id="titulo-formacion" className={styles.tituloPlaneacion}>
+        Formación
+      </h2>
+      {consulta.isPending ? (
+        <div className={styles.estado} role="status" aria-label="Cargando la formación">
+          <IconoCargando size={24} />
+        </div>
+      ) : consulta.isError ? (
+        <AvisoError mensaje={consulta.error.message} />
+      ) : (
+        <VistaOrganiza idActividad={idActividad} formacion={consulta.data} />
+      )}
+    </section>
   )
 }
 
@@ -72,18 +115,22 @@ function EtiquetaRequerido({ requerido }: { requerido: boolean }) {
 function TituloCurso({
   curso,
   idActividad,
+  nivel = 3,
 }: {
   curso: CursoAsignado['curso']
   idActividad: string
+  /** 4 en Planeación, donde el curso cuelga de "Para todo el grupo". */
+  nivel?: 3 | 4
 }) {
+  const Titulo = nivel === 4 ? 'h4' : 'h3'
   return (
-    <h3 className={styles.titulo}>
+    <Titulo className={styles.titulo}>
       {curso.disponible ? (
         <Link to={`/cursos/${curso.idCurso}?actividad=${idActividad}`}>{curso.titulo}</Link>
       ) : (
         curso.titulo
       )}
-    </h3>
+    </Titulo>
   )
 }
 
@@ -126,9 +173,9 @@ function VistaOrganiza({
       </div>
 
       <section className={styles.seccion} aria-labelledby="titulo-grupo">
-        <h2 id="titulo-grupo" className={styles.tituloSeccion}>
+        <h3 id="titulo-grupo" className={styles.tituloSubseccion}>
           Para todo el grupo
-        </h2>
+        </h3>
         {delGrupo.length === 0 ? (
           <p className={styles.nota}>Todavía no hay cursos para todo el grupo.</p>
         ) : (
@@ -147,9 +194,9 @@ function VistaOrganiza({
       </section>
 
       <section className={styles.seccion} aria-labelledby="titulo-individuales">
-        <h2 id="titulo-individuales" className={styles.tituloSeccion}>
+        <h3 id="titulo-individuales" className={styles.tituloSubseccion}>
           Para una persona
-        </h2>
+        </h3>
         <p className={styles.nota}>Solo la persona a quien se asigna lo ve en su actividad.</p>
         {individuales.length === 0 ? (
           <p className={styles.nota}>Todavía no hay cursos asignados a una sola persona.</p>
@@ -218,7 +265,7 @@ function TarjetaOrganiza({
         </span>
         <span>{minutos(a.curso)}</span>
       </div>
-      <TituloCurso curso={a.curso} idActividad={idActividad} />
+      <TituloCurso curso={a.curso} idActividad={idActividad} nivel={4} />
       {a.destinatario ? <p className={styles.nota}>Para {a.destinatario.nombre}</p> : null}
 
       <details className={styles.avance}>

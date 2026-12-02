@@ -55,6 +55,7 @@ export type Subetapa =
   | 'equipos'
   | 'proyecto'
   | 'proceso'
+  | 'formacion'
   | 'evaluacion'
   | 'confirmar'
   | 'reconocimientos'
@@ -143,6 +144,9 @@ export function subetapasDe(
     return [
       ...(rutaProyecto(actividad) ? [sub('proyecto', 'Proyecto')] : []),
       ...(actividad.idMiEquipo ? [sub('proceso', 'Proceso colaborativo')] : []),
+      // Los cursos que quien organiza le asigna (INT-01). Quien todavía está
+      // en Inscripción se entera por el aviso de Descripción.
+      sub('formacion', 'Formación'),
       sub('planeacion', 'Operación de la planeación'),
       sub('equipos', 'Equipos'),
       sub('evaluacion', 'Evaluación y retroalimentación'),
@@ -208,6 +212,8 @@ export function destinoSubetapa(
         ? rutaProceso(actividad)
         : null
   if (equipo) return equipo
+  // Formación tiene su propia ruta (también se abre desde Inscripción).
+  if (subetapa === 'formacion') return `/actividades/${actividad.id}/formacion`
   if (subetapa === 'proyecto' || subetapa === 'proceso') {
     return rutaSubetapa(actividad.id, etapa, 'planeacion')
   }
@@ -249,7 +255,7 @@ export function resolverSubetapa(
       to: destinoSubetapa(actividad, etapa, subetapaInicial(actividad, etapa, opciones)),
     }
   }
-  if (def.clave === 'proyecto' || def.clave === 'proceso') {
+  if (def.clave === 'proyecto' || def.clave === 'proceso' || def.clave === 'formacion') {
     return { tipo: 'redirigir', to: destinoSubetapa(actividad, etapa, def.clave) }
   }
   return { tipo: 'mostrar', etapa, subetapa: def.clave }

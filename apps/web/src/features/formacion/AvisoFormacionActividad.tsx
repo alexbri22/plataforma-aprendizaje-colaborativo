@@ -5,7 +5,7 @@ import { requeridosPendientes, useFormacionDeActividad } from './useFormacionAct
 import styles from './AvisoFormacionActividad.module.css'
 
 /*
- * Aviso de Formación en "Datos de la actividad" (INT-01). Actividades solo lo
+ * Aviso de Formación en Descripción (INT-01). Actividades solo lo
  * inserta; el dato es de Formación, como las constancias en el perfil.
  *
  * - Quien participa y tiene cursos requeridos sin terminar: cuántos y a dónde
@@ -17,7 +17,12 @@ import styles from './AvisoFormacionActividad.module.css'
 export function AvisoFormacionActividad({ idActividad }: { idActividad: string }) {
   const { data } = useFormacionDeActividad(idActividad)
   if (!data) return null
-  const ruta = `/actividades/${idActividad}/formacion`
+  // Quien participa la ve en su pestaña de Desarrollo; quien organiza, en
+  // Planeación (PantallaFormacionActividad).
+  const ruta =
+    data.vista === 'organiza'
+      ? `/actividades/${idActividad}/creacion/planeacion#formacion`
+      : `/actividades/${idActividad}/formacion`
 
   const pendientes = requeridosPendientes(data)
   if (data.vista === 'participa' && pendientes > 0) {

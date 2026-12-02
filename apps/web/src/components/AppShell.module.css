@@ -306,7 +306,6 @@
 
 .acciones {
   display: flex;
-  align-items: center;
   gap: var(--space-3);
 }
 
@@ -462,33 +461,6 @@
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
   color: var(--color-text);
-}
-
-/* Formación, junto al nombre de la actividad: un enlace de texto, con el
- * punto de aviso al final cuando hay cursos nuevos. */
-.formacion {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
-  text-decoration: none;
-}
-
-.formacion:hover {
-  text-decoration: underline;
-}
-
-.formacion[aria-current='page'] {
-  color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
-}
-
-.formacion:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
 /* Un aviso pendiente junto a un ítem (marcasNav.ts). Study Ink, nunca
