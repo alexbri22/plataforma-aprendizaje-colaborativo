@@ -156,12 +156,26 @@ export async function definirPeriodos(
   idUsuarioActor: string,
   membresiaActor: MembresiaConPermisos,
 ): Promise<PeriodoReporte[]> {
-  exigirAccion(
-    membresiaActor,
-    'configurar_funciones',
-    actividad.estado,
-    'El calendario no puede regenerarse en esta etapa.',
-  )
+  // Regenerar descarta los ajustes hechos a mano, así que solo procede antes
+  // del desarrollo. Crear el primer calendario de un elemento que no tenía
+  // no descarta nada: también se permite después, con ajustar_periodos
+  // (revisión del 30 nov). Se comprueba al llegar y otra vez con el candado
+  // tomado: dos solicitudes simultáneas no pueden contar ambas que no había
+  // calendario.
+  async function exigirPermisoParaDefinir(cliente: Prisma.TransactionClient) {
+    const yaTiene = await cliente.periodoReporte.count({
+      where: { idActividad: actividad.idActividad, elemento },
+    })
+    exigirAccion(
+      membresiaActor,
+      yaTiene === 0 && actividad.estado === 'desarrollo'
+        ? 'ajustar_periodos'
+        : 'configurar_funciones',
+      actividad.estado,
+      'El calendario no puede regenerarse en esta etapa.',
+    )
+  }
+  await exigirPermisoParaDefinir(prisma)
 
   const periodos =
     periodicidad === 'ninguna'
@@ -177,6 +191,7 @@ export async function definirPeriodos(
   const { idActividad } = actividad
   await prisma.$transaction(async (tx) => {
     await bloquearPeriodosDeActividad(tx, idActividad)
+    await exigirPermisoParaDefinir(tx)
     await tx.periodoReporte.deleteMany({ where: { idActividad, elemento } })
     await tx.periodoReporte.createMany({
       data: periodos.map((periodo) => ({ idActividad, elemento, ...periodo })),

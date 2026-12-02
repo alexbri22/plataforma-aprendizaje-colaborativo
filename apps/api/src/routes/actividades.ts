@@ -8,6 +8,7 @@ import {
   cerrarInscripcion,
   configurarFuncion,
   crearActividad,
+  editarActividad,
   fijarLimitesEquipo,
   iniciarCierre,
   archivar,
@@ -21,6 +22,7 @@ import {
   validarDatosAgregarCoorganizador,
   validarDatosConfigurarFuncion,
   validarDatosCrearActividad,
+  validarDatosEditarActividad,
   validarDatosLimitesEquipo,
   validarFuncion,
 } from '../services/actividades/validacion.js'
@@ -62,6 +64,26 @@ actividadesRouter.get(
       obtenerIdEquipoDeMembresia(membresia.idMembresia),
     ])
     res.status(200).json({ actividad: { ...actividad, idMiEquipo } })
+  },
+)
+
+// PATCH /api/actividades/{id}: cambia los equipos esperados o las fechas. Devuelve la actividad y los calendarios que no pudieron
+// recalcularse al mover las fechas.
+actividadesRouter.patch(
+  '/actividades/:id',
+  exigirSesion,
+  cargarContextoActividad,
+  async (req, res) => {
+    const { membresia } = req.contextoActividad!
+    const actor = req.actor as UsuarioPublico
+    const cambios = validarDatosEditarActividad(req.body)
+    const { calendariosSinRecalcular, ...actividad } = await editarActividad(
+      req.params.id as string,
+      cambios,
+      actor.idUsuario,
+      membresia,
+    )
+    res.status(200).json({ actividad, calendariosSinRecalcular })
   },
 )
 

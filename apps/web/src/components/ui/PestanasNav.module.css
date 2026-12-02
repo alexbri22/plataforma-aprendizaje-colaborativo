@@ -1,0 +1,50 @@
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex-wrap: wrap;
+}
+
+.pestana {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sm .pestana {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+/* Se habilita más adelante (p. ej. al abrir el ritual de reconocimientos). */
+.deshabilitada,
+.deshabilitada:hover {
+  color: var(--color-text-muted);
+  background: none;
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Un pendiente en la pestaña (cursos nuevos en Formación): el mismo punto
+   Study Ink de los avisos de la barra lateral, nunca Apothecary Amber. */
+.aviso {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

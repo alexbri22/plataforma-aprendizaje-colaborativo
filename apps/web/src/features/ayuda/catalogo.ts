@@ -1,6 +1,6 @@
 import type { IdPista } from '@plataforma/shared'
 
-type PistaDePantalla = Exclude<IdPista, 'bienvenida'>
+type PistaDePantalla = Exclude<IdPista, 'guia-inicio'>
 
 interface TextoPista {
   titulo: string
@@ -15,16 +15,16 @@ interface TextoPista {
 // ayudas de cada campo). Revisado con producto.
 export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
   resumen: {
-    titulo: 'Datos de la actividad',
+    titulo: 'Descripción',
     organiza:
       'Lo general de la actividad: qué te toca en la etapa actual, el objetivo y los detalles, como fechas, inscripción y participantes.',
     participa:
       'Lo general de la actividad: objetivo, fechas y quién organiza. El trabajo del día a día está en tu equipo.',
   },
   planificar: {
-    titulo: 'Planificar',
+    titulo: 'Planeación',
     organiza:
-      'Qué seguimiento tendrá la actividad y qué comparten los equipos. Algunas opciones dejan de poder cambiarse cuando la actividad avanza.',
+      'Las fechas de la actividad, qué seguimiento tendrá y qué comparten los equipos. Algunas opciones dejan de poder cambiarse cuando la actividad avanza.',
   },
   inscripcion: {
     titulo: 'Inscripción',
@@ -32,9 +32,9 @@ export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
       'Comparte la clave para que los participantes se unan. La inscripción cierra sola en su fecha, o puedes cerrarla antes.',
   },
   conformacion: {
-    titulo: 'Conformación de equipos',
+    titulo: 'Creación de equipos',
     organiza:
-      'Al cerrar la inscripción, sugiere equipos o deja que cada quien elija el suyo. Después, aquí mismo reasignas integrantes o editas un equipo.',
+      'Al cerrar la inscripción, sugiere equipos o deja que cada quien elija el suyo. Aquí mismo reasignas integrantes o editas un equipo.',
     participa: 'Si la formación es libre, únete al equipo que quieras mientras haya lugar.',
   },
   operacion: {
@@ -81,7 +81,7 @@ export const CATALOGO_PISTAS: Record<PistaDePantalla, TextoPista> = {
       'Tu registro personal: qué hiciste y qué se te dificultó. Solo lo ven tú y quien organiza.',
   },
   reconocer: {
-    titulo: 'Reconocer',
+    titulo: 'Otorgar reconocimientos',
     organiza: 'Reconoce lo que aportó cada participante antes de que termine el cierre.',
     participa: 'Reconoce lo que aportó cada compañero antes de que termine el cierre.',
   },

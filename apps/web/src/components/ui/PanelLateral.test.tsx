@@ -89,3 +89,50 @@ describe('PanelLateral', () => {
     expect(document.body.style.overflow).not.toBe('hidden')
   })
 })
+
+// Un panel abierto desde dentro de otro (Editar calendario dentro de un
+// panel) no se encima: se vuelve una vista del mismo, con regreso.
+function PruebaAnidada() {
+  const [abierto, setAbierto] = useState(true)
+  const [detalle, setDetalle] = useState(false)
+  return (
+    <PanelLateral abierto={abierto} titulo="Ajustes" onCerrar={() => setAbierto(false)}>
+      <p>Contenido principal</p>
+      <button onClick={() => setDetalle(true)}>Ver detalle</button>
+      <PanelLateral abierto={detalle} titulo="Detalle" onCerrar={() => setDetalle(false)}>
+        <p>Contenido del detalle</p>
+      </PanelLateral>
+    </PanelLateral>
+  )
+}
+
+describe('PanelLateral dentro de otro', () => {
+  it('se muestra como una vista del mismo panel, con un botón para regresar', async () => {
+    const usuario = userEvent.setup()
+    render(<PruebaAnidada />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver detalle' }))
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog', { name: 'Detalle' })).toBeInTheDocument()
+    expect(screen.getByText('Contenido del detalle')).toBeVisible()
+    expect(screen.getByText('Contenido principal')).not.toBeVisible()
+
+    await usuario.click(screen.getByRole('button', { name: 'Ajustes' }))
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+    expect(screen.getByText('Contenido principal')).toBeVisible()
+    expect(screen.queryByText('Contenido del detalle')).not.toBeInTheDocument()
+  })
+
+  it('en una vista, Esc regresa; en el contenido principal, cierra', async () => {
+    const usuario = userEvent.setup()
+    render(<PruebaAnidada />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver detalle' }))
+    await usuario.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+
+    await usuario.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

@@ -1,4 +1,4 @@
-import { ASPECTO_BITACORA, CLAVES_COMPONENTE } from '@plataforma/shared'
+import { ASPECTO_BITACORA } from '@plataforma/shared'
 import { CampoPuntaje } from './CampoPuntaje'
 import { useCapturarPuntajeMutation, useDesglose } from './useCalificaciones'
 import styles from './PuntajeDelEquipo.module.css'
@@ -20,9 +20,11 @@ export function PuntajeDeBitacora({
 }: PuntajeDeBitacoraProps) {
   const desglose = useDesglose(idActividad, idMembresia)
   const capturar = useCapturarPuntajeMutation(idActividad)
+  // Se busca en todos los componentes: la bitácora pasó del Proyecto al
+  // Proceso colaborativo (propuesta del 21 nov).
   const instrumento = desglose.data?.componentes
-    .find((c) => c.clave === CLAVES_COMPONENTE.proyecto)
-    ?.aspectos.find((a) => a.clave === ASPECTO_BITACORA)?.instrumentos[0]
+    .flatMap((c) => c.aspectos)
+    .find((a) => a.clave === ASPECTO_BITACORA)?.instrumentos[0]
   if (!instrumento || instrumento.puntaje.estado === 'no_aplica') return null
 
   return (

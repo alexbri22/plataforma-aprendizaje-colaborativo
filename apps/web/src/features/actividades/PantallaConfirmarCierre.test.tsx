@@ -50,10 +50,7 @@ function renderPantalla(id: string) {
       <MemoryRouter initialEntries={[`/actividades/${id}/cierre`]}>
         <Routes>
           <Route path="/actividades/:id/cierre" element={<PantallaConfirmarCierre />} />
-          <Route
-            path="/actividades/:id/resumen"
-            element={<p>Datos de la actividad (pantalla)</p>}
-          />
+          <Route path="/actividades/:id" element={<p>Actividad (pantalla)</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -81,12 +78,14 @@ describe('PantallaConfirmarCierre', () => {
     vi.mocked(archivarActividad).mockReset()
   })
 
-  it('dice cuándo se archiva sola la actividad', async () => {
+  it('dice que se archiva para futura consulta después de la fecha de cierre', async () => {
     renderPantalla(EN_CIERRE.id)
 
     // Término 1 nov + 10 días de plazo.
     expect(
-      await screen.findByText('Se archiva sola al terminar el 11 nov 2026.'),
+      await screen.findByText(
+        'La actividad se archiva para futura consulta después de la fecha de cierre, el 11 nov 2026.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -122,7 +121,7 @@ describe('PantallaConfirmarCierre', () => {
     vi.mocked(obtenerActividad).mockResolvedValue({ ...EN_CIERRE, capacidades: [] })
     renderPantalla(EN_CIERRE.id)
 
-    await screen.findByText(/Se archiva sola/)
+    await screen.findByText(/se archiva para futura consulta/)
     expect(screen.queryByRole('button', { name: 'Archivar ahora' })).not.toBeInTheDocument()
   })
 
@@ -137,7 +136,7 @@ describe('PantallaConfirmarCierre', () => {
     expect(await screen.findByText('Archivada: solo lectura para todos.')).toBeInTheDocument()
   })
 
-  it('quien participa no ve esta pantalla: va a Datos de la actividad', async () => {
+  it('quien participa no ve esta pantalla: va a la actividad', async () => {
     vi.mocked(obtenerActividad).mockResolvedValue({
       ...EN_CIERRE,
       rol: 'participante',
@@ -145,6 +144,6 @@ describe('PantallaConfirmarCierre', () => {
     })
     renderPantalla(EN_CIERRE.id)
 
-    expect(await screen.findByText('Datos de la actividad (pantalla)')).toBeInTheDocument()
+    expect(await screen.findByText('Actividad (pantalla)')).toBeInTheDocument()
   })
 })

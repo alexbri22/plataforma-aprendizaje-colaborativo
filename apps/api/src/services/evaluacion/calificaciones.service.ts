@@ -1,6 +1,5 @@
 import type { EstadoActividad, Prisma } from '@prisma/client'
 import {
-  ASPECTO_BITACORA,
   CLAVES_COMPONENTE,
   PLANTILLAS_INSTRUMENTO,
   aspectoDeshabilitado,
@@ -291,9 +290,7 @@ export async function proyectoPorEquipo(
   const configuracion = await obtenerConfiguracionDeActividad(actividad.idActividad)
   const datos = await cargarDatos(actividad.idActividad)
   const proyecto = datos.ponderacion.componentes.find((c) => c.clave === CLAVES_COMPONENTE.proyecto)
-  // La bitácora es individual: se puntúa por persona en su desglose.
   const elementos = (proyecto?.aspectos ?? [])
-    .filter((a) => a.clave !== ASPECTO_BITACORA)
     .filter((a) => !aspectoDeshabilitado(CLAVES_COMPONENTE.proyecto, a.clave, configuracion))
     .flatMap((a) => a.instrumentos.map((i) => ({ aspecto: a, instrumento: i })))
   return datos.equipos.map((equipo) => ({
@@ -419,9 +416,6 @@ export async function capturarPuntajeDeEquipo(
   const instrumento = await instrumentoCapturable(actividad.idActividad, idInstrumento)
   if (instrumento.aspecto.componente.clave !== CLAVES_COMPONENTE.proyecto) {
     throw new ErrorValidacion({ instrumento: 'Solo el proyecto se captura por equipo.' })
-  }
-  if (instrumento.aspecto.clave === ASPECTO_BITACORA) {
-    throw new ErrorValidacion({ instrumento: 'La bitácora se puntúa por persona.' })
   }
   const { equipos } = await listarEquipos(actividad.idActividad, '')
   const equipo = equipos.find((e) => e.id === idEquipo)

@@ -10,7 +10,12 @@
  *          docs/diseno-desarrollo-nucleo.md §9.1, §9.4.
  */
 
-import { ELEMENTOS_ESPACIO_EQUIPO, type ElementoEspacioEquipo } from './actividades.js'
+import {
+  ELEMENTOS_ESPACIO_EQUIPO,
+  type ElementoEspacioEquipo,
+  type FormatoBitacora,
+} from './actividades.js'
+import { esUrlSegura } from './formacion.js'
 
 export const LONGITUD_MAXIMA_CONTENIDO_ELEMENTO = 2000
 
@@ -223,14 +228,37 @@ export function validarContenidoBitacora(
   return { contenido }
 }
 
+/** Validación de una entrada de formato enlace: un enlace completo con
+ * https, como los de los elementos del espacio de equipo. */
+export function validarEnlaceBitacora(
+  valor: unknown,
+): { enlace: string } | { errores: Record<string, string> } {
+  if (typeof valor !== 'string' || valor.trim() === '') {
+    return { errores: { enlace: 'Pega el enlace a tu archivo.' } }
+  }
+  const enlace = valor.trim()
+  if (enlace.length > LONGITUD_MAXIMA_ENLACE_ELEMENTO || !esUrlSegura(enlace)) {
+    return { errores: { enlace: 'Debe ser un enlace completo que empiece con https://' } }
+  }
+  return { enlace }
+}
+
 /** Lo que dice una entrada, según su formato (nucleo §9.3): las respuestas
- * por pregunta si es guiada, el texto si es libre. Cada entrada conserva el
- * formato con que se escribió aunque después cambie el de la función. */
-export type ContenidoBitacora = { respuestas: RespuestasBitacora } | { contenido: string }
+ * por pregunta si es guiada, el texto si es libre, el enlace a un archivo si
+ * es de enlace. Cada entrada conserva el formato con que se escribió aunque
+ * después cambie el de la función. */
+export type ContenidoBitacora =
+  { respuestas: RespuestasBitacora } | { contenido: string } | { enlace: string }
+
+/** El formato de una entrada ya escrita. */
+export function formatoDeEntrada(entrada: ContenidoBitacora): FormatoBitacora {
+  return 'respuestas' in entrada ? 'guiada' : 'enlace' in entrada ? 'enlace' : 'libre'
+}
 
 /** El extracto del historial y la vista previa de la entrada. */
 export function resumenBitacora(entrada: ContenidoBitacora): string {
-  return 'respuestas' in entrada ? primeraRespuestaBitacora(entrada.respuestas) : entrada.contenido
+  if ('respuestas' in entrada) return primeraRespuestaBitacora(entrada.respuestas)
+  return 'enlace' in entrada ? entrada.enlace : entrada.contenido
 }
 
 /** Una entrada de bitácora (general §5.2: bitacoras). Privada: solo su autor

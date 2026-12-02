@@ -28,6 +28,7 @@ export {
 } from './validacion'
 export {
   CLAVE_SESION,
+  alCambiarDeIdentidad,
   useSesion,
   useIniciarSesionMutation,
   useRegistrarUsuarioMutation,

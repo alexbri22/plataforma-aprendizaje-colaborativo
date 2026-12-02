@@ -123,7 +123,7 @@ export function EtapasActividad({ actividad }: { actividad: Actividad }) {
     <Card className={styles.tarjeta}>
       {guia ? (
         <div className={styles.guia}>
-          <h2 className={styles.titulo}>Qué se hace en esta etapa</h2>
+          <h2 className={styles.titulo}>En este momento de la actividad</h2>
           <ul className={styles.pasos}>
             {[guia.principal, ...guia.tambien].map((paso, indice) => (
               <li key={paso.texto} className={indice === 0 ? styles.pasoPrincipal : styles.paso}>

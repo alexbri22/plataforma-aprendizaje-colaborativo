@@ -18,7 +18,7 @@ export interface Actividad {
   /** Solo existe desde que se abre la inscripción (docs/diseno-desarrollo-nucleo.md §7.2). */
   claveIngreso?: string
   // Nombre completo de quien organiza (docs/diseno-desarrollo-general.md §4.6).
-  // El buscador de "Organizo"/"Participo" lo usa junto con nombre y clave.
+  // El buscador de Actividades lo usa junto con nombre y clave.
   nombreOrganizador: string
   // Campos de docs/diseno-desarrollo-general.md §5.1 (relación 'actividades').
   // Opcionales en el tipo porque las fixtures anteriores a esta decisión no
@@ -37,6 +37,10 @@ export interface Actividad {
   // mismo. La pantalla nunca vuelve a evaluar rol ni fase por su cuenta,
   // solo consulta este arreglo.
   capacidades?: AccionActividad[]
+  /** Durante el desarrollo y el cierre, para quien puede ajustar funciones:
+   * las opciones que ya no se pueden elegir y por qué. Clave: la función, o
+   * "espacio_equipo:<elemento>". */
+  opcionesBloqueadas?: Record<string, { opciones: string[] | 'todas'; motivo: string }>
   configuracion?: Partial<Record<FuncionSeguimiento, string>>
   // Solo GET /api/actividades/{id} (como capacidades y configuracion): la
   // propia membresía del actor, para saber si una fila con autoría (una

@@ -242,7 +242,7 @@ describe('calificaciones', () => {
     expect((await pedir()).status).toBe(200)
   })
 
-  it('la bitácora está en el proyecto pero se califica por persona, no por equipo', async () => {
+  it('la bitácora está en el proceso y se califica por persona, no por equipo', async () => {
     const e = await enDesarrollo()
     const porEquipo = await request(app)
       .get(`/api/actividades/${e.id}/calificaciones/proyecto`)
@@ -253,7 +253,7 @@ describe('calificaciones', () => {
 
     const bitacora = await prisma.instrumento.findFirstOrThrow({
       where: {
-        aspecto: { clave: 'bitacora', componente: { idActividad: e.id, clave: 'proyecto' } },
+        aspecto: { clave: 'bitacora', componente: { idActividad: e.id, clave: 'proceso' } },
       },
     })
     const deEquipo = await request(app)

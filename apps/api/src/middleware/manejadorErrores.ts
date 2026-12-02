@@ -21,6 +21,7 @@ export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => 
       codigo: err.codigo,
       mensaje: err.message,
       ...(err.detallePorCampo ? { detallePorCampo: err.detallePorCampo } : {}),
+      ...(err.datos ? { datos: err.datos } : {}),
     })
     return
   }

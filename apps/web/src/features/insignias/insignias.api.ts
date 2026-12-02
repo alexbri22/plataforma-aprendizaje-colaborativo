@@ -40,6 +40,8 @@ async function pedir(ruta: string, opciones: RequestInit = {}): Promise<Response
 export interface Companero {
   idMembresia: string
   nombre: string
+  /** Solo para quien organiza, que ve a toda la actividad. */
+  equipo: string | null
 }
 
 export interface ContextoReconocimiento {

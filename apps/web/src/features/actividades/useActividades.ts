@@ -7,6 +7,7 @@ import {
   actualizarPeriodo,
   crearActividad,
   definirPeriodos,
+  editarActividad,
   fijarLimitesEquipo,
   iniciarCierre,
   archivarActividad,
@@ -16,6 +17,7 @@ import {
   obtenerEntregasPorPeriodo,
   obtenerPeriodos,
   unirseConClave,
+  type CambiosActividad,
   type CambiosPeriodo,
   type DatosCrearActividad,
   type LimitesEquipoCambios,
@@ -100,6 +102,19 @@ export function useConfigurarFuncionMutation(id: string) {
     }) => configurarFuncion(id, funcion, cuerpo),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: claveActividad(id) })
+    },
+  })
+}
+
+// Además de la actividad, mover las fechas puede recalcular periodos e
+// instrumentos: se invalida todo lo que cuelga de la actividad.
+export function useEditarActividadMutation(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (cambios: CambiosActividad) => editarActividad(id, cambios),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: claveActividad(id) })
+      queryClient.invalidateQueries({ queryKey: CLAVE_ACTIVIDADES, exact: true })
     },
   })
 }

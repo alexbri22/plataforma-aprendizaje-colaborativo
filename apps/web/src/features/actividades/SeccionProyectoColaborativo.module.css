@@ -81,6 +81,12 @@
   width: 190px;
 }
 
+/* La tabla reparte el ancho sola y encogía estos selectores hasta truncar
+   su texto ("Obl…"); con un mínimo se leen como los del proceso. */
+.celdaControl select {
+  min-width: 9.5rem;
+}
+
 .celdaFecha {
   width: 130px;
   font-size: var(--font-size-sm);

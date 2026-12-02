@@ -20,6 +20,7 @@
      de quedarse en su alto de contenido, para que todas las de una fila
      terminen igual de altas sin importar cuánto texto tenga cada una. */
   height: 100%;
+  position: relative;
   transition: border-color 0.15s ease;
 }
 
@@ -27,11 +28,28 @@
   border-color: var(--color-border-strong);
 }
 
+/* La etiqueta va montada sobre el borde superior, a la derecha (como en la
+   propuesta del 21 de noviembre): así el nombre usa todo el ancho de la
+   tarjeta y no se parte en renglones de una palabra. */
+.cabecera {
+  display: contents;
+}
+
+.cabecera > :last-child {
+  position: absolute;
+  top: 0;
+  right: var(--space-4);
+  transform: translateY(-50%);
+  max-width: calc(100% - 2 * var(--space-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Título y descripción se distinguen por tamaño y peso, no por color (DESIGN.md,
    "The One-Face Rule": la jerarquía viene de tamaño y peso, nunca de una
-   segunda tipografía). Sin la píldora de estado encima, nombre y objetivo
-   quedaban demasiado parecidos: el nombre sube a font-size-lg para que se lea
-   como título a primera vista. */
+   segunda tipografía). El nombre va en font-size-lg para que se lea como
+   título a primera vista y no se confunda con el objetivo. */
 .nombre {
   min-width: 0;
   overflow-wrap: anywhere;

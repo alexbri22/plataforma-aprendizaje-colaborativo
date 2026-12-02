@@ -245,6 +245,32 @@ describe('autorizar: ajustar_periodos', () => {
   })
 })
 
+describe('autorizar: ajustar_fechas', () => {
+  it('las fechas se mueven hasta el cierre; no en una actividad archivada', () => {
+    for (const estado of TODAS_LAS_FASES) {
+      const resultado = autorizar(actor('organizador'), 'ajustar_fechas', { estado })
+      expect(resultado.concedido).toBe(estado !== 'archivada')
+    }
+  })
+
+  it('un co-organizador necesita configurar_actividad y un participante nunca puede', () => {
+    const en = { estado: 'inscripcion' } as const
+    expect(autorizar(actor('co_organizador', ['gestionar_equipos']), 'ajustar_fechas', en)).toEqual(
+      {
+        concedido: false,
+        motivo: 'rol',
+      },
+    )
+    expect(
+      autorizar(actor('co_organizador', ['configurar_actividad']), 'ajustar_fechas', en),
+    ).toEqual({ concedido: true })
+    expect(autorizar(actor('participante'), 'ajustar_fechas', en)).toEqual({
+      concedido: false,
+      motivo: 'rol',
+    })
+  })
+})
+
 describe('autorizar: agregar_coorganizador', () => {
   it('se permite en toda fase salvo archivada', () => {
     for (const estado of TODAS_LAS_FASES) {
@@ -280,6 +306,7 @@ const ACCIONES_DE_ACTIVIDADES: AccionActividad[] = [
   'iniciar_cierre',
   'archivar',
   'agregar_coorganizador',
+  'ajustar_fechas',
 ]
 
 // Transcripción independiente de la matriz de Equipos (general §7.3 y §6.1,
@@ -541,6 +568,7 @@ describe('capacidadesDe', () => {
         'cerrar_inscripcion',
         'agregar_coorganizador',
         'configurar_calificacion',
+        'ajustar_fechas',
         'configurar_formacion',
       ]),
     )

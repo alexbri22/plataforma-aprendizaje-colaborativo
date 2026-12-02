@@ -20,6 +20,7 @@ export {
   PERMISOS_COORGANIZADOR_POR_DEFECTO,
   esEstadoFormacionEquipos,
   bitacoraHabilitada,
+  FORMATOS_BITACORA,
   parsearEstadoEspacioEquipo,
   serializarEstadoEspacioEquipo,
 } from './actividades.js'
@@ -32,6 +33,7 @@ export type {
   EstadoFormacionEquipos,
   EstadoPeriodo,
   FuncionSeguimiento,
+  FormatoBitacora,
   Periodicidad,
   EntregasDePeriodo,
   ElementoConCalendario,
@@ -97,6 +99,23 @@ export {
 export type { NivelEstudios, TipoFotoPerfil } from './perfil.js'
 
 export { LIMITE_PERIODOS, generarPeriodos } from './periodos.js'
+export {
+  DIAS_POR_DEFECTO,
+  EQUIPOS_ESPERADOS_POR_DEFECTO,
+  campoFechaEditable,
+  fechasPorDefecto,
+  motivoCampoFechaBloqueado,
+  periodicidadGenerada,
+  recalcularCalendario,
+  sumarDiasCalendario,
+  validarCambioDeFechas,
+} from './fechasActividad.js'
+export type {
+  CampoFecha,
+  EntradaCalendario,
+  FechasActividad,
+  PeriodoRecalculado,
+} from './fechasActividad.js'
 
 export type { PeriodoGenerado } from './periodos.js'
 
@@ -122,6 +141,8 @@ export {
   mismasRespuestasBitacora,
   primeraRespuestaBitacora,
   resumenBitacora,
+  formatoDeEntrada,
+  validarEnlaceBitacora,
   validarContenidoBitacora,
   LONGITUD_MAXIMA_CONTENIDO_BITACORA,
   validarRespuestasBitacora,
@@ -255,6 +276,7 @@ export {
   ASPECTO_BITACORA,
   ASPECTOS_PROCESO,
   ASPECTOS_PROYECTO,
+  NOMBRE_ELEMENTO_CON_CALENDARIO,
   CLAVES_COMPONENTE,
   CLAVES_PLANTILLA,
   NOMBRE_PLANTILLA,

@@ -94,6 +94,55 @@
   outline-offset: 2px;
 }
 
+/* Encabezado con destino propio: la etiqueta es un enlace y el chevron, un
+   botón aparte, pero se ven como una sola fila (igual que un grupo sin
+   destino): el fondo al pasar el cursor y el activo van en la fila completa. */
+.grupoEncabezadoConEnlace {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+  transition: background-color 0.15s ease;
+}
+
+.grupoEncabezadoConEnlace:hover {
+  background: var(--color-surface-hover);
+}
+
+.grupoEncabezadoConEnlace > a {
+  flex: 1;
+  min-width: 0;
+  padding-right: 0;
+  text-decoration: none;
+}
+
+.grupoEncabezadoConEnlace > a:hover,
+.grupoEncabezadoConEnlace > .grupoAlternar:hover {
+  background: none;
+}
+
+.grupoEncabezadoConEnlace:hover > * {
+  color: var(--color-text);
+}
+
+.grupoAlternar {
+  width: auto;
+  flex-shrink: 0;
+  padding-left: var(--space-2);
+}
+
+.grupoAlternar[aria-expanded='true'] .grupoChevron {
+  transform: rotate(90deg);
+}
+
+.grupoEncabezadoConEnlace:has(.grupoEnlaceActivo),
+.grupoEncabezadoConEnlace:has(.grupoEnlaceActivo):hover {
+  background: var(--color-primary-subtle);
+}
+
+.grupoEncabezadoConEnlace:has(.grupoEnlaceActivo) > * {
+  color: var(--color-primary);
+}
+
 /* Subgrupo dentro del nivel de una actividad (Proyecto colaborativo,
    Proceso colaborativo): mismo tamaño, peso y color que los ítems, para que
    no parezca otra categoría; solo el chevron dice que se pliega. Los títulos
@@ -185,6 +234,11 @@
 /* Con el grupo cerrado, el encabezado delata que la pantalla actual vive
    dentro de él. */
 .grupoEncabezadoActivo[aria-expanded='false'] {
+  color: var(--color-primary);
+}
+
+/* Con enlace, el estado plegado vive en el chevron, no en la etiqueta. */
+.grupoEncabezadoConEnlace:has(.grupoAlternar[aria-expanded='false']) .grupoEncabezadoActivo {
   color: var(--color-primary);
 }
 

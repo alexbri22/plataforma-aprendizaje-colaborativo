@@ -56,7 +56,7 @@ describe('AccionesReconocimiento', () => {
 
     expect(await screen.findByRole('link', { name: 'Reconocer al equipo' })).toHaveAttribute(
       'href',
-      '/actividades/act-1/reconocer',
+      '/actividades/act-1/cierre/reconocimientos',
     )
     expect(screen.getByRole('link', { name: 'Mis reconocimientos' })).toHaveAttribute(
       'href',

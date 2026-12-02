@@ -25,7 +25,7 @@ export function AccionesReconocimiento({ idActividad }: AccionesReconocimientoPr
   return (
     <>
       {abierto ? (
-        <Button variant="ghost" size="sm" to={`/actividades/${idActividad}/reconocer`}>
+        <Button variant="ghost" size="sm" to={`/actividades/${idActividad}/cierre/reconocimientos`}>
           Reconocer al equipo
         </Button>
       ) : null}

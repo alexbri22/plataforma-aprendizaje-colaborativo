@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import styles from './GrupoNav.module.css'
 
 function IconoChevron({ className }: { className?: string }) {
@@ -60,6 +61,11 @@ export interface GrupoNavProps {
   /** Cómo arranca la primera vez, antes de que la persona lo abra o lo
    * cierre: abierto, salvo que se pida lo contrario. */
   plegadoPorDefecto?: boolean
+  /** La etiqueta también es un destino (p. ej. "Actividades" muestra todas):
+   * la etiqueta navega y solo el chevron pliega. Solo para 'principal'. */
+  to?: string
+  /** Con `to`: la pantalla actual es la de la etiqueta. */
+  activo?: boolean
   children: ReactNode
 }
 
@@ -76,6 +82,8 @@ export function GrupoNav({
   plegadoPorDefecto = false,
   marca,
   fijo = false,
+  to,
+  activo = false,
   children,
 }: GrupoNavProps) {
   const idPanel = useId()
@@ -124,6 +132,58 @@ export function GrupoNav({
     )
   }
 
+  const panel = (
+    <div
+      id={idPanel}
+      className={[styles.grupoPanel, abierto ? styles.grupoPanelAbierto : null]
+        .filter(Boolean)
+        .join(' ')}
+      inert={!abierto}
+    >
+      <div className={[styles.grupoItems, claseSangria].filter(Boolean).join(' ')}>{children}</div>
+    </div>
+  )
+
+  if (to) {
+    // Abrir el destino también abre el grupo: lo que sigue a "todas" son sus
+    // consultas.
+    return (
+      <div className={claseGrupo}>
+        <div className={styles.grupoEncabezadoConEnlace}>
+          <Link
+            to={to}
+            className={[
+              claseEncabezado,
+              activo ? styles.grupoEnlaceActivo : null,
+              contieneActivo && !activo ? styles.grupoEncabezadoActivo : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-current={activo ? 'page' : undefined}
+            onClick={() => {
+              setAbierto(true)
+              guardarGrupoAbierto(claveAlmacenamiento, true)
+            }}
+          >
+            {Icono ? <Icono /> : null}
+            <span className={styles.grupoEtiqueta}>{etiqueta}</span>
+          </Link>
+          <button
+            type="button"
+            className={[claseEncabezado, styles.grupoAlternar].join(' ')}
+            aria-expanded={abierto}
+            aria-controls={idPanel}
+            aria-label={abierto ? `Plegar ${etiqueta}` : `Desplegar ${etiqueta}`}
+            onClick={alternar}
+          >
+            <IconoChevron className={styles.grupoChevron} />
+          </button>
+        </div>
+        {panel}
+      </div>
+    )
+  }
+
   return (
     <div className={claseGrupo}>
       <button
@@ -147,17 +207,7 @@ export function GrupoNav({
         {Icono || variante === 'etapa' ? <IconoChevron className={styles.grupoChevron} /> : null}
       </button>
 
-      <div
-        id={idPanel}
-        className={[styles.grupoPanel, abierto ? styles.grupoPanelAbierto : null]
-          .filter(Boolean)
-          .join(' ')}
-        inert={!abierto}
-      >
-        <div className={[styles.grupoItems, claseSangria].filter(Boolean).join(' ')}>
-          {children}
-        </div>
-      </div>
+      {panel}
     </div>
   )
 }

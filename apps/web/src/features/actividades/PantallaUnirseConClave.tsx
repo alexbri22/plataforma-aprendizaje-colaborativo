@@ -59,21 +59,34 @@ export function PantallaUnirseConClave() {
 
   return (
     <AppShell
-      seccionActiva="actividades-participo"
+      seccionActiva="actividades-participacion"
       titulo="Unirse con clave"
-      volverA={'/actividades/participo'}
+      volverA={'/actividades/en-participacion'}
     >
       <Card className={styles.card}>
         {claveConsultada === null || vistaPreviaQuery.isError ? (
           <form className={styles.formulario} onSubmit={manejarBuscar} noValidate>
             {vistaPreviaQuery.isError ? (
-              <AvisoError
-                mensaje={
-                  vistaPreviaQuery.error instanceof ErrorActividad
-                    ? vistaPreviaQuery.error.message
-                    : 'Esta clave no corresponde a ninguna actividad.'
-                }
-              />
+              <>
+                <AvisoError
+                  mensaje={
+                    vistaPreviaQuery.error instanceof ErrorActividad
+                      ? vistaPreviaQuery.error.message
+                      : 'Esta clave no corresponde a ninguna actividad.'
+                  }
+                />
+                {vistaPreviaQuery.error instanceof ErrorActividad &&
+                vistaPreviaQuery.error.idActividad ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    to={`/actividades/${vistaPreviaQuery.error.idActividad}`}
+                    className={styles.abrir}
+                  >
+                    Abrir la actividad
+                  </Button>
+                ) : null}
+              </>
             ) : null}
 
             <Input

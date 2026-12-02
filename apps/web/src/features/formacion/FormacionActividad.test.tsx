@@ -16,7 +16,10 @@ import {
   type CursoAsignado,
   type FormacionDeActividad,
 } from './formacion.api'
-import { PantallaFormacionActividad } from './PantallaFormacionActividad'
+import {
+  PantallaFormacionActividad,
+  SeccionFormacionPlaneacion,
+} from './PantallaFormacionActividad'
 
 // Formación de una actividad (INT-01, incremento 7 de Formación).
 vi.mock('../cuentas/api', async () => {
@@ -146,6 +149,12 @@ function renderPantalla() {
       <MemoryRouter initialEntries={['/actividades/act-1/formacion']}>
         <Routes>
           <Route path="/actividades/:id/formacion" element={<PantallaFormacionActividad />} />
+          {/* Quien organiza la ve en Planeación (la sección, sin el resto de
+              la pantalla). */}
+          <Route
+            path="/actividades/:id/creacion/planeacion"
+            element={<SeccionFormacionPlaneacion idActividad="act-1" />}
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -159,6 +168,12 @@ beforeEach(() => {
 })
 
 describe('quien organiza', () => {
+  it('la ruta de Formación lo lleva a su sección en Planeación', async () => {
+    renderPantalla()
+    expect(await screen.findByRole('region', { name: 'Formación' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Para todo el grupo' })).toBeInTheDocument()
+  })
+
   it('ve los cursos del grupo y los de una persona, con quién los terminó', async () => {
     const user = userEvent.setup()
     renderPantalla()

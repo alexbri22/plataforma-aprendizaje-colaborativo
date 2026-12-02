@@ -35,6 +35,17 @@ function limpiarCachePrivada(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== CLAVE_SESION[0],
   })
+  oyentesDeIdentidad.forEach((oyente) => oyente())
+}
+
+// Lo que otros módulos guardan por sesión fuera de la caché (la guía de
+// inicio cerrada, en ayuda) tampoco debe pasar de una sesión a otra. Se
+// suscriben aquí en lugar de que Cuentas los conozca.
+const oyentesDeIdentidad = new Set<() => void>()
+
+export function alCambiarDeIdentidad(oyente: () => void) {
+  oyentesDeIdentidad.add(oyente)
+  return () => oyentesDeIdentidad.delete(oyente)
 }
 
 export function useIniciarSesionMutation() {

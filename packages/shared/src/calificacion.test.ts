@@ -68,15 +68,14 @@ describe('estructuraPorDefecto', () => {
     }
   })
 
-  it('el proyecto tiene un aspecto por elemento del espacio de equipo y la bitácora (P-40)', () => {
+  it('el proyecto tiene un aspecto por elemento del espacio de equipo, a 20 cada uno (P-40)', () => {
     const proyecto = estructuraPorDefecto().find((c) => c.clave === 'proyecto')!
     expect(proyecto.aspectos.map((a) => [a.clave, a.peso])).toEqual([
-      ['metas', 17],
-      ['planeacion', 17],
-      ['avances', 17],
-      ['recursos', 17],
-      ['producto', 16],
-      ['bitacora', 16],
+      ['metas', 20],
+      ['planeacion', 20],
+      ['avances', 20],
+      ['recursos', 20],
+      ['producto', 20],
     ])
   })
 
@@ -94,7 +93,7 @@ describe('estructuraPorDefecto', () => {
     ])
   })
 
-  it('el proceso tiene los cinco aspectos del concepto, a 20 cada uno', () => {
+  it('el proceso tiene los cinco aspectos del concepto y la bitácora al final', () => {
     const proceso = estructuraPorDefecto().find((c) => c.clave === 'proceso')!
     expect(proceso.aspectos.map((a) => a.clave)).toEqual([
       'definicion_responsabilidades',
@@ -102,10 +101,19 @@ describe('estructuraPorDefecto', () => {
       'responsabilidad_individual_grupal',
       'interaccion',
       'evaluacion_grupo_habilidades_sociales',
+      'bitacora',
     ])
-    expect(proceso.aspectos.map((a) => a.peso)).toEqual([20, 20, 20, 20, 20])
-    // Ningún aspecto del proceso nace con instrumento: quien organiza lo elige.
-    expect(proceso.aspectos.every((a) => a.instrumentos.length === 0)).toBe(true)
+    expect(proceso.aspectos.map((a) => a.peso)).toEqual([17, 17, 17, 17, 16, 16])
+    // Los aspectos del catálogo nacen sin instrumento (quien organiza lo
+    // elige); la bitácora, con uno manual que quien organiza puntúa.
+    const [bitacora, ...catalogo] = [
+      proceso.aspectos[5],
+      ...proceso.aspectos.filter((a) => a.clave !== 'bitacora'),
+    ]
+    expect(catalogo.every((a) => a.instrumentos.length === 0)).toBe(true)
+    expect(bitacora.instrumentos).toEqual([
+      { nombre: 'Bitácora', tipo: null, origen: 'manual', clavePlantilla: null },
+    ])
   })
 })
 
@@ -143,9 +151,10 @@ describe('aspectos apagados por configuración', () => {
       }),
     }
     expect(componenteDeshabilitado(proyecto, todoApagado)).toBe(true)
+    // La bitácora ya no es del proyecto: habilitarla no lo enciende.
     expect(
       componenteDeshabilitado(proyecto, { ...todoApagado, bitacora_individual: 'libre' }),
-    ).toBe(false)
+    ).toBe(true)
     // Aprendizaje ya no depende de nada de la plataforma: nunca se apaga.
     const aprendizaje = estructuraPorDefecto().find((c) => c.clave === 'aprendizaje')!
     expect(componenteDeshabilitado(aprendizaje, todoApagado)).toBe(false)

@@ -10,7 +10,36 @@ import type { Actividad, VistaPreviaActividad } from './tipos'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
-export class ErrorActividad extends Error {}
+export class ErrorActividad extends Error {
+  /** Un mensaje por campo cuando el servidor rechaza datos (400). */
+  readonly detallePorCampo?: Record<string, string>
+  /** La actividad en la que ya se está, al intentar unirse con su clave. */
+  readonly idActividad?: string
+
+  constructor(mensaje: string, detallePorCampo?: Record<string, string>, idActividad?: string) {
+    super(mensaje)
+    this.detallePorCampo = detallePorCampo
+    this.idActividad = idActividad
+  }
+}
+
+// Los errores de la clave: el mensaje del servidor y, si ya se está en la
+// actividad, cuál es, para ofrecer abrirla.
+async function errorDeClave(respuesta: Response, mensajePorDefecto: string) {
+  try {
+    const cuerpo = (await respuesta.json()) as {
+      mensaje?: string
+      datos?: { idActividad?: string }
+    }
+    return new ErrorActividad(
+      cuerpo.mensaje?.trim() || mensajePorDefecto,
+      undefined,
+      cuerpo.datos?.idActividad,
+    )
+  } catch {
+    return new ErrorActividad(mensajePorDefecto)
+  }
+}
 
 const MENSAJE_SIN_CONEXION = 'No pudimos comunicarnos con Co3. Intenta de nuevo en un momento.'
 
@@ -89,19 +118,13 @@ export async function obtenerActividad(id: string): Promise<Actividad> {
 }
 
 // Campos de docs/diseno-desarrollo-general.md §5.1 (relación 'actividades').
-// docs/diseno-desarrollo-nucleo.md §7.1 solo exige nombre y objetivo — el
-// resto es obligatorio aquí por decisión de producto (ver la nota en
-// docs/diseno-desarrollo-general.md §5.1, "Decisión de producto — creación
-// con todos los campos y clave desde el origen").
+// Al crear solo se pide la descripción (propuesta del 21 nov): las fechas,
+// los días para reconocer y los equipos esperados nacen con valores por
+// defecto y se ajustan en Planeación.
 export interface DatosCrearActividad {
   nombre: string
   objetivo: string
   informacionGeneral: string
-  fechaInicio: string
-  fechaTermino: string
-  fechaLimiteInscripcion: string
-  plazoCierreDias: number
-  numeroEquiposEsperado: number
   // Autopercepción de quien organiza sobre cuánta libertad piensa ceder, a
   // lo más una opción. No configura ninguna función de seguimiento ni
   // existe en el diccionario de datos: es un campo de telemetría, pendiente
@@ -130,6 +153,48 @@ export async function crearActividad(datos: DatosCrearActividad): Promise<Activi
   return actividad
 }
 
+// PATCH /api/actividades/{id}: los equipos esperados o las fechas; solo los
+// campos que cambian.
+export interface CambiosActividad {
+  numeroEquiposEsperado?: number
+  fechaInicio?: string
+  fechaTermino?: string
+  fechaLimiteInscripcion?: string
+  plazoCierreDias?: number
+}
+
+export interface ActividadEditada {
+  actividad: Actividad
+  /** Calendarios que no se recalcularon al mover las fechas (ajustados a
+   * mano, o con algo que ya empezó). */
+  calendariosSinRecalcular: string[]
+}
+
+export async function editarActividad(
+  id: string,
+  cambios: CambiosActividad,
+): Promise<ActividadEditada> {
+  const respuesta = await enviar(`/api/actividades/${encodeURIComponent(id)}`, cambios, 'PATCH')
+
+  if (!respuesta.ok) {
+    let detalle: Record<string, string> | undefined
+    let mensaje = 'No pudimos guardar este cambio. Intenta de nuevo.'
+    try {
+      const cuerpo = (await respuesta.json()) as {
+        mensaje?: string
+        detallePorCampo?: Record<string, string>
+      }
+      detalle = cuerpo.detallePorCampo
+      mensaje = Object.values(detalle ?? {})[0] ?? cuerpo.mensaje ?? mensaje
+    } catch {
+      // sin cuerpo JSON: el mensaje por defecto
+    }
+    throw new ErrorActividad(mensaje, detalle)
+  }
+
+  return (await respuesta.json()) as ActividadEditada
+}
+
 // GET /api/claves/{clave} (docs/diseno-desarrollo-nucleo.md §7.7): vista
 // previa mínima, sin exigir membresía. Es la única ruta de la API que no
 // cuelga de /actividades (§3.3), de ahí la ruta distinta.
@@ -137,9 +202,7 @@ export async function buscarActividadPorClave(clave: string): Promise<VistaPrevi
   const respuesta = await pedir(`/api/claves/${encodeURIComponent(clave)}`)
 
   if (!respuesta.ok) {
-    throw new ErrorActividad(
-      await leerMensajeError(respuesta, 'Esta clave no corresponde a ninguna actividad.'),
-    )
+    throw await errorDeClave(respuesta, 'Esta clave no corresponde a ninguna actividad.')
   }
 
   return (await respuesta.json()) as VistaPreviaActividad
@@ -153,9 +216,7 @@ export async function unirseConClave(clave: string): Promise<Actividad> {
   })
 
   if (!respuesta.ok) {
-    throw new ErrorActividad(
-      await leerMensajeError(respuesta, 'No pudimos unirte a esta actividad. Intenta de nuevo.'),
-    )
+    throw await errorDeClave(respuesta, 'No pudimos unirte a esta actividad. Intenta de nuevo.')
   }
 
   const { actividad } = (await respuesta.json()) as { actividad: Actividad }

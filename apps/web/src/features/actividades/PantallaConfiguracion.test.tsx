@@ -1,4 +1,9 @@
-import { CONFIGURACION_POR_DEFECTO, type PeriodoReporte } from '@plataforma/shared'
+import {
+  CONFIGURACION_POR_DEFECTO,
+  estructuraPorDefecto,
+  type PeriodoReporte,
+  type Ponderacion,
+} from '@plataforma/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -44,6 +49,60 @@ vi.mock('./actividades.api', async () => {
     obtenerPeriodos: vi.fn(),
     definirPeriodos: vi.fn(),
     actualizarPeriodo: vi.fn(),
+  }
+})
+
+// La estructura con la que nace toda actividad, con ids: la bitácora es un
+// aspecto del Proceso colaborativo, al final.
+function ponderacionPorDefecto(): Ponderacion {
+  return {
+    componentes: estructuraPorDefecto().map((componente, i) => ({
+      id: `c-${componente.clave}`,
+      clave: componente.clave,
+      nombre: componente.nombre,
+      peso: componente.peso,
+      orden: i,
+      aspectos: componente.aspectos.map((aspecto, j) => ({
+        id: `a-${aspecto.clave}`,
+        clave: aspecto.clave,
+        nombre: aspecto.nombre,
+        peso: aspecto.peso,
+        orden: j,
+        instrumentos: aspecto.instrumentos.map((instrumento, k) => ({
+          id: `i-${aspecto.clave}-${k}`,
+          ...instrumento,
+          enlace: null,
+          fechaPlanificada: null,
+          orden: k,
+          conRespuestas: false,
+        })),
+      })),
+    })),
+  }
+}
+
+vi.mock('../evaluacion/ponderacion.api', async () => {
+  const real = await vi.importActual<typeof import('../evaluacion/ponderacion.api')>(
+    '../evaluacion/ponderacion.api',
+  )
+  return { ...real, obtenerPonderacion: vi.fn(() => Promise.resolve(ponderacionPorDefecto())) }
+})
+
+// La sección de Formación (INT-01): quien organiza asigna cursos aquí.
+vi.mock('../formacion/formacion.api', async () => {
+  const real = await vi.importActual<typeof import('../formacion/formacion.api')>(
+    '../formacion/formacion.api',
+  )
+  return {
+    ...real,
+    obtenerFormacionDeActividad: vi.fn(() =>
+      Promise.resolve({
+        vista: 'organiza' as const,
+        puedeConfigurar: true,
+        asignaciones: [],
+        participantes: [],
+      }),
+    ),
   }
 })
 
@@ -132,23 +191,32 @@ describe('PantallaConfiguracion', () => {
     expect(screen.queryByLabelText('Estado de Bitácora')).not.toBeInTheDocument()
   })
 
-  it('separa la configuración en General y Proyecto colaborativo', async () => {
-    vi.mocked(obtenerActividad).mockResolvedValueOnce(ACTIVIDAD_BASE)
+  it('separa la configuración en General, Calendario, Equipos y cierre, Proyecto y Proceso', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue(ACTIVIDAD_BASE)
 
     renderPantalla(ACTIVIDAD_BASE.id)
 
     const general = await screen.findByRole('region', { name: 'General' })
     const proyecto = screen.getByRole('region', { name: 'Proyecto colaborativo' })
-    // La formación de equipos se configura en Equipos, no aquí.
+    const proceso = await screen.findByRole('region', { name: 'Proceso colaborativo' })
+    const equiposYCierre = screen.getByRole('region', { name: 'Equipos y cierre' })
+    expect(screen.getByRole('region', { name: 'Calendario' })).toBeInTheDocument()
+    // La formación de equipos se configura en Creación de equipos, no aquí.
     expect(within(general).queryByLabelText('Formación de equipos')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Máximo de integrantes')).not.toBeInTheDocument()
-    // La bitácora va en la tabla del proyecto, con su porcentaje y su calendario.
-    expect(within(general).queryByLabelText('Estado de Bitácora')).not.toBeInTheDocument()
-    expect(within(proyecto).getByLabelText('Estado de Bitácora')).toBeInTheDocument()
+    // Quién reconoce va con los días para reconocer, no en General.
+    expect(within(general).queryByLabelText('Reconocimientos')).not.toBeInTheDocument()
+    expect(within(equiposYCierre).getByLabelText('Reconocimientos')).toBeInTheDocument()
+    // La bitácora va en la tabla del proceso, con su porcentaje y su calendario.
+    expect(within(proyecto).queryByLabelText('Estado de Bitácora')).not.toBeInTheDocument()
+    expect(await within(proceso).findByLabelText('Estado de Bitácora')).toBeInTheDocument()
     expect(within(general).queryByLabelText('Estado de Metas')).not.toBeInTheDocument()
     expect(within(proyecto).getByLabelText('Estado de Metas')).toBeInTheDocument()
     expect(within(proyecto).getByLabelText('Estado de Avances')).toBeInTheDocument()
     expect(within(proyecto).getByLabelText('Estado de Materiales')).toBeInTheDocument()
+    // Asignar cursos es planear la actividad: Formación es una sección más.
+    const formacion = await screen.findByRole('region', { name: 'Formación' })
+    expect(within(formacion).getByRole('button', { name: 'Asignar un curso' })).toBeInTheDocument()
   })
 
   it('el reporte de trabajo ya no es una función aparte: no aparece en General', async () => {
@@ -331,7 +399,10 @@ describe('PantallaConfiguracion', () => {
       expect(within(proyecto).getAllByRole('combobox', { name: /^Periodicidad de/ })).toHaveLength(
         5,
       )
-      expect(within(proyecto).queryByLabelText('Periodicidad de Bitácora')).not.toBeInTheDocument()
+      // La bitácora deshabilitada no ofrece su calendario (vive en el proceso).
+      const proceso = await screen.findByRole('region', { name: 'Proceso colaborativo' })
+      await within(proceso).findByLabelText('Estado de Bitácora')
+      expect(within(proceso).queryByLabelText('Periodicidad de Bitácora')).not.toBeInTheDocument()
     })
 
     it('cada calendario se genera para su propio elemento', async () => {
@@ -652,49 +723,85 @@ describe('PantallaConfiguracion', () => {
     })
   })
 
-  it('en desarrollo permite cambiar funciones, avisa de la condición y no deja regenerar el calendario', async () => {
-    vi.mocked(obtenerActividad).mockResolvedValueOnce({
+  it('en desarrollo permite cambiar funciones, avisa de la condición y no deja regenerar un calendario', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue({
       ...ACTIVIDAD_BASE,
       fase: 'desarrollo',
       capacidades: ['ajustar_funciones', 'ajustar_periodos', 'agregar_coorganizador'],
     })
+    vi.mocked(obtenerPeriodos).mockResolvedValue(CALENDARIO_SEMANAL)
 
     renderPantalla(ACTIVIDAD_BASE.id)
 
     expect(await screen.findByText(/La actividad ya está en marcha/)).toBeInTheDocument()
     expect(screen.queryByText(/Las funciones ya no pueden cambiarse/)).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Estado de Bitácora')).toBeEnabled()
-    expect(await screen.findByLabelText('Periodicidad de Avances')).toBeDisabled()
+    expect(await screen.findByLabelText('Estado de Bitácora')).toBeEnabled()
+    // Avances ya tiene calendario: regenerarlo perdería los ajustes.
+    await waitFor(() => expect(screen.getByLabelText('Periodicidad de Avances')).toBeDisabled())
+    // Metas no tiene: crearlo no descarta nada.
+    expect(screen.getByLabelText('Periodicidad de Metas')).toBeEnabled()
   })
 
-  it('se ubica con la barra: Planificar marcado y Datos de la actividad a un clic', async () => {
-    vi.mocked(obtenerActividad).mockResolvedValueOnce(ACTIVIDAD_BASE)
+  it('en desarrollo muestra deshabilitada, con su motivo, la opción que ya no se puede elegir', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue({
+      ...ACTIVIDAD_BASE,
+      fase: 'desarrollo',
+      capacidades: ['ajustar_funciones', 'ajustar_periodos'],
+      opcionesBloqueadas: {
+        'espacio_equipo:metas': { opciones: ['deshabilitado'], motivo: 'ya tiene contenido' },
+      },
+    })
+
     renderPantalla(ACTIVIDAD_BASE.id)
 
-    expect(await screen.findByRole('link', { name: 'Planificar' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    expect(screen.getByRole('heading', { name: 'Planificar', level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Datos de la actividad' })).toHaveAttribute(
-      'href',
-      `/actividades/${ACTIVIDAD_BASE.id}/resumen`,
-    )
+    const metas = await screen.findByLabelText('Estado de Metas')
+    const opcion = within(metas).getByRole('option', { name: 'Deshabilitado (ya tiene contenido)' })
+    expect(opcion).toBeDisabled()
+    // Avances no tiene contenido: se puede deshabilitar.
+    expect(
+      within(screen.getByLabelText('Estado de Avances')).getByRole('option', {
+        name: 'Deshabilitado',
+      }),
+    ).toBeEnabled()
   })
 
-  it('pasada la Creación sigue siendo Planificar, con su enlace abierto', async () => {
-    vi.mocked(obtenerActividad).mockResolvedValueOnce({
+  it('en desarrollo, el inicio y la inscripción quedan fijos y el término se puede mover', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue({
+      ...ACTIVIDAD_BASE,
+      fase: 'desarrollo',
+      capacidades: ['ajustar_funciones', 'ajustar_periodos', 'ajustar_fechas'],
+      fechaInicio: '2026-10-01',
+      fechaTermino: '2026-12-30',
+      fechaLimiteInscripcion: '2026-09-30',
+      plazoCierreDias: 14,
+      numeroEquiposEsperado: 3,
+    })
+
+    renderPantalla(ACTIVIDAD_BASE.id)
+
+    expect(await screen.findByLabelText('Fecha de inicio')).toBeDisabled()
+    expect(screen.getByLabelText('Fecha límite de inscripción')).toBeDisabled()
+    expect(screen.getByLabelText('Fecha de término')).toBeEnabled()
+    expect(
+      screen.getByText(/El inicio ya no se mueve: el trabajo en equipo ya empezó/),
+    ).toBeInTheDocument()
+  })
+
+  it('se ubica en la pestaña Planeación de Creación, también durante la Supervisión', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue({
       ...ACTIVIDAD_BASE,
       fase: 'desarrollo',
       capacidades: ['ajustar_periodos'],
     })
     renderPantalla(ACTIVIDAD_BASE.id)
 
-    expect(await screen.findByRole('link', { name: 'Planificar' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Planeación' })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    expect(screen.getByRole('heading', { name: 'Planificar', level: 1 })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Editar planificación' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Descripción' })).toHaveAttribute(
+      'href',
+      `/actividades/${ACTIVIDAD_BASE.id}/creacion/descripcion`,
+    )
   })
 })

@@ -27,8 +27,8 @@ describe('guiaEtapa', () => {
     expect(guia.principal.texto).toMatch(/Comparte la clave/)
     expect(guia.principal.donde).toBe('Creación › Inscripción')
     expect(guia.tambien.map((p) => p.donde)).toEqual([
-      'Creación › Planificar',
-      'Creación › Conformación de equipos › Ajustes de formación',
+      'Creación › Planeación',
+      'Creación › Creación de equipos › Ajustes de formación',
     ])
     expect(guia.nota).toBe('La inscripción cierra sola el 5 sep 2026, si ya hay participantes.')
   })
@@ -46,7 +46,7 @@ describe('guiaEtapa', () => {
   it('quien participa en formación libre se une a un equipo, o espera si ya tiene uno', () => {
     const sinEquipo = guiaEtapa(actividad({ fase: 'formacion_equipos', rol: 'participante' }))!
     expect(sinEquipo.principal).toEqual({
-      donde: 'Creación › Conformación de equipos',
+      donde: 'Inscripción › Conformación de equipos',
       texto: 'Únete a un equipo o crea uno con su nombre.',
     })
 
@@ -75,19 +75,34 @@ describe('guiaEtapa', () => {
     expect(guia.nota).toMatch(/se archiva sola/)
   })
 
-  it('en desarrollo, quien organiza tiene la operación, la conformación y la planificación a mano', () => {
+  it('en desarrollo, quien organiza revisa a los equipos y regresa a Creación para ajustar', () => {
     const guia = guiaEtapa(actividad({ fase: 'desarrollo' }))!
-    expect(guia.principal.donde).toBe('Desarrollo › Equipos')
+    expect(guia.principal.donde).toBe('Supervisión › Equipos')
     expect(guia.tambien.map((p) => p.donde)).toEqual([
-      'Desarrollo › Operación de la planeación',
-      'Creación › Conformación de equipos',
-      'Creación › Planificar',
+      'Supervisión › Operación de la planeación',
+      'Creación › Creación de equipos',
+      'Creación › Planeación',
+    ])
+  })
+
+  it('en desarrollo, quien participa trabaja en el proyecto y escribe su bitácora en el proceso', () => {
+    const guia = guiaEtapa(
+      actividad({
+        fase: 'desarrollo',
+        rol: 'participante',
+        idMiEquipo: 'e1',
+        configuracion: { bitacora_individual: 'guiada' },
+      }),
+    )!
+    expect(guia.principal.donde).toBe('Desarrollo › Proyecto')
+    expect(guia.tambien.map((p) => p.donde)).toEqual([
+      'Desarrollo › Proceso colaborativo › Bitácora',
     ])
   })
 
   it('en cierre, quien organiza sabe dónde archivar sin esperar la fecha', () => {
     const guia = guiaEtapa(actividad({ fase: 'cierre' }))!
-    expect(guia.tambien.map((p) => p.donde)).toContain('Cierre › Confirmar cierre de actividad')
+    expect(guia.tambien.map((p) => p.donde)).toContain('Cierre › Confirmar cierre')
   })
 
   it('nunca da un enlace: dice dónde, no lleva', () => {

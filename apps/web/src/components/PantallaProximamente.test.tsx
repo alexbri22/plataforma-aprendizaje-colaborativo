@@ -53,7 +53,7 @@ describe('PantallaProximamente', () => {
     useSesionMock.mockReturnValue({ usuario: null, cargando: false })
     renderPantalla(false)
 
-    expect(screen.getByRole('button', { name: 'Consultas' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Actividades' })).toBeInTheDocument()
   })
 
   it('con publica, muestra un indicador de carga mientras se resuelve la sesión', () => {
@@ -67,7 +67,7 @@ describe('PantallaProximamente', () => {
     useSesionMock.mockReturnValue({ usuario: null, cargando: false })
     renderPantalla(true)
 
-    expect(screen.queryByRole('button', { name: 'Consultas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Actividades' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Recursos' })).toBeInTheDocument()
   })
 
@@ -75,7 +75,7 @@ describe('PantallaProximamente', () => {
     useSesionMock.mockReturnValue({ usuario: USUARIO_PRUEBA, cargando: false })
     renderPantalla(true)
 
-    expect(screen.getByRole('button', { name: 'Consultas' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Actividades' })).toBeInTheDocument()
   })
 
   it('el sidebar muestra Cuentas solo a administradores', () => {
@@ -115,25 +115,31 @@ describe('PantallaProximamente', () => {
     expect(panel).not.toHaveAttribute('inert')
   })
 
-  it('el grupo Consultas se pliega y muestra Organizo y Participo como sus dos ramas', async () => {
+  it('el grupo Actividades lleva a todas y se pliega con su flecha; tiene las cinco consultas', async () => {
     localStorage.clear()
     useSesionMock.mockReturnValue({ usuario: USUARIO_PRUEBA, cargando: false })
     renderPantalla(false)
 
-    const encabezado = screen.getByRole('button', { name: 'Consultas' })
-    expect(encabezado).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('link', { name: 'Organizo' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Actividades' })).toHaveAttribute(
       'href',
-      '/actividades/organizo',
+      '/actividades',
     )
-    expect(screen.getByRole('link', { name: 'Participo' })).toHaveAttribute(
-      'href',
-      '/actividades/participo',
-    )
+    for (const [nombre, ruta] of [
+      ['Creación', '/actividades/en-creacion'],
+      ['Supervisión', '/actividades/en-supervision'],
+      ['Cierre', '/actividades/en-cierre'],
+      ['Participación', '/actividades/en-participacion'],
+      ['Archivadas', '/actividades/archivadas'],
+    ]) {
+      expect(screen.getByRole('link', { name: nombre })).toHaveAttribute('href', ruta)
+    }
 
-    await userEvent.click(encabezado)
-    expect(encabezado).toHaveAttribute('aria-expanded', 'false')
-    const panel = document.getElementById(encabezado.getAttribute('aria-controls')!)!
-    expect(panel).toHaveAttribute('inert')
+    const alternar = screen.getByRole('button', { name: 'Plegar Actividades' })
+    expect(alternar).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(alternar)
+    expect(screen.getByRole('button', { name: 'Desplegar Actividades' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
   })
 })

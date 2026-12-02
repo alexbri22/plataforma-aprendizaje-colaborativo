@@ -10,6 +10,7 @@ import {
   esSeccionRetroalimentacion,
   esUrlSegura,
   validarContenidoBitacora,
+  validarEnlaceBitacora,
   validarRespuestasBitacora,
   type ContenidoBitacora,
   type ElementoConCalendario,
@@ -189,9 +190,11 @@ function validarContenidoConLimite(
 export function validarDatosEntradaBitacora(cuerpo: unknown): ContenidoBitacora {
   const datos = comoObjeto(cuerpo)
   const resultado =
-    'contenido' in datos
-      ? validarContenidoBitacora(datos.contenido)
-      : validarRespuestasBitacora(datos.respuestas)
+    'enlace' in datos
+      ? validarEnlaceBitacora(datos.enlace)
+      : 'contenido' in datos
+        ? validarContenidoBitacora(datos.contenido)
+        : validarRespuestasBitacora(datos.respuestas)
   if ('errores' in resultado) throw new ErrorValidacion(resultado.errores)
   return resultado
 }

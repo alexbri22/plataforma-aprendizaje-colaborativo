@@ -20,7 +20,7 @@ export async function marcarPistaVista(idUsuario: string, idPista: string): Prom
 }
 
 // "Volver a ver las ayudas" desde el perfil: todas reaparecen una vez,
-// incluida la bienvenida.
+// y la guía de inicio vuelve a salir aunque se hubiera pedido no verla.
 export async function reiniciarPistas(idUsuario: string): Promise<void> {
   await prisma.pistaVista.deleteMany({ where: { idUsuario } })
 }

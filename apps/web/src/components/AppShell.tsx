@@ -1,28 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCerrarSesionEnServidor, useOlvidarSesion, useSesion } from '../features/cuentas'
-import { Bienvenida, BotonAyuda, usePistas, type PistaDePantalla } from '../features/ayuda'
+import { BotonAyuda, GuiaInicio, useGuiaInicio, type PistaDePantalla } from '../features/ayuda'
+import { INFO_CONSULTA, ORDEN_CONSULTAS } from '../features/actividades/consultas'
+import { guardarUltimaSubetapa } from '../features/actividades/ultimaSubetapa'
 import { PanelHistorial } from '../features/historial'
 import { GrupoNav } from './GrupoNav'
 import { useMarcasNav } from './marcasNav'
-import type {
-  ContextoNav,
-  EntradaNavActividad,
-  ItemNavActividad,
-  NavActividad,
-} from './navegacion/construirNavActividad'
+import type { ContextoNav, DestinoVolver, NavActividad } from './navegacion/construirNavActividad'
 import { useNavActividad } from './navegacion/useNavActividad'
-import { Avatar, Badge, Button } from './ui'
+import { Avatar, Button, IndicadorEtapas, MenuNav, PestanasNav } from './ui'
 import styles from './AppShell.module.css'
 
 // 'actividades' es el valor genérico para las pantallas dentro de una
 // actividad puntual (resumen, configuración, equipos...): no pertenecen a
-// Organizo ni a Participo, así que el grupo se muestra abierto/activo pero
-// sin marcar ninguno de los dos sub-ítems.
+// ninguna consulta, así que el grupo se muestra abierto/activo pero sin
+// marcar ninguna. 'actividades-todas' es la lista completa (la etiqueta del
+// grupo).
 export type SeccionApp =
   | 'actividades'
-  | 'actividades-organizo'
-  | 'actividades-participo'
+  | 'actividades-todas'
+  | 'actividades-creacion'
+  | 'actividades-supervision'
+  | 'actividades-cierre'
+  | 'actividades-participacion'
+  | 'actividades-archivadas'
   | 'perfil'
   | 'recursos'
   | 'mi-formacion'
@@ -42,7 +44,7 @@ interface ItemNav {
   Icono?: () => ReactNode
 }
 
-function IconoConsultas() {
+function IconoActividades() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
       <rect
@@ -84,36 +86,6 @@ function IconoConsultas() {
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
-      />
-    </svg>
-  )
-}
-
-function IconoOrganizo() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <path
-        d="M5.5 17V3M5.5 3.3c1.7-1 3.5-1 5.2 0s3.5 1 5.2 0v7.2c-1.7 1-3.5 1-5.2 0s-3.5-1-5.2 0"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function IconoParticipo() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M4 17c.8-3.5 3-5.3 6-5.3s5.2 1.8 6 5.3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
       />
     </svg>
   )
@@ -230,28 +202,16 @@ function IconoSalir() {
   )
 }
 
-// Consultas es la primera ramificación de la barra: Organizo y Participo son
-// destinos propios (cada uno con su única acción posible), no pestañas de una
-// misma pantalla. "Actividades" no es una entrada del menú: en el mapa de
-// navegación es el espacio interno de una actividad concreta (Creación,
-// Desarrollo, Cierre), al que se entra eligiendo una desde Organizo o
-// Participo, y ese nivel reemplaza a la barra global. El resto de las pantallas de una actividad
-// puntual (resumen, configuración, equipos...) siguen usando el valor
-// genérico 'actividades' y no marcan ninguno de los dos.
-const ITEMS_NAV_CONSULTAS: ItemNav[] = [
-  {
-    id: 'actividades-organizo',
-    etiqueta: 'Organizo',
-    to: '/actividades/organizo',
-    Icono: IconoOrganizo,
-  },
-  {
-    id: 'actividades-participo',
-    etiqueta: 'Participo',
-    to: '/actividades/participo',
-    Icono: IconoParticipo,
-  },
-]
+// Actividades es la primera ramificación de la barra (reunión de noviembre):
+// su etiqueta muestra todas y sus consultas reparten las que organizo por
+// etapa, las que participo y las archivadas (features/actividades/consultas).
+// Dentro de una actividad concreta, su nivel (Creación, Desarrollo, Cierre)
+// reemplaza a la barra global.
+const ITEMS_NAV_ACTIVIDADES: ItemNav[] = ORDEN_CONSULTAS.map((consulta) => ({
+  id: `actividades-${consulta}`,
+  etiqueta: INFO_CONSULTA[consulta].titulo,
+  to: INFO_CONSULTA[consulta].ruta,
+}))
 
 // Mi perfil no es un ítem de la navegación: se abre desde el nombre de la
 // cuenta, al pie del menú, que es donde se busca lo que es de uno. Los
@@ -334,135 +294,67 @@ function ItemNavLink({ item, activo }: { item: ItemNav; activo: boolean }) {
   )
 }
 
-function ItemNivel({ item }: { item: ItemNavActividad }) {
-  if (!item.to) {
-    return (
-      <li>
-        <span className={[styles.nivelItem, styles.nivelItemPendiente].join(' ')}>
-          {item.etiqueta}
-        </span>
-      </li>
-    )
-  }
+// Dentro de una actividad (reunión de noviembre) la barra lateral no
+// cambia: el encabezado lleva el nombre de la actividad y las subetapas de la
+// etapa en curso como pestañas.
+function EncabezadoActividad({
+  nav,
+  ayuda,
+  acciones,
+}: {
+  nav: NavActividad
+  ayuda: ReactNode
+  acciones: ReactNode
+}) {
   return (
-    <li>
-      <Link
-        to={item.to}
-        className={[
-          styles.nivelItem,
-          item.aviso ? styles.nivelItemConAviso : null,
-          item.activo ? styles.navItemActivo : null,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        aria-current={item.activo ? 'page' : undefined}
-      >
-        {item.etiqueta}
-        {item.aviso ? (
-          <>
-            <span className={styles.marcaAviso} aria-hidden="true" />
-            <span className={styles.srOnly}>({item.aviso})</span>
-          </>
-        ) : null}
-      </Link>
-    </li>
-  )
-}
-
-function contieneActivo(entrada: EntradaNavActividad): boolean {
-  if (entrada.tipo === 'item') return entrada.activo
-  if (entrada.tipo === 'grupo') return entrada.items.some((item) => item.activo)
-  return entrada.entradas.some(contieneActivo)
-}
-
-const ETIQUETAS_ESTADO_ETAPA = { actual: 'Actual', hecha: 'Hecha', proxima: 'Próxima' } as const
-
-function EntradaNivel({ entrada }: { entrada: EntradaNavActividad }) {
-  if (entrada.tipo === 'item') return <ItemNivel item={entrada} />
-  if (entrada.tipo === 'bloque') {
-    return (
-      <li className={styles.nivelBloque}>
-        <span className={styles.nivelBloqueTitulo}>{entrada.etiqueta}</span>
-        <ul className={styles.nivelLista}>
-          {entrada.entradas.map((hija) => (
-            <EntradaNivel key={hija.clave} entrada={hija} />
-          ))}
-        </ul>
-      </li>
-    )
-  }
-  if (entrada.tipo === 'etapa') {
-    // Gris neutro para todas; la actual, en el tono primario.
-    return (
-      <li>
-        <GrupoNav
-          claveAlmacenamiento={`co3.nav.etapa.${entrada.clave}.abierto`}
-          etiqueta={entrada.etiqueta}
-          contieneActivo={contieneActivo(entrada)}
-          plegadoPorDefecto
-          fijo={entrada.estado === 'actual'}
-          variante="etapa"
-          marca={
-            <Badge variant={entrada.estado === 'actual' ? 'primary' : 'neutral'}>
-              {ETIQUETAS_ESTADO_ETAPA[entrada.estado]}
-            </Badge>
-          }
-        >
-          <ul className={styles.nivelLista}>
-            {entrada.entradas.map((hija) => (
-              <EntradaNivel key={hija.clave} entrada={hija} />
-            ))}
-          </ul>
-        </GrupoNav>
-      </li>
-    )
-  }
-  return (
-    <li>
-      <GrupoNav
-        claveAlmacenamiento={`co3.nav.actividad.${entrada.clave}.abierto`}
-        etiqueta={entrada.etiqueta}
-        contieneActivo={contieneActivo(entrada)}
-        plegadoPorDefecto={entrada.plegadoPorDefecto}
-        variante="subgrupo"
-      >
-        <ul className={styles.nivelLista}>
-          {entrada.items.map((item) => (
-            <ItemNivel key={item.clave} item={item} />
-          ))}
-        </ul>
-      </GrupoNav>
-    </li>
-  )
-}
-
-// Dentro de una actividad, la barra muestra solo ese nivel (la actividad
-// con sus etapas, o un equipo para quien organiza), con una flecha al de
-// arriba, en vez de un árbol: con varios niveles de sangría los nombres no
-// cabían y costaba saber en cuál se estaba.
-function NivelActividad({ nav }: { nav: NavActividad }) {
-  return (
-    <nav className={styles.nivel} aria-label={nav.titulo}>
-      <div className={styles.nivelCabecera}>
-        <p className={styles.nivelTitulo}>{nav.titulo}</p>
-        {nav.subtitulos.map((subtitulo) => (
-          <p key={subtitulo} className={styles.nivelSubtitulo}>
-            {subtitulo}
-          </p>
-        ))}
-      </div>
-
-      {nav.secciones.map((seccion) => (
-        <div key={seccion.clave} className={styles.nivelSeccion}>
-          {seccion.titulo ? <p className={styles.nivelSeccionTitulo}>{seccion.titulo}</p> : null}
-          <ul className={styles.nivelLista}>
-            {seccion.entradas.map((entrada) => (
-              <EntradaNivel key={entrada.clave} entrada={entrada} />
-            ))}
-          </ul>
+    <header className={[styles.topbar, styles.topbarActividad].join(' ')}>
+      <div className={styles.actividadFila}>
+        <div className={styles.actividadTitulos}>
+          <div className={styles.encabezadoTitulo}>
+            <h1 className={styles.titulo}>{nav.nombreActividad}</h1>
+            {ayuda}
+          </div>
+          {nav.subtitulos.length > 0 ? (
+            <p className={styles.actividadSubtitulo}>{nav.subtitulos.join(' · ')}</p>
+          ) : null}
         </div>
-      ))}
-    </nav>
+        {acciones ? <div className={styles.acciones}>{acciones}</div> : null}
+      </div>
+      {nav.etapas ? <IndicadorEtapas label="Etapas" pasos={nav.etapas} /> : null}
+      <PestanasNav label={nav.nombreActividad} items={nav.pestanas} />
+    </header>
+  )
+}
+
+// Dentro de un equipo que se revisa: su nombre (con la flecha a Equipos)
+// y los menús Proyecto y Proceso colaborativo con sus secciones.
+function EncabezadoEquipo({ equipo }: { equipo: NonNullable<NavActividad['equipo']> }) {
+  return (
+    <div className={styles.equipo}>
+      {/* El regreso con texto, encima del nombre (propuesta del 21 nov). */}
+      <Link to={equipo.volver.to} className={styles.todosLosEquipos}>
+        <span aria-hidden="true">←</span> Todos los equipos
+      </Link>
+      <h2 className={styles.equipoNombre}>{equipo.nombre}</h2>
+      <nav className={styles.equipoMenus} aria-label={equipo.nombre}>
+        {equipo.menus.map((menu) => (
+          <MenuNav key={menu.clave} etiqueta={menu.etiqueta} items={menu.menu ?? []} />
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+// Una pantalla que no es una pestaña (el detalle de alguien, un ajuste de
+// Creación en Supervisión): su título con la flecha a donde se regresa.
+function TituloDetalle({ titulo, volver }: { titulo: string; volver: DestinoVolver }) {
+  return (
+    <div className={styles.detalleTitulo}>
+      <Link to={volver.to} className={styles.volver} aria-label={`Volver a ${volver.etiqueta}`}>
+        <IconoVolver />
+      </Link>
+      <h2 className={styles.detalleNombre}>{titulo}</h2>
+    </div>
   )
 }
 
@@ -472,12 +364,12 @@ const CLAVE_DESPLAZAMIENTO = 'co3.barraLateral.desplazamiento'
 // volvería arriba con cada clic: se recuerda dónde estaba (por pestaña) y,
 // si el ítem actual quedó fuera de la vista, se lleva justo a ella. Se mide
 // a mano en vez de usar scrollIntoView, que también movería la página.
-function useDesplazamientoBarra(listo: boolean) {
+function useDesplazamientoBarra() {
   const ref = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     const caja = ref.current
-    if (!caja || !listo) return
+    if (!caja) return
     try {
       const guardado = sessionStorage.getItem(CLAVE_DESPLAZAMIENTO)
       if (guardado) caja.scrollTop = Number(guardado)
@@ -491,7 +383,7 @@ function useDesplazamientoBarra(listo: boolean) {
     const item = activo.getBoundingClientRect()
     if (item.top < limites.top) caja.scrollTop -= limites.top - item.top + margen
     else if (item.bottom > limites.bottom) caja.scrollTop += item.bottom - limites.bottom + margen
-  }, [listo])
+  }, [])
 
   return ref
 }
@@ -513,7 +405,7 @@ export interface AppShellProps {
    * bitácora de alguien), para que nunca haya dos flechas. */
   volverA?: string
   /** Sin un destino fijo (un perfil se abre desde varios lugares): la flecha
-   * regresa a la pantalla anterior, o a Consultas si se llegó directo. */
+   * regresa a la pantalla anterior, o a Actividades si se llegó directo. */
   volverAlAnterior?: boolean
   /** Nombre de la pantalla a la que regresa la flecha, para lectores de
    * pantalla ("Volver a Participantes"). */
@@ -548,25 +440,65 @@ export function AppShell({
   const cerrarSesionMutacion = useCerrarSesionEnServidor()
   const olvidarSesion = useOlvidarSesion()
   const navActividad = useNavActividad(contexto)
-  const pistas = usePistas()
-  // Si la actividad no se pudo cargar, vuelve la navegación general: mejor
-  // eso que una barra vacía.
-  const nivelVisible = Boolean(contexto) && (navActividad.nav !== null || navActividad.cargando)
+  const guia = useGuiaInicio()
+  const nav = navActividad.nav
+  // Si la actividad no se pudo cargar, vuelve el encabezado general: mejor
+  // eso que uno vacío.
+  const enActividad = Boolean(contexto) && (nav !== null || navActividad.cargando)
   const [historialAbierto, setHistorialAbierto] = useState(false)
-  const nombreActividad = navActividad.nav?.nombreActividad
-  // Dentro de una actividad hay una sola flecha, la de la barra lateral: sube
-  // al nivel de arriba (construirNavActividad), o al destino explícito de una
-  // pantalla de detalle.
-  const volverBarra = volverA
+  const nombreActividad = nav?.nombreActividad
+  // En la barra lateral, una actividad marca la consulta en que aparece.
+  const seccionBarra: SeccionApp = nav ? `actividades-${nav.consulta}` : seccionActiva
+  // Dentro de una actividad, la flecha va junto al título de las pantallas
+  // que no son una pestaña (el destino explícito de un detalle).
+  const volverDetalle: DestinoVolver | undefined = volverA
     ? { etiqueta: volverEtiqueta ?? 'Volver', to: volverA }
-    : navActividad.nav?.volver
-  const refBarra = useDesplazamientoBarra(!nivelVisible || navActividad.nav !== null)
+    : undefined
+  const refBarra = useDesplazamientoBarra()
+
+  // Espera a saber el rol en la actividad: el texto cambia según se organice
+  // o se participe.
+  const botonAyuda =
+    ayuda && !(contexto && navActividad.cargando) ? (
+      <BotonAyuda
+        key={ayuda}
+        idPista={ayuda}
+        organiza={nav?.rama !== 'participo'}
+        enPausa={guia.visible}
+      />
+    ) : null
+  const accionesActividad =
+    acciones || navActividad.idActividad ? (
+      <>
+        {acciones}
+        {/* Panel lateral y no una pantalla (decisión de producto): no saca a
+            nadie de donde está. Dentro de un equipo se acota a ese equipo
+            (nucleo §5.5). */}
+        {navActividad.idActividad ? (
+          <Button variant="ghost" size="sm" onClick={() => setHistorialAbierto(true)}>
+            <IconoHistorial />
+            Historial
+          </Button>
+        ) : null}
+      </>
+    ) : null
 
   // Cada pestaña y cada entrada del historial del navegador dice dónde lleva
   // ("Equipos · Taller de Ecología · Co3"), no el mismo nombre para todo.
   useEffect(() => {
     document.title = [titulo, nombreActividad, 'Co3'].filter(Boolean).join(' · ')
   }, [titulo, nombreActividad])
+
+  // La pestaña que se ve se recuerda: la tarjeta la muestra y abrir la
+  // actividad lleva ahí.
+  const idActividadNav = navActividad.idActividad
+  const etapaMarcada = nav?.marcada?.etapa
+  const subetapaMarcada = nav?.marcada?.subetapa
+  useEffect(() => {
+    if (idActividadNav && etapaMarcada && subetapaMarcada) {
+      guardarUltimaSubetapa(idActividadNav, etapaMarcada, subetapaMarcada)
+    }
+  }, [idActividadNav, etapaMarcada, subetapaMarcada])
 
   // Al salir se vuelve a la portada (pedido del 30 de noviembre), no al
   // formulario de ingreso. En tres pasos:
@@ -603,92 +535,72 @@ export function AppShell({
       </a>
 
       <aside className={styles.sidebar}>
-        {/* Arriba y abajo quedan fijos (marca, regreso, cuenta); solo se
+        {/* Arriba y abajo quedan fijos (marca y cuenta); solo se
             desplaza la lista de en medio, que es la que puede crecer. */}
         <div className={styles.sidebarCabecera}>
           <Link to="/actividades" className={styles.marca}>
             <img src="/co3-marca.png" alt="Co3" className={styles.marcaImg} />
           </Link>
-
-          {nivelVisible && navActividad.nav && volverBarra ? (
-            <Link
-              to={volverBarra.to}
-              className={[styles.navItem, styles.navItemAncestro].join(' ')}
-              aria-label={`Volver a ${volverBarra.etiqueta}`}
-            >
-              <IconoVolver />
-              {volverBarra.etiqueta}
-            </Link>
-          ) : null}
         </div>
 
         <div ref={refBarra} className={styles.sidebarDesplazable} onScroll={guardarDesplazamiento}>
-          {nivelVisible ? (
-            navActividad.nav ? (
-              <NivelActividad nav={navActividad.nav} />
-            ) : (
-              <div className={styles.nivelCargando} aria-hidden="true" />
-            )
-          ) : null}
+          <nav className={styles.nav} aria-label="Principal">
+            <GrupoNav
+              claveAlmacenamiento="co3.nav.actividades.abierto"
+              etiqueta="Actividades"
+              Icono={IconoActividades}
+              to={INFO_CONSULTA.todas.ruta}
+              activo={seccionBarra === 'actividades-todas'}
+              contieneActivo={
+                ITEMS_NAV_ACTIVIDADES.some((item) => item.id === seccionBarra) ||
+                seccionBarra === 'actividades'
+              }
+              variante="principal"
+            >
+              {ITEMS_NAV_ACTIVIDADES.map((item) => (
+                <ItemNavLink key={item.id} item={item} activo={item.id === seccionBarra} />
+              ))}
+            </GrupoNav>
 
-          {/* Al entrar a una actividad, su nivel reemplaza a la barra global. */}
-          {nivelVisible ? null : (
-            <nav className={styles.nav} aria-label="Principal">
+            <GrupoNav
+              claveAlmacenamiento="co3.nav.aprende.abierto"
+              etiqueta="Aprende colaborando"
+              Icono={IconoRecursos}
+              contieneActivo={ITEMS_NAV_APRENDE.some((item) => item.id === seccionBarra)}
+              variante="principal"
+            >
+              {ENTRADAS_APRENDE.map((entrada) =>
+                'pendiente' in entrada ? (
+                  <span
+                    key={entrada.pendiente}
+                    className={[styles.navItem, styles.navItemPendiente].join(' ')}
+                  >
+                    {entrada.pendiente}
+                  </span>
+                ) : (
+                  <ItemNavLink
+                    key={entrada.id}
+                    item={entrada}
+                    activo={entrada.id === seccionBarra}
+                  />
+                ),
+              )}
+            </GrupoNav>
+
+            {usuario?.tipoCuenta === 'administrador' ? (
               <GrupoNav
-                claveAlmacenamiento="co3.nav.consultas.abierto"
-                etiqueta="Consultas"
-                Icono={IconoConsultas}
-                contieneActivo={
-                  ITEMS_NAV_CONSULTAS.some((item) => item.id === seccionActiva) ||
-                  seccionActiva === 'actividades'
-                }
-                variante="principal"
+                claveAlmacenamiento="co3.nav.administracion.abierto"
+                etiqueta="Administración"
+                Icono={IconoAdministracion}
+                contieneActivo={ITEMS_NAV_ADMIN.some((item) => item.id === seccionBarra)}
+                variante="seccion"
               >
-                {ITEMS_NAV_CONSULTAS.map((item) => (
-                  <ItemNavLink key={item.id} item={item} activo={item.id === seccionActiva} />
+                {ITEMS_NAV_ADMIN.map((item) => (
+                  <ItemNavLink key={item.id} item={item} activo={item.id === seccionBarra} />
                 ))}
               </GrupoNav>
-
-              <GrupoNav
-                claveAlmacenamiento="co3.nav.aprende.abierto"
-                etiqueta="Aprende colaborando"
-                Icono={IconoRecursos}
-                contieneActivo={ITEMS_NAV_APRENDE.some((item) => item.id === seccionActiva)}
-                variante="principal"
-              >
-                {ENTRADAS_APRENDE.map((entrada) =>
-                  'pendiente' in entrada ? (
-                    <span
-                      key={entrada.pendiente}
-                      className={[styles.navItem, styles.navItemPendiente].join(' ')}
-                    >
-                      {entrada.pendiente}
-                    </span>
-                  ) : (
-                    <ItemNavLink
-                      key={entrada.id}
-                      item={entrada}
-                      activo={entrada.id === seccionActiva}
-                    />
-                  ),
-                )}
-              </GrupoNav>
-
-              {usuario?.tipoCuenta === 'administrador' ? (
-                <GrupoNav
-                  claveAlmacenamiento="co3.nav.administracion.abierto"
-                  etiqueta="Administración"
-                  Icono={IconoAdministracion}
-                  contieneActivo={ITEMS_NAV_ADMIN.some((item) => item.id === seccionActiva)}
-                  variante="seccion"
-                >
-                  {ITEMS_NAV_ADMIN.map((item) => (
-                    <ItemNavLink key={item.id} item={item} activo={item.id === seccionActiva} />
-                  ))}
-                </GrupoNav>
-              ) : null}
-            </nav>
-          )}
+            ) : null}
+          </nav>
         </div>
 
         <div className={styles.cuenta}>
@@ -733,67 +645,55 @@ export function AppShell({
       </aside>
 
       <div className={styles.columna}>
-        <header className={styles.topbar}>
-          <div className={styles.encabezadoTitulo}>
-            {volverAlAnterior && !volverA && !nivelVisible ? (
-              <button
-                type="button"
-                className={styles.volver}
-                aria-label="Volver"
-                onClick={() => {
-                  // react-router guarda en history.state el índice de la
-                  // entrada; 0 es la primera de esta pestaña.
-                  const indice = (window.history.state as { idx?: number } | null)?.idx ?? 0
-                  if (indice > 0) navigate(-1)
-                  else navigate('/actividades')
-                }}
-              >
-                <IconoVolver />
-              </button>
-            ) : null}
-            {volverA && !nivelVisible ? (
-              <Link
-                to={volverA}
-                className={styles.volver}
-                aria-label={volverEtiqueta ? `Volver a ${volverEtiqueta}` : 'Volver'}
-              >
-                <IconoVolver />
-              </Link>
-            ) : null}
-            <h1 className={styles.titulo}>{titulo}</h1>
-            {/* Espera a saber el rol en la actividad: el texto cambia según
-                se organice o se participe. */}
-            {ayuda && !(contexto && navActividad.cargando) ? (
-              <BotonAyuda
-                key={ayuda}
-                idPista={ayuda}
-                organiza={navActividad.nav?.rama !== 'participo'}
-                enPausa={pistas.pendiente('bienvenida')}
-              />
-            ) : null}
-          </div>
-          {acciones || navActividad.idActividad ? (
-            <div className={styles.acciones}>
-              {acciones}
-              {/* Panel lateral y no una pantalla (decisión de producto): no
-                  saca a nadie de donde está. Dentro de un equipo se acota a
-                  ese equipo (nucleo §5.5). */}
-              {navActividad.idActividad ? (
-                <Button variant="ghost" size="sm" onClick={() => setHistorialAbierto(true)}>
-                  <IconoHistorial />
-                  Historial
-                </Button>
+        {enActividad ? (
+          nav ? (
+            <EncabezadoActividad nav={nav} ayuda={botonAyuda} acciones={accionesActividad} />
+          ) : (
+            <div className={[styles.topbar, styles.topbarCargando].join(' ')} aria-hidden="true" />
+          )
+        ) : (
+          <header className={styles.topbar}>
+            <div className={styles.encabezadoTitulo}>
+              {volverAlAnterior && !volverA ? (
+                <button
+                  type="button"
+                  className={styles.volver}
+                  aria-label="Volver"
+                  onClick={() => {
+                    // react-router guarda en history.state el índice de la
+                    // entrada; 0 es la primera de esta pestaña.
+                    const indice = (window.history.state as { idx?: number } | null)?.idx ?? 0
+                    if (indice > 0) navigate(-1)
+                    else navigate('/actividades')
+                  }}
+                >
+                  <IconoVolver />
+                </button>
               ) : null}
+              {volverA ? (
+                <Link
+                  to={volverA}
+                  className={styles.volver}
+                  aria-label={volverEtiqueta ? `Volver a ${volverEtiqueta}` : 'Volver'}
+                >
+                  <IconoVolver />
+                </Link>
+              ) : null}
+              <h1 className={styles.titulo}>{titulo}</h1>
+              {botonAyuda}
             </div>
-          ) : null}
-        </header>
+            {accionesActividad ? <div className={styles.acciones}>{accionesActividad}</div> : null}
+          </header>
+        )}
 
         <main id="contenido" className={styles.contenido}>
+          {nav?.equipo ? <EncabezadoEquipo equipo={nav.equipo} /> : null}
+          {nav && volverDetalle ? <TituloDetalle titulo={titulo} volver={volverDetalle} /> : null}
           {children}
         </main>
       </div>
 
-      <Bienvenida />
+      <GuiaInicio />
 
       {navActividad.idActividad ? (
         <PanelHistorial

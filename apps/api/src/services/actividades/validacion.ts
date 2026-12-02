@@ -33,64 +33,36 @@ export interface DatosCrearActividadValidados {
   nombre: string
   objetivo: string
   informacionGeneral: string
-  fechaInicio: Date
-  fechaTermino: Date
-  fechaLimiteInscripcion: Date
-  plazoCierreDias: number
-  numeroEquiposEsperado: number
+  // Las fechas, los días para reconocer y los equipos esperados ya no se
+  // piden al crear (propuesta del 21 nov: se ajustan en Planeación). Si no
+  // llegan, el servicio pone los valores por defecto.
+  fechaInicio?: Date
+  fechaTermino?: Date
+  fechaLimiteInscripcion?: Date
+  plazoCierreDias?: number
+  numeroEquiposEsperado?: number
 }
 
-// Todos los campos son obligatorios al crear (docs/diseno-desarrollo-general.md
-// §5.1, nota "Decisión de producto — creación con todos los campos y clave
-// desde el origen"; docs/diseno-desarrollo-nucleo.md §7.1 exige solo nombre y
-// objetivo, decisión superada por esa nota). `tipoActividadPercibida` es
-// telemetría de producto fuera del diccionario de datos (ver el comentario en
+// Nombre, objetivo e información general son obligatorios al crear: es lo
+// que leen los participantes. Lo demás nace con valores por defecto, aunque
+// se acepta si llega (con las mismas reglas de orden entre fechas que al
+// editarlas). `tipoActividadPercibida` es telemetría de producto fuera del
+// diccionario de datos (ver el comentario en
 // apps/web/src/features/actividades/actividades.api.ts): se acepta si llega,
 // pero no se valida ni se persiste.
 export function validarDatosCrearActividad(cuerpo: unknown): DatosCrearActividadValidados {
   const datos = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as Record<string, unknown>
   const detallePorCampo: Record<string, string> = {}
 
-  const nombre = requerido(datos.nombre)
-  if (!nombre) detallePorCampo.nombre = 'El nombre es requerido.'
+  const descripcion = validarDescripcion(datos, detallePorCampo)
+  const opcionales = validarCamposDePlaneacion(datos, detallePorCampo)
 
-  const objetivo = requerido(datos.objetivo)
-  if (!objetivo) detallePorCampo.objetivo = 'El objetivo es requerido.'
-
-  const informacionGeneral = requerido(datos.informacionGeneral)
-  if (!informacionGeneral) {
-    detallePorCampo.informacionGeneral = 'La información general es requerida.'
+  const { fechaInicio, fechaTermino, fechaLimiteInscripcion } = opcionales
+  if (fechaInicio && fechaTermino && fechaTermino <= fechaInicio) {
+    detallePorCampo.fechaTermino ??= 'Debe ser posterior a la fecha de inicio.'
   }
-
-  const fechaInicio = fecha(datos.fechaInicio)
-  if (!fechaInicio) detallePorCampo.fechaInicio = 'La fecha de inicio es requerida.'
-
-  const fechaTermino = fecha(datos.fechaTermino)
-  if (!fechaTermino) {
-    detallePorCampo.fechaTermino = 'La fecha de término es requerida.'
-  } else if (fechaInicio && fechaTermino <= fechaInicio) {
-    detallePorCampo.fechaTermino = 'Debe ser posterior a la fecha de inicio.'
-  }
-
-  const fechaLimiteInscripcion = fecha(datos.fechaLimiteInscripcion)
-  if (!fechaLimiteInscripcion) {
-    detallePorCampo.fechaLimiteInscripcion = 'La fecha límite de inscripción es requerida.'
-  } else if (fechaTermino && fechaLimiteInscripcion >= fechaTermino) {
-    // Inscribirse después del término dejaría a esa persona sin trabajo en
-    // equipo ni cierre: la actividad ya habría terminado.
-    detallePorCampo.fechaLimiteInscripcion = 'Debe ser anterior a la fecha de término.'
-  }
-
-  const plazoCierreDias = enteroPositivo(datos.plazoCierreDias)
-  if (!plazoCierreDias) {
-    detallePorCampo.plazoCierreDias =
-      'Los días para reconocer deben ser un número entero mayor a cero.'
-  }
-
-  const numeroEquiposEsperado = enteroPositivo(datos.numeroEquiposEsperado)
-  if (!numeroEquiposEsperado) {
-    detallePorCampo.numeroEquiposEsperado =
-      'Los equipos esperados deben ser un número entero mayor a cero.'
+  if (fechaTermino && fechaLimiteInscripcion && fechaLimiteInscripcion >= fechaTermino) {
+    detallePorCampo.fechaLimiteInscripcion ??= 'Debe ser anterior a la fecha de término.'
   }
 
   if (Object.keys(detallePorCampo).length > 0) {
@@ -98,15 +70,87 @@ export function validarDatosCrearActividad(cuerpo: unknown): DatosCrearActividad
   }
 
   return {
-    nombre: nombre as string,
-    objetivo: objetivo as string,
-    informacionGeneral: informacionGeneral as string,
-    fechaInicio: fechaInicio as Date,
-    fechaTermino: fechaTermino as Date,
-    fechaLimiteInscripcion: fechaLimiteInscripcion as Date,
-    plazoCierreDias: plazoCierreDias as number,
-    numeroEquiposEsperado: numeroEquiposEsperado as number,
+    nombre: descripcion.nombre as string,
+    objetivo: descripcion.objetivo as string,
+    informacionGeneral: descripcion.informacionGeneral as string,
+    ...opcionales,
   }
+}
+
+const MENSAJES_DESCRIPCION = {
+  nombre: 'El nombre es requerido.',
+  objetivo: 'El objetivo es requerido.',
+  informacionGeneral: 'La información general es requerida.',
+} as const
+
+function validarDescripcion(
+  datos: Record<string, unknown>,
+  detallePorCampo: Record<string, string>,
+): Partial<Record<keyof typeof MENSAJES_DESCRIPCION, string>> {
+  const resultado: Partial<Record<keyof typeof MENSAJES_DESCRIPCION, string>> = {}
+  for (const campo of Object.keys(MENSAJES_DESCRIPCION) as (keyof typeof MENSAJES_DESCRIPCION)[]) {
+    const valor = requerido(datos[campo])
+    if (valor) resultado[campo] = valor
+    else detallePorCampo[campo] = MENSAJES_DESCRIPCION[campo]
+  }
+  return resultado
+}
+
+interface CamposDePlaneacion {
+  fechaInicio?: Date
+  fechaTermino?: Date
+  fechaLimiteInscripcion?: Date
+  plazoCierreDias?: number
+  numeroEquiposEsperado?: number
+}
+
+// Fechas y enteros de Planeación: solo los que llegan, cada uno con su
+// formato. El orden entre fechas y lo que puede moverse en cada fase lo
+// decide quien llama (validarCambioDeFechas de shared, al editar).
+function validarCamposDePlaneacion(
+  datos: Record<string, unknown>,
+  detallePorCampo: Record<string, string>,
+): CamposDePlaneacion {
+  const resultado: CamposDePlaneacion = {}
+  for (const campo of ['fechaInicio', 'fechaTermino', 'fechaLimiteInscripcion'] as const) {
+    if (datos[campo] === undefined) continue
+    const valor = fecha(datos[campo])
+    if (valor) resultado[campo] = valor
+    else detallePorCampo[campo] = 'Debe ser una fecha válida (AAAA-MM-DD).'
+  }
+
+  if (datos.plazoCierreDias !== undefined) {
+    const valor = enteroPositivo(datos.plazoCierreDias)
+    if (valor) resultado.plazoCierreDias = valor
+    else
+      detallePorCampo.plazoCierreDias =
+        'Los días para reconocer deben ser un número entero mayor a cero.'
+  }
+  if (datos.numeroEquiposEsperado !== undefined) {
+    const valor = enteroPositivo(datos.numeroEquiposEsperado)
+    if (valor) resultado.numeroEquiposEsperado = valor
+    else
+      detallePorCampo.numeroEquiposEsperado =
+        'Los equipos esperados deben ser un número entero mayor a cero.'
+  }
+  return resultado
+}
+
+export type CambiosActividad = CamposDePlaneacion
+
+// PATCH /api/actividades/{id}: las fechas y los equipos esperados
+// (Planeación). Solo los campos que llegan; debe llegar al menos uno. La
+// descripción no se edita después de crear la actividad.
+export function validarDatosEditarActividad(cuerpo: unknown): CambiosActividad {
+  const datos = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as Record<string, unknown>
+  const detallePorCampo: Record<string, string> = {}
+  const cambios: CambiosActividad = validarCamposDePlaneacion(datos, detallePorCampo)
+
+  if (Object.keys(detallePorCampo).length > 0) throw new ErrorValidacion(detallePorCampo)
+  if (Object.keys(cambios).length === 0) {
+    throw new ErrorValidacion({ cuerpo: 'Indica al menos un campo que cambiar.' })
+  }
+  return cambios
 }
 
 // Valida que el parámetro de ruta :funcion sea uno de los valores del

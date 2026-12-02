@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.mocked(obtenerSesionActual).mockResolvedValue(DANA)
 })
 
-describe('aviso de formación en Datos de la actividad', () => {
+describe('aviso de formación en Descripción', () => {
   it('quien participa ve cuántos cursos requeridos le faltan y a dónde ir', async () => {
     montar({
       vista: 'participa',
@@ -100,9 +100,10 @@ describe('aviso de formación en Datos de la actividad', () => {
   it('quien organiza y aún no asigna nada ve que puede hacerlo', async () => {
     montar({ vista: 'organiza', puedeConfigurar: true, asignaciones: [], participantes: [] })
 
+    // Asigna en Planeación, donde vive su Formación.
     expect(await screen.findByRole('link', { name: /Asignar cursos/ })).toHaveAttribute(
       'href',
-      '/actividades/act-1/formacion',
+      '/actividades/act-1/creacion/planeacion#formacion',
     )
   })
 })

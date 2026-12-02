@@ -1,4 +1,10 @@
-import { corregibleHoy, bitacoraHabilitada, type ContenidoBitacora } from '@plataforma/shared'
+import {
+  FORMATOS_BITACORA,
+  bitacoraHabilitada,
+  corregibleHoy,
+  type ContenidoBitacora,
+  type FormatoBitacora,
+} from '@plataforma/shared'
 import { useState, type FormEvent } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { AppShellEquipo } from '../../components/AppShellEquipo'
@@ -26,6 +32,13 @@ function mensajeDe(error: unknown): string {
     : 'No pudimos completar la acción. Intenta de nuevo.'
 }
 
+// El formato en que se escribe una entrada nueva: el vigente de la función.
+function formatoVigente(estado: string | undefined): FormatoBitacora {
+  return (FORMATOS_BITACORA as readonly string[]).includes(estado ?? '')
+    ? (estado as FormatoBitacora)
+    : 'guiada'
+}
+
 // Entrada nueva en el formato de la función (nucleo §9.3): plegada tras un
 // botón, porque guiada son diez preguntas y abiertas siempre empujarían las
 // entradas fuera de la vista.
@@ -33,7 +46,7 @@ function FormularioNuevaEntrada({
   formato,
   onCrear,
 }: {
-  formato: 'guiada' | 'libre'
+  formato: FormatoBitacora
   onCrear: (contenido: ContenidoBitacora) => Promise<void>
 }) {
   const [abierto, setAbierto] = useState(false)
@@ -182,7 +195,7 @@ export function PantallaMiBitacora() {
             // Si la función cambia de formato, el formulario empieza de nuevo
             // en el formato vigente.
             key={actividad.configuracion?.bitacora_individual}
-            formato={actividad.configuracion?.bitacora_individual === 'libre' ? 'libre' : 'guiada'}
+            formato={formatoVigente(actividad.configuracion?.bitacora_individual)}
             onCrear={async (contenido) => {
               await crear.mutateAsync(contenido)
             }}

@@ -2,6 +2,7 @@ import request, { type Response } from 'supertest'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { prisma } from '../data/prisma.js'
+import { diaEnCDMX, sumarDiasCalendario } from '@plataforma/shared'
 import { transicionarActividadesVencidas } from '../services/actividades/actividades.service.js'
 
 const app = createApp()
@@ -109,7 +110,7 @@ describe('POST /api/actividades', () => {
     expect(respuesta.body.codigo).toBe('sin_sesion')
   })
 
-  it('rechaza campos faltantes con 400 y detalle por campo', async () => {
+  it('rechaza la descripción incompleta con 400 y detalle por campo', async () => {
     const cookie = await registrarYObtenerCookie()
 
     const respuesta = await request(app)
@@ -121,11 +122,25 @@ describe('POST /api/actividades', () => {
     expect(respuesta.body.codigo).toBe('validacion')
     expect(respuesta.body.detallePorCampo.objetivo).toBeDefined()
     expect(respuesta.body.detallePorCampo.informacionGeneral).toBeDefined()
-    expect(respuesta.body.detallePorCampo.fechaInicio).toBeDefined()
-    expect(respuesta.body.detallePorCampo.fechaTermino).toBeDefined()
-    expect(respuesta.body.detallePorCampo.fechaLimiteInscripcion).toBeDefined()
-    expect(respuesta.body.detallePorCampo.plazoCierreDias).toBeDefined()
-    expect(respuesta.body.detallePorCampo.numeroEquiposEsperado).toBeDefined()
+    expect(respuesta.body.detallePorCampo.fechaInicio).toBeUndefined()
+  })
+
+  it('sin fechas, la crea con una semana de inscripción, cuatro de trabajo y siete días para reconocer', async () => {
+    const cookie = await registrarYObtenerCookie()
+
+    const respuesta = await request(app).post('/api/actividades').set('Cookie', cookie).send({
+      nombre: DATOS_ACTIVIDAD.nombre,
+      objetivo: DATOS_ACTIVIDAD.objetivo,
+      informacionGeneral: DATOS_ACTIVIDAD.informacionGeneral,
+    })
+
+    expect(respuesta.status).toBe(201)
+    const { actividad } = respuesta.body
+    const hoy = diaEnCDMX(new Date())
+    expect(actividad.fechaLimiteInscripcion).toBe(sumarDiasCalendario(hoy, 7))
+    expect(actividad.fechaInicio).toBe(sumarDiasCalendario(hoy, 8))
+    expect(actividad.fechaTermino).toBe(sumarDiasCalendario(hoy, 35))
+    expect(actividad.plazoCierreDias).toBe(7)
   })
 
   it('rechaza una fecha de término anterior o igual a la de inicio', async () => {
@@ -237,6 +252,7 @@ describe('GET /api/actividades/:id', () => {
         'cerrar_inscripcion',
         'agregar_coorganizador',
         'configurar_calificacion',
+        'ajustar_fechas',
         // Formación de la actividad (INT-01, incremento 7 de Formación).
         'configurar_formacion',
       ]),
@@ -300,6 +316,102 @@ describe('GET /api/actividades/:id', () => {
       .set('Cookie', cookieParticipante)
     expect(respuesta.status).toBe(200)
     expect(respuesta.body.actividad.capacidades).toEqual([])
+  })
+})
+
+describe('PATCH /api/actividades/:id', () => {
+  it('cambia los equipos esperados y lo registra en el historial', async () => {
+    const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
+    const { id } = await crearActividad(cookieOrganizador)
+
+    const respuesta = await request(app)
+      .patch(`/api/actividades/${id}`)
+      .set('Cookie', cookieOrganizador)
+      .send({ numeroEquiposEsperado: 6 })
+
+    expect(respuesta.status).toBe(200)
+    expect(respuesta.body.actividad.numeroEquiposEsperado).toBe(6)
+    expect(respuesta.body.calendariosSinRecalcular).toEqual([])
+    const evento = await prisma.historial.findFirst({
+      where: { idActividad: id, tipoEvento: 'actividad_modificada' },
+    })
+    expect(evento?.datos).toMatchObject({
+      antes: { numeroEquiposEsperado: DATOS_ACTIVIDAD.numeroEquiposEsperado },
+      despues: { numeroEquiposEsperado: 6 },
+    })
+  })
+
+  it('la descripción no se edita después de crear la actividad', async () => {
+    const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
+    const { id } = await crearActividad(cookieOrganizador)
+
+    const respuesta = await request(app)
+      .patch(`/api/actividades/${id}`)
+      .set('Cookie', cookieOrganizador)
+      .send({ nombre: 'Ecosistemas urbanos' })
+
+    expect(respuesta.status).toBe(400)
+    const actividad = await prisma.actividad.findUniqueOrThrow({ where: { idActividad: id } })
+    expect(actividad.nombre).toBe(DATOS_ACTIVIDAD.nombre)
+  })
+
+  it('al mover el término, recalcula el calendario generado y conserva sus identificadores', async () => {
+    const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
+    const { id } = await crearActividad(cookieOrganizador)
+    await request(app)
+      .put(`/api/actividades/${id}/periodos`)
+      .set('Cookie', cookieOrganizador)
+      .send({ elemento: 'avances', periodicidad: 'mensual' })
+    const antes = await prisma.periodoReporte.findMany({
+      where: { idActividad: id },
+      orderBy: { orden: 'asc' },
+    })
+
+    const nuevoTermino = comoFecha(enDias(150))
+    const respuesta = await request(app)
+      .patch(`/api/actividades/${id}`)
+      .set('Cookie', cookieOrganizador)
+      .send({ fechaTermino: nuevoTermino })
+
+    expect(respuesta.status).toBe(200)
+    expect(respuesta.body.actividad.fechaTermino).toBe(nuevoTermino)
+    expect(respuesta.body.calendariosSinRecalcular).toEqual([])
+    const despues = await prisma.periodoReporte.findMany({
+      where: { idActividad: id },
+      orderBy: { orden: 'asc' },
+    })
+    expect(despues.length).toBeGreaterThan(antes.length)
+    expect(despues[0].idPeriodo).toBe(antes[0].idPeriodo)
+    expect(comoFecha(despues[despues.length - 1].fechaFin)).toBe(nuevoTermino)
+  })
+
+  it('no deja mover una fecha a antes de hoy', async () => {
+    const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
+    const { id } = await crearActividad(cookieOrganizador)
+
+    const respuesta = await request(app)
+      .patch(`/api/actividades/${id}`)
+      .set('Cookie', cookieOrganizador)
+      .send({ fechaLimiteInscripcion: comoFecha(enDias(-2)) })
+
+    expect(respuesta.status).toBe(400)
+    expect(respuesta.body.detallePorCampo.fechaLimiteInscripcion).toBe(
+      'No puede ser anterior a hoy.',
+    )
+  })
+
+  it('un participante no puede editarla', async () => {
+    const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
+    const cookieParticipante = await registrarYObtenerCookie('grace@ejemplo.com')
+    const { id, claveIngreso } = await crearActividad(cookieOrganizador)
+    await unirseComoParticipante(claveIngreso, cookieParticipante)
+
+    const respuesta = await request(app)
+      .patch(`/api/actividades/${id}`)
+      .set('Cookie', cookieParticipante)
+      .send({ numeroEquiposEsperado: 2 })
+
+    expect(respuesta.status).toBe(403)
   })
 })
 
@@ -471,7 +583,8 @@ describe('POST /api/actividades/:id/inscripcion/cierre', () => {
     const respuestaUnion = await request(app)
       .post(`/api/claves/${claveIngreso}/union`)
       .set('Cookie', cookieTardio)
-    expect(respuestaUnion.status).toBe(404)
+    expect(respuestaUnion.status).toBe(409)
+    expect(respuestaUnion.body.codigo).toBe('inscripcion_cerrada')
   })
 
   it('rechaza con 422 si no hay ningún participante', async () => {

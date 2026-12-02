@@ -137,7 +137,7 @@ describe('construirAgenda', () => {
     expect(vencido).toMatchObject({
       titulo: 'Avance 1',
       progreso: { hechos: 2, total: 3, unidad: 'equipos' },
-      to: '/actividades/a1/equipos',
+      to: '/actividades/a1/supervision/equipos',
     })
     expect(agenda[1].entradas.map((e) => e.titulo)).toEqual(['Avance 2'])
   })
@@ -209,7 +209,7 @@ describe('construirAgenda', () => {
     const proximo = agenda.find((s) => s.grupo === 'proximo')!
     expect(proximo.entradas.find((e) => e.titulo === 'Coevaluación')).toMatchObject({
       progreso: { hechos: 4, total: 6, unidad: 'participantes' },
-      to: '/actividades/a1/calificaciones',
+      to: '/actividades/a1/cierre/calificaciones',
     })
   })
 

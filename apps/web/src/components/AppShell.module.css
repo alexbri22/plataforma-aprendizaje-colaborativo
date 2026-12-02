@@ -360,123 +360,6 @@
   }
 }
 
-/* La flecha al nivel de arriba (Organizo, Participo o Equipos) conserva el
-   color de la rama, sin fondo: el único ítem con fondo es la pantalla actual. */
-.navItemAncestro {
-  color: var(--color-primary);
-}
-
-/* Nivel de la actividad (o de uno de sus equipos): una sola lista, sin
-   árbol. Los nombres se ven completos, en varias líneas si hace falta. */
-.nivel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.nivelTitulo {
-  margin: 0;
-  padding: 0 var(--space-3);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-tight);
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.nivelCabecera {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.nivelSubtitulo {
-  margin: 0;
-  padding: 0 var(--space-3);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-tight);
-  color: var(--color-text-muted);
-  overflow-wrap: anywhere;
-}
-
-/* "Mi equipo: Alfa" dentro de Desarrollo: un título sin enlace, con lo del
-   equipo sangrado debajo. */
-.nivelBloque {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.nivelBloqueTitulo {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.nivelBloque > .nivelLista {
-  padding-left: var(--space-3);
-}
-
-.nivelSeccion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-/* A partir del segundo bloque (el equipo de quien participa), una línea y
-   un título dicen a qué pertenece cada ítem. */
-.nivelSeccion + .nivelSeccion {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
-}
-
-.nivelSeccionTitulo {
-  margin: 0;
-  padding: 0 var(--space-3);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-tight);
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.nivelLista {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nivelItem {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
-  color: var(--color-text-muted);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-a.nivelItem:hover {
-  background: var(--color-surface-hover);
-  color: var(--color-text);
-}
-
-.nivelItem:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
 /* Entrada global sin pantalla todavía (Aprende colaborando). */
 .navItemPendiente {
   font-weight: var(--font-weight-regular);
@@ -488,48 +371,102 @@ a.nivelItem:hover {
   color: var(--color-text-muted);
 }
 
-/* Aspecto sin pantalla todavía: está en el mapa, pero no es un enlace. */
-.nivelItemPendiente {
-  font-weight: var(--font-weight-regular);
+/* Encabezado dentro de una actividad: nombre, participantes y cierre, y
+   debajo las subetapas como pestañas, apoyadas en la línea inferior. */
+.topbarActividad {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-5);
+  padding-bottom: 0;
+}
+
+.topbarActividad nav > ul {
+  border-bottom: none;
+}
+
+.actividadFila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.actividadTitulos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.actividadSubtitulo {
+  margin: 0;
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
-  cursor: default;
 }
 
-/* Mientras la actividad carga: reserva el alto aproximado del nivel para
-   que la barra no salte cuando aparece. */
-.nivelCargando {
-  height: 14rem;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-hover);
-  opacity: 0.5;
+/* Mientras la actividad carga: reserva el alto del encabezado para que la
+   pantalla no salte cuando aparece. */
+.topbarCargando {
+  min-height: 9rem;
+  box-sizing: border-box;
 }
 
-@media (max-width: 860px) {
-  .nivel {
-    width: 100%;
-  }
+/* Dentro de un equipo: su nombre y sus secciones, sobre el contenido. */
+.equipo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
 
-  .nivelLista {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
+.equipoMenus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 
-  .nivelCargando {
-    display: none;
-  }
+.todosLosEquipos {
+  align-self: flex-start;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.todosLosEquipos:hover {
+  text-decoration: underline;
+}
+
+.todosLosEquipos:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.detalleTitulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.detalleTitulo {
+  margin-bottom: var(--space-5);
+}
+
+.equipoNombre,
+.detalleNombre {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
 }
 
 /* Un aviso pendiente junto a un ítem (marcasNav.ts). Study Ink, nunca
  * Apothecary Amber: es un aviso, no un reconocimiento. El texto que lo explica
  * va oculto a la vista y lo lee el lector de pantalla. No se llama .marca:
  * esa es la del logo, y compartir el nombre lo encogía a este punto. */
-/* Un ítem del nivel con un pendiente: el punto va al final de la línea. */
-.nivelItemConAviso {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .marcaAviso {
   flex: none;
   width: 0.5rem;

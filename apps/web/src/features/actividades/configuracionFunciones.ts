@@ -44,6 +44,7 @@ export const FUNCIONES_SIMPLES: DefinicionFuncion[] = [
       { valor: 'deshabilitada', etiqueta: 'Deshabilitada' },
       { valor: 'guiada', etiqueta: 'Habilitada, con preguntas guía' },
       { valor: 'libre', etiqueta: 'Habilitada, texto libre' },
+      { valor: 'enlace', etiqueta: 'Habilitada, enlace a un archivo' },
     ],
   },
   {
@@ -101,9 +102,9 @@ export const ELEMENTOS_ESPACIO_EQUIPO_UI: {
   },
 ]
 
-/** La bitácora va en la misma tabla que el espacio de equipo: tiene su
- * porcentaje del proyecto y su calendario de revisiones, aunque es de cada
- * participante y no del equipo. */
+/** La bitácora va en la tabla del proceso colaborativo (propuesta del 21
+ * nov): tiene su estado, su calendario de revisiones y su porcentaje del
+ * proceso, como una fila del proyecto, aunque es de cada participante. */
 export const BITACORA_UI = {
   elemento: 'bitacora',
   etiqueta: 'Bitácora',

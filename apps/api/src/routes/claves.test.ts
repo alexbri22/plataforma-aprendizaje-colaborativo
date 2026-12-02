@@ -93,17 +93,35 @@ describe('GET /api/claves/:clave', () => {
     expect(respuesta.body.codigo).toBe('clave_invalida')
   })
 
-  it('responde 404 con la misma clave si la actividad ya no está en inscripción', async () => {
+  it('responde 409 inscripción cerrada si la actividad ya no está en inscripción', async () => {
     const cookieOrganizadora = await registrarYObtenerCookie(DATOS_ORGANIZADORA)
     const clave = await crearActividadYObtenerClave(cookieOrganizadora)
     await prisma.actividad.updateMany({ data: { estado: 'desarrollo' } })
 
-    const respuesta = await request(app)
-      .get(`/api/claves/${clave}`)
-      .set('Cookie', cookieOrganizadora)
+    const cookieOtra = await registrarYObtenerCookie(DATOS_PARTICIPANTE)
 
-    expect(respuesta.status).toBe(404)
-    expect(respuesta.body.codigo).toBe('clave_invalida')
+    const respuesta = await request(app).get(`/api/claves/${clave}`).set('Cookie', cookieOtra)
+
+    expect(respuesta.status).toBe(409)
+    expect(respuesta.body.codigo).toBe('inscripcion_cerrada')
+  })
+
+  it('a quien ya está en la actividad le dice que ya está, con la actividad para abrirla', async () => {
+    const cookieOrganizadora = await registrarYObtenerCookie(DATOS_ORGANIZADORA)
+    const clave = await crearActividadYObtenerClave(cookieOrganizadora)
+    const actividad = await prisma.actividad.findFirstOrThrow({ where: { claveIngreso: clave } })
+
+    const propia = await request(app).get(`/api/claves/${clave}`).set('Cookie', cookieOrganizadora)
+    expect(propia.status).toBe(409)
+    expect(propia.body.codigo).toBe('ya_es_miembro')
+    expect(propia.body.mensaje).toMatch(/Eres quien organiza esta actividad/)
+    expect(propia.body.datos).toEqual({ idActividad: actividad.idActividad })
+
+    const cookieParticipante = await registrarYObtenerCookie(DATOS_PARTICIPANTE)
+    await request(app).post(`/api/claves/${clave}/union`).set('Cookie', cookieParticipante)
+    const otraVez = await request(app).get(`/api/claves/${clave}`).set('Cookie', cookieParticipante)
+    expect(otraVez.status).toBe(409)
+    expect(otraVez.body.mensaje).toBe('Ya estás en esta actividad.')
   })
 })
 
@@ -209,10 +227,10 @@ describe('clave con la fecha límite de inscripción vencida y la tarea sin corr
     const vista = await request(app).get(`/api/claves/${clave}`).set('Cookie', cookieTardia)
     const union = await request(app).post(`/api/claves/${clave}/union`).set('Cookie', cookieTardia)
 
-    expect(vista.status).toBe(404)
-    expect(vista.body.codigo).toBe('clave_invalida')
-    expect(union.status).toBe(404)
-    expect(union.body.codigo).toBe('clave_invalida')
+    expect(vista.status).toBe(409)
+    expect(vista.body.codigo).toBe('inscripcion_cerrada')
+    expect(union.status).toBe(409)
+    expect(union.body.codigo).toBe('inscripcion_cerrada')
     expect(await prisma.membresia.count({ where: { rol: 'participante' } })).toBe(1)
   })
 
@@ -256,6 +274,6 @@ describe('clave con la fecha límite de inscripción vencida y la tarea sin corr
     // 2026-09-16 00:30 en CDMX: ya pasó.
     vi.setSystemTime(new Date('2026-09-16T06:30:00.000Z'))
     const despues = await request(app).post(`/api/claves/${clave}/union`).set('Cookie', cookieB)
-    expect(despues.status).toBe(404)
+    expect(despues.status).toBe(409)
   })
 })

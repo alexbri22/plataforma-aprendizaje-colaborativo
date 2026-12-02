@@ -7,7 +7,7 @@ import styles from './BotonAyuda.module.css'
 export interface BotonAyudaProps {
   idPista: PistaDePantalla
   organiza: boolean
-  /** Mientras la bienvenida está pendiente, ninguna ayuda se abre sola:
+  /** Mientras la guía de inicio está abierta, ninguna ayuda se abre sola:
    * una cosa a la vez. */
   enPausa: boolean
 }

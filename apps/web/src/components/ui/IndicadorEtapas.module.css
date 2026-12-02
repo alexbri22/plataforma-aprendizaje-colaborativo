@@ -1,0 +1,136 @@
+/* Bolitas a la misma distancia, unidas por una línea, con el nombre de cada
+   etapa debajo. Columnas iguales: la primera bolita se alinea al borde
+   izquierdo, la de en medio al centro y la última al borde derecho, así los
+   tramos miden lo mismo aunque los nombres tengan largos distintos. La línea
+   no mide progreso (revisión del 30 nov): línea y anillos en gris, con el
+   mismo trazo para que se lean como una pieza, y solo la etapa que se está
+   viendo en azul relleno, sin halo. Al pasar el cursor, el anillo se pone azul. */
+.lista {
+  --tamano-marca: var(--space-5);
+  --grosor-linea: 2px;
+  --alto-pista: var(--space-8);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--pasos), 1fr);
+  width: min(32rem, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* La línea, del centro de la primera bolita al de la última. */
+.lista::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--alto-pista) / 2 - var(--grosor-linea) / 2);
+  left: calc(var(--tamano-marca) / 2);
+  right: calc(var(--tamano-marca) / 2);
+  height: var(--grosor-linea);
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+}
+
+.item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.item:first-child {
+  justify-content: flex-start;
+}
+
+.item:last-child {
+  justify-content: flex-end;
+}
+
+.paso {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.item:first-child .paso {
+  align-items: flex-start;
+}
+
+.item:last-child .paso {
+  align-items: flex-end;
+}
+
+.marca {
+  display: block;
+  flex-shrink: 0;
+  width: var(--tamano-marca);
+  height: var(--tamano-marca);
+  /* Centrada en la altura de la pista, la de cualquier tamaño. */
+  margin: calc((var(--alto-pista) - var(--tamano-marca)) / 2) 0;
+  box-sizing: border-box;
+  border: var(--grosor-linea) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  transition:
+    width 0.15s ease,
+    height 0.15s ease,
+    margin 0.15s ease;
+}
+
+a.paso:hover {
+  color: var(--color-text);
+}
+
+a.paso:hover .marca {
+  border-color: var(--color-primary);
+}
+
+a.paso:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* La etapa que se está viendo. */
+.vista,
+a.vista:hover {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.vista .marca {
+  --tamano-vista: var(--space-6);
+  width: var(--tamano-vista);
+  height: var(--tamano-vista);
+  margin: calc((var(--alto-pista) - var(--tamano-vista)) / 2) 0;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+/* Las bolitas de los extremos crecen hacia adentro, para que su centro siga
+   sobre la línea. */
+.item:first-child .vista .marca {
+  margin-left: calc((var(--tamano-marca) - var(--tamano-vista)) / 2);
+}
+
+.item:last-child .vista .marca {
+  margin-right: calc((var(--tamano-marca) - var(--tamano-vista)) / 2);
+}
+
+.deshabilitado {
+  cursor: default;
+}
+
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

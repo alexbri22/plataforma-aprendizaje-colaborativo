@@ -6,7 +6,12 @@ import {
 } from '@prisma/client'
 import {
   CONFIGURACION_POR_DEFECTO,
+  EQUIPOS_ESPERADOS_POR_DEFECTO,
   PERMISOS_COORGANIZADOR_POR_DEFECTO,
+  diaEnCDMX,
+  fechasPorDefecto,
+  validarCambioDeFechas,
+  type FechasActividad,
   esEstadoFormacionEquipos,
   parsearEstadoEspacioEquipo,
   type AccionActividad,
@@ -22,6 +27,7 @@ import {
   ErrorClaveInvalida,
   ErrorFaseNoPermiteAccion,
   ErrorFuncionConDatos,
+  ErrorInscripcionCerrada,
   ErrorOrganizadorUnico,
   ErrorSinParticipantes,
   ErrorValidacion,
@@ -36,10 +42,23 @@ import {
   type MotivoRechazo,
   type ResultadoAutorizacion,
 } from './capacidades.js'
-import { COMPROBADORES_DE_DATOS, evaluarCambioEnCurso } from './cambiosDeFuncion.js'
+import {
+  COMPROBADORES_DE_DATOS,
+  elementosEspacioConDatos,
+  evaluarCambioEnCurso,
+} from './cambiosDeFuncion.js'
 import { generarClaveIngreso } from './claveIngreso.js'
-import type { CambiosLimitesEquipo, DatosCrearActividadValidados } from './validacion.js'
-import { aFechaCalendario, finDeDiaEnCDMX } from '../../utilidades/fechas.js'
+import type {
+  CambiosActividad,
+  CambiosLimitesEquipo,
+  DatosCrearActividadValidados,
+} from './validacion.js'
+import { recalcularCalendariosDeActividad } from './recalculoCalendarios.js'
+import {
+  aFechaCalendario,
+  finDeDiaEnCDMX,
+  parsearFechaCalendario,
+} from '../../utilidades/fechas.js'
 
 // Fase que expone la API, calcada de
 // apps/web/src/features/actividades/tipos.ts (FaseActividad): las seis fases
@@ -80,7 +99,16 @@ export interface ActividadRespuesta {
 // ActividadRespuesta (docs/diseno-desarrollo-nucleo.md §4.3 y §7.7). El
 // listado (GET /api/actividades) no los incluye: ninguna pantalla que lo
 // consume decide acciones por elemento (§4.2, clave de query por id).
+export interface OpcionesBloqueadas {
+  /** Las opciones que ya no se pueden elegir, o todas salvo la actual. */
+  opciones: string[] | 'todas'
+  motivo: string
+}
+
 export interface ActividadConCapacidades extends ActividadRespuesta {
+  /** Solo con ajustar_funciones (desarrollo y cierre): ver
+   * opcionesBloqueadasEnCurso. */
+  opcionesBloqueadas?: Record<string, OpcionesBloqueadas>
   capacidades: AccionActividad[]
   configuracion: Record<FuncionSeguimiento, string>
   // La propia membresía del actor en esta actividad (nucleo §9.3, §10.4):
@@ -322,7 +350,14 @@ export async function crearActividad(
   // que no hace falta una consulta aparte para saber quién es.
   nombreOrganizador: string,
   datos: DatosCrearActividadValidados,
+  ahora: Date = new Date(),
 ): Promise<ActividadRespuesta> {
+  // Lo que no llega nace con valores por defecto (propuesta del 21 nov: las
+  // fechas se ajustan en Planeación, no al crear).
+  const porDefecto = fechasPorDefecto(diaEnCDMX(ahora))
+  const fechaPorDefecto = (campo: 'fechaInicio' | 'fechaTermino' | 'fechaLimiteInscripcion') =>
+    datos[campo] ?? (parsearFechaCalendario(porDefecto[campo]) as Date)
+
   for (let intento = 1; intento <= INTENTOS_MAXIMOS_CLAVE_INGRESO; intento += 1) {
     const claveIngreso = generarClaveIngreso()
 
@@ -333,11 +368,11 @@ export async function crearActividad(
             nombre: datos.nombre,
             objetivo: datos.objetivo,
             informacionGeneral: datos.informacionGeneral,
-            fechaInicio: datos.fechaInicio,
-            fechaTermino: datos.fechaTermino,
-            fechaLimiteInscripcion: datos.fechaLimiteInscripcion,
-            plazoCierreDias: datos.plazoCierreDias,
-            numeroEquiposEsperado: datos.numeroEquiposEsperado,
+            fechaInicio: fechaPorDefecto('fechaInicio'),
+            fechaTermino: fechaPorDefecto('fechaTermino'),
+            fechaLimiteInscripcion: fechaPorDefecto('fechaLimiteInscripcion'),
+            plazoCierreDias: datos.plazoCierreDias ?? porDefecto.plazoCierreDias,
+            numeroEquiposEsperado: datos.numeroEquiposEsperado ?? EQUIPOS_ESPERADOS_POR_DEFECTO,
             estado: 'inscripcion',
             claveIngreso,
           },
@@ -481,28 +516,39 @@ function inscripcionCerradaPorFecha(
   return fechaLimiteVencida(actividad, ahora) && tieneParticipantes(actividad)
 }
 
-// Busca la actividad que admite unión con esta clave, en la fase de
-// inscripción únicamente: una clave cuya actividad ya avanzó de fase "deja de
-// funcionar... y no se reactiva" (docs/diseno-desarrollo-nucleo.md §7.2), así
-// que se trata igual que una clave que no corresponde a nada (§7.2, ver
-// ErrorClaveInvalida). "Ya avanzó" incluye la que la fecha ya cerró aunque la
-// tarea programada no haya corrido todavía (inscripcionCerradaPorFecha).
-async function actividadJoinablePorClave(clave: string, ahora: Date = new Date()) {
-  const actividad = await prisma.actividad.findFirst({
-    where: { claveIngreso: clave, estado: 'inscripcion' },
-    include: { membresias: { select: { rol: true } } },
-  })
-  if (!actividad || inscripcionCerradaPorFecha(actividad, ahora)) return null
-  return actividad
-}
-
 // GET /api/claves/{clave} (docs/diseno-desarrollo-nucleo.md §7.7 y §3.3): la
 // única ruta de la API que no exige membresía, así que devuelve solo lo
 // mínimo para decidir si unirse — nombre, objetivo y quién organiza — y nada
 // que permita distinguir esta actividad de otra ajena.
-export async function buscarActividadPorClave(clave: string): Promise<VistaPreviaActividad> {
-  const actividad = await actividadJoinablePorClave(clave)
-  if (!actividad) throw new ErrorClaveInvalida()
+// Antes de unirse: por qué no se puede, cuando la clave sí es de una
+// actividad. Ya estar en ella (o organizarla) y que la inscripción haya
+// cerrado son casos distintos del de una clave que no existe, y quien los
+// vive necesita saber cuál es (revisión del 30 nov).
+async function exigirClaveParaUnirse(clave: string, idUsuario: string, ahora = new Date()) {
+  const actividad = await prisma.actividad.findFirst({
+    where: { claveIngreso: clave },
+    include: { membresias: { select: { rol: true, idUsuario: true, estado: true } } },
+  })
+  if (!actividad || actividad.estado === 'archivada') throw new ErrorClaveInvalida()
+
+  const mia = actividad.membresias.find((m) => m.idUsuario === idUsuario && m.estado === 'activa')
+  if (mia) {
+    throw new ErrorYaEsMiembro({
+      organiza: mia.rol !== 'participante',
+      idActividad: actividad.idActividad,
+    })
+  }
+  if (actividad.estado !== 'inscripcion' || inscripcionCerradaPorFecha(actividad, ahora)) {
+    throw new ErrorInscripcionCerrada()
+  }
+  return actividad
+}
+
+export async function buscarActividadPorClave(
+  clave: string,
+  idUsuario: string,
+): Promise<VistaPreviaActividad> {
+  const actividad = await exigirClaveParaUnirse(clave, idUsuario)
 
   return {
     nombre: actividad.nombre,
@@ -519,8 +565,7 @@ export async function unirseConClave(
   clave: string,
   idUsuario: string,
 ): Promise<ActividadRespuesta> {
-  const actividad = await actividadJoinablePorClave(clave)
-  if (!actividad) throw new ErrorClaveInvalida()
+  const actividad = await exigirClaveParaUnirse(clave, idUsuario)
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -572,11 +617,55 @@ export async function obtenerActividadPorId(
   membresiaActor: MembresiaActor,
 ): Promise<ActividadConCapacidades> {
   const actividad = await cargarActividadConMembresiasYConfiguracion(idActividad)
-  return aRespuestaConCapacidades(
+  const respuesta = aRespuestaConCapacidades(
     actividad,
     membresiaActor,
     await nombreDelOrganizador(idActividad),
   )
+  if (!respuesta.capacidades.includes('ajustar_funciones')) return respuesta
+  return {
+    ...respuesta,
+    opcionesBloqueadas: await opcionesBloqueadasEnCurso(idActividad, respuesta.configuracion),
+  }
+}
+
+// Durante el desarrollo y el cierre, qué opciones de cada función ya no se
+// pueden elegir y por qué, para que Planeación las muestre deshabilitadas
+// en vez de rechazarlas después de elegirlas (revisión del 30 nov). Misma
+// regla que evaluarCambioEnCurso. Clave: la función, o
+// "espacio_equipo:<elemento>".
+async function opcionesBloqueadasEnCurso(
+  idActividad: string,
+  configuracion: Record<string, string>,
+): Promise<Record<string, OpcionesBloqueadas>> {
+  const bloqueadas: Record<string, OpcionesBloqueadas> = {}
+  const espacio = parsearEstadoEspacioEquipo(configuracion.espacio_equipo ?? '')
+  const conContenido = await elementosEspacioConDatos(prisma, idActividad)
+  for (const elemento of conContenido) {
+    if (espacio?.[elemento] !== 'deshabilitado') {
+      bloqueadas[`espacio_equipo:${elemento}`] = {
+        opciones: ['deshabilitado'],
+        motivo: 'ya tiene contenido',
+      }
+    }
+  }
+
+  const habilitada = (funcion: FuncionSeguimiento) =>
+    !['deshabilitada', 'deshabilitado', undefined].includes(configuracion[funcion])
+  const conDatos = async (funcion: FuncionSeguimiento) =>
+    habilitada(funcion) ? COMPROBADORES_DE_DATOS[funcion](prisma, idActividad) : null
+
+  // La bitácora y la calificación pueden cambiar de modo, pero no apagarse
+  // con datos; los reconocimientos, ni lo uno ni lo otro.
+  if (await conDatos('bitacora_individual')) {
+    bloqueadas.bitacora_individual = { opciones: ['deshabilitada'], motivo: 'ya tiene entradas' }
+  }
+  if (await conDatos('calificacion')) {
+    bloqueadas.calificacion = { opciones: ['deshabilitada'], motivo: 'ya hay puntajes capturados' }
+  }
+  const motivoInsignias = await conDatos('insignias')
+  if (motivoInsignias) bloqueadas.insignias = { opciones: 'todas', motivo: motivoInsignias }
+  return bloqueadas
 }
 
 // Lectura mínima para módulos cuyas rutas no cuelgan de /actividades/{id} y
@@ -674,7 +763,7 @@ async function escribirCierreInscripcion(
 // POST /api/actividades/{id}/inscripcion/cierre (docs/diseno-desarrollo-nucleo.md
 // §7.4 y §7.7): cierra la inscripción y pasa a formación de equipos. La
 // clave de ingreso deja de admitir uniones como efecto colateral del cambio
-// de estado (actividadJoinablePorClave solo busca en estado 'inscripcion'),
+// de estado (exigirClaveParaUnirse solo busca en estado 'inscripcion'),
 // no por una escritura aparte.
 export async function cerrarInscripcion(
   idActividad: string,
@@ -737,7 +826,7 @@ function plazoDeCierreVencido(
 // (equipos.service, cerrarSiNadieQuedaSinEquipo).
 //
 // Un disparo atrasado no deja abierta la inscripción: la búsqueda por clave
-// (actividadJoinablePorClave) aplica la misma condición al leer. Uno
+// (exigirClaveParaUnirse) aplica la misma condición al leer. Uno
 // duplicado no repite ninguna transición: cada UPDATE solo actúa sobre una
 // actividad aún en la etapa de origen. Se procesan en orden, así que una
 // actividad atrasada varios días (desarrollo con el plazo de cierre ya
@@ -961,7 +1050,15 @@ export async function configurarFuncion(
 
     if (enCurso) {
       const motivoDatos = await COMPROBADORES_DE_DATOS[funcion](tx, idActividad)
-      const evaluacion = evaluarCambioEnCurso(funcion, estadoAnterior, estadoNuevo, motivoDatos)
+      const conDatos =
+        funcion === 'espacio_equipo' ? await elementosEspacioConDatos(tx, idActividad) : undefined
+      const evaluacion = evaluarCambioEnCurso(
+        funcion,
+        estadoAnterior,
+        estadoNuevo,
+        motivoDatos,
+        conDatos,
+      )
       if (!evaluacion.permitido) throw new ErrorFuncionConDatos(evaluacion.motivo)
     }
 
@@ -984,6 +1081,127 @@ export async function configurarFuncion(
   })
 
   return obtenerActividadPorId(idActividad, membresiaActor)
+}
+
+export interface ActividadEditada extends ActividadConCapacidades {
+  /** Calendarios que no se recalcularon al mover las fechas (se ajustaron a
+   * mano o algo ya empezó): quien organiza debe revisarlos. Vacío si no se
+   * movieron el inicio ni el término. */
+  calendariosSinRecalcular: string[]
+}
+
+const CAMPOS_FECHA = [
+  'fechaInicio',
+  'fechaTermino',
+  'fechaLimiteInscripcion',
+  'plazoCierreDias',
+] as const
+
+// PATCH /api/actividades/{id}: los equipos esperados (configurar_funciones,
+// antes del desarrollo: solo sirven para sugerir equipos) y las fechas (ajustar_fechas,
+// hasta el cierre, con la regla de validarCambioDeFechas). Si se mueve el
+// inicio o el término, los calendarios que dependen de ellos se recalculan
+// en la misma transacción.
+export async function editarActividad(
+  idActividad: string,
+  cambios: CambiosActividad,
+  idUsuarioActor: string,
+  membresiaActor: MembresiaActor,
+  ahora: Date = new Date(),
+): Promise<ActividadEditada> {
+  const hoy = diaEnCDMX(ahora)
+  let calendariosSinRecalcular: string[] = []
+
+  await prisma.$transaction(async (tx) => {
+    const actividad = await bloquearActividadParaConfiguracion(tx, idActividad)
+
+    if (cambios.numeroEquiposEsperado !== undefined) {
+      exigirAccion(
+        membresiaActor,
+        'configurar_funciones',
+        actividad.estado,
+        'Los equipos esperados ya no pueden modificarse: los equipos ya están formados.',
+      )
+    }
+
+    const actuales: FechasActividad = {
+      fechaInicio: aFechaCalendario(actividad.fechaInicio),
+      fechaTermino: aFechaCalendario(actividad.fechaTermino),
+      fechaLimiteInscripcion: aFechaCalendario(actividad.fechaLimiteInscripcion),
+      plazoCierreDias: actividad.plazoCierreDias,
+    }
+    const cambiosFechas: Partial<FechasActividad> = {}
+    for (const campo of CAMPOS_FECHA) {
+      const valor = cambios[campo]
+      if (valor === undefined) continue
+      ;(cambiosFechas as Record<string, string | number>)[campo] =
+        valor instanceof Date ? aFechaCalendario(valor) : valor
+    }
+    if (Object.keys(cambiosFechas).length > 0) {
+      exigirAccion(
+        membresiaActor,
+        'ajustar_fechas',
+        actividad.estado,
+        'Las fechas ya no pueden modificarse: la actividad está archivada.',
+      )
+      const errores = validarCambioDeFechas(actuales, cambiosFechas, actividad.estado, hoy)
+      if (Object.keys(errores).length > 0) throw new ErrorValidacion(errores)
+    }
+
+    const nuevas = { ...actuales, ...cambiosFechas }
+    const antes: Record<string, string | number> = {}
+    const despues: Record<string, string | number> = {}
+    const registrar = (campo: string, anterior: string | number, nuevo?: string | number) => {
+      if (nuevo === undefined || nuevo === anterior) return
+      antes[campo] = anterior
+      despues[campo] = nuevo
+    }
+    registrar(
+      'numeroEquiposEsperado',
+      actividad.numeroEquiposEsperado,
+      cambios.numeroEquiposEsperado,
+    )
+    for (const campo of CAMPOS_FECHA) registrar(campo, actuales[campo], cambiosFechas[campo])
+    if (Object.keys(despues).length === 0) return
+
+    await tx.actividad.update({
+      where: { idActividad },
+      data: {
+        numeroEquiposEsperado: cambios.numeroEquiposEsperado,
+        fechaInicio: parsearFechaCalendario(nuevas.fechaInicio),
+        fechaTermino: parsearFechaCalendario(nuevas.fechaTermino),
+        fechaLimiteInscripcion: parsearFechaCalendario(nuevas.fechaLimiteInscripcion),
+        plazoCierreDias: nuevas.plazoCierreDias,
+      },
+    })
+
+    if (
+      nuevas.fechaInicio !== actuales.fechaInicio ||
+      nuevas.fechaTermino !== actuales.fechaTermino
+    ) {
+      calendariosSinRecalcular = await recalcularCalendariosDeActividad(
+        tx,
+        idActividad,
+        actuales,
+        nuevas,
+        hoy,
+      )
+    }
+
+    await registrarEvento(tx, {
+      idActividad,
+      tipoActor: 'usuario',
+      idUsuarioActor,
+      tipoEvento: 'actividad_modificada',
+      tipoEntidad: 'actividad',
+      idEntidad: idActividad,
+      datos: { antes, despues, calendariosSinRecalcular },
+      categoria: 'estructura',
+    })
+  })
+
+  const actividad = await obtenerActividadPorId(idActividad, membresiaActor)
+  return { ...actividad, calendariosSinRecalcular }
 }
 
 // PUT /api/actividades/{id}/formacion/limites (nucleo §8.8, P-27): tamaño mínimo
