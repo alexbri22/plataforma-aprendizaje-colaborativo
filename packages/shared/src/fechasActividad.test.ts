@@ -180,6 +180,25 @@ describe('recalcularCalendario', () => {
     ).toBeNull()
   })
 
+  it('se queda como está si el calendario corto pudo ser de más de una periodicidad', () => {
+    // Una semana: un solo periodo, igual para semanal, quincenal o mensual.
+    const corto = { fechaInicio: '2026-12-08', fechaTermino: '2026-12-14' }
+    const unico = [{ orden: 1, inicio: '2026-12-08', fin: '2026-12-14', fijo: false }]
+    expect(recalcularCalendario(unico, corto, { ...corto, fechaTermino: '2027-02-28' })).toBeNull()
+    // Si todas dan lo mismo entre las fechas nuevas, no hay nada que adivinar.
+    expect(
+      recalcularCalendario(unico, corto, { fechaInicio: '2026-12-09', fechaTermino: '2026-12-15' }),
+    ).toEqual([{ orden: 1, inicio: '2026-12-09', fin: '2026-12-15' }])
+  })
+
+  it('se queda como está si las fechas nuevas pasarían del límite de periodos', () => {
+    const nuevos = recalcularCalendario(actuales, anteriores, {
+      fechaInicio: anteriores.fechaInicio,
+      fechaTermino: '2030-01-01',
+    })
+    expect(nuevos).toBeNull()
+  })
+
   it('conserva la numeración del calendario guardado', () => {
     const desdeCero = actuales.map((p) => ({ ...p, orden: p.orden - 1 }))
     const nuevos = recalcularCalendario(desdeCero, anteriores, {

@@ -1,5 +1,5 @@
 import { PERIODICIDADES, type Periodicidad } from './actividades.js'
-import { generarPeriodos } from './periodos.js'
+import { LIMITE_PERIODOS, generarPeriodos } from './periodos.js'
 
 /*
  * Las fechas de la actividad (inicio, término, límite de inscripción y días
@@ -153,27 +153,35 @@ export function periodicidadGenerada(
   fechaInicio: string,
   fechaTermino: string,
 ): Periodicidad | null {
-  if (periodos.length === 0) return null
-  const inicio = new Date(`${fechaInicio}T00:00:00.000Z`)
-  const termino = new Date(`${fechaTermino}T00:00:00.000Z`)
   // De la más amplia a la más corta: en una actividad breve, mensual y
   // quincenal pueden dar el mismo único periodo, y debe conservarse la más
   // amplia (mismo criterio que periodicidadDeAspecto en el cliente).
-  // El fin se compara solo si se conoce (los periodos de avances lo tienen;
-  // las aplicaciones de un instrumento, solo su fecha).
+  return periodicidadesQueGeneran(periodos, fechaInicio, fechaTermino)[0] ?? null
+}
+
+// Todas las periodicidades que generan exactamente ese calendario, de la más
+// amplia a la más corta. El fin se compara solo si se conoce (los periodos de
+// avances lo tienen; las aplicaciones de un instrumento, solo su fecha).
+function periodicidadesQueGeneran(
+  periodos: readonly { inicio: string; fin?: string }[],
+  fechaInicio: string,
+  fechaTermino: string,
+): Periodicidad[] {
+  if (periodos.length === 0) return []
+  const inicio = new Date(`${fechaInicio}T00:00:00.000Z`)
+  const termino = new Date(`${fechaTermino}T00:00:00.000Z`)
   const texto = (fecha: Date) => fecha.toISOString().slice(0, 10)
-  for (const periodicidad of [...PERIODICIDADES].reverse()) {
+  return [...PERIODICIDADES].reverse().filter((periodicidad) => {
     const generados = generarPeriodos(inicio, termino, periodicidad)
-    const iguales =
+    return (
       generados.length === periodos.length &&
       generados.every(
         (g, i) =>
           texto(g.fechaInicio) === periodos[i].inicio &&
           (periodos[i].fin === undefined || texto(g.fechaFin) === periodos[i].fin),
       )
-    if (iguales) return periodicidad
-  }
-  return null
+    )
+  })
 }
 
 export interface EntradaCalendario {
@@ -205,19 +213,32 @@ export function recalcularCalendario(
   nuevas: { fechaInicio: string; fechaTermino: string },
 ): PeriodoRecalculado[] | null {
   const ordenados = [...actuales].sort((a, b) => a.orden - b.orden)
-  const periodicidad = periodicidadGenerada(
+  const candidatas = periodicidadesQueGeneran(
     ordenados,
     anteriores.fechaInicio,
     anteriores.fechaTermino,
   )
-  if (!periodicidad) return null
+  if (candidatas.length === 0) return null
 
   const texto = (fecha: Date) => fecha.toISOString().slice(0, 10)
-  const generados = generarPeriodos(
-    new Date(`${nuevas.fechaInicio}T00:00:00.000Z`),
-    new Date(`${nuevas.fechaTermino}T00:00:00.000Z`),
-    periodicidad,
-  ).map((p) => ({ orden: p.orden, inicio: texto(p.fechaInicio), fin: texto(p.fechaFin) }))
+  const [generados, ...otras] = candidatas.map((periodicidad) =>
+    generarPeriodos(
+      new Date(`${nuevas.fechaInicio}T00:00:00.000Z`),
+      new Date(`${nuevas.fechaTermino}T00:00:00.000Z`),
+      periodicidad,
+    ).map((p) => ({ orden: p.orden, inicio: texto(p.fechaInicio), fin: texto(p.fechaFin) })),
+  )
+  // Un calendario corto puede venir de más de una periodicidad (un solo
+  // periodo semanal es también uno mensual). La API no guarda cuál se eligió:
+  // si entre las fechas nuevas darían calendarios distintos, no se adivina.
+  const ambiguo = otras.some(
+    (otra) =>
+      otra.length !== generados.length ||
+      otra.some((p, i) => p.inicio !== generados[i].inicio || p.fin !== generados[i].fin),
+  )
+  // generarPeriodos se detiene al pasar el límite: un resultado más largo está
+  // truncado, no completo.
+  if (ambiguo || generados.length > LIMITE_PERIODOS) return null
 
   // generarPeriodos numera desde 1; el calendario guardado puede empezar en
   // 0 o en 1, así que se compara por posición.

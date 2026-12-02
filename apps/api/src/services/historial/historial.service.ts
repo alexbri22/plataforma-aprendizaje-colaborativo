@@ -44,6 +44,7 @@ export async function registrarEvento(
 // propósito, así que un participante nunca las ve).
 const EVENTOS_ESTRUCTURA_DE_ACTIVIDAD: readonly string[] = [
   'actividad_creada',
+  'actividad_modificada',
   'fase_avanzada',
   'configuracion_modificada',
   'co_organizador_modificado',

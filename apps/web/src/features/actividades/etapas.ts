@@ -168,7 +168,11 @@ export function subetapaInicial(
   if (opciones.preferida && disponibles.some((s) => s.clave === opciones.preferida)) {
     return opciones.preferida
   }
-  if (etapa === 'cierre' && opciones.ritualAbierto) return 'reconocimientos'
+  // Con el ritual abierto, reconocer es lo que tiene algo por hacer, siempre
+  // que la pestaña exista (los reconocimientos pueden estar deshabilitados).
+  if (etapa === 'cierre' && disponibles.some((s) => s.clave === 'reconocimientos')) {
+    return 'reconocimientos'
+  }
   return disponibles[0]?.clave ?? 'descripcion'
 }
 

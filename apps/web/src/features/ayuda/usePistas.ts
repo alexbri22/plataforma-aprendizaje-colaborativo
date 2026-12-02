@@ -2,6 +2,7 @@ import type { IdPista } from '@plataforma/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSesion } from '../cuentas'
 import { marcarPistaVista, obtenerPistasVistas, reiniciarPistas } from './ayuda.api'
+import { reiniciarGuiaDeSesion } from './guiaDeSesion'
 
 const CLAVE_PISTAS = ['pistas'] as const
 
@@ -32,9 +33,14 @@ export function usePistas() {
     },
   })
 
+  // Volver a ver las ayudas incluye la guía de inicio, aunque se haya cerrado
+  // en esta sesión.
   const reiniciar = useMutation({
     mutationFn: reiniciarPistas,
-    onSuccess: () => queryClient.setQueryData<IdPista[]>(CLAVE_PISTAS, []),
+    onSuccess: () => {
+      queryClient.setQueryData<IdPista[]>(CLAVE_PISTAS, [])
+      reiniciarGuiaDeSesion()
+    },
   })
 
   const vistas = consulta.data

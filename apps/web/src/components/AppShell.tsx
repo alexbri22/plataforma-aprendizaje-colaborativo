@@ -1,13 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCerrarSesionMutation, useSesion } from '../features/cuentas'
-import {
-  BotonAyuda,
-  GuiaInicio,
-  reiniciarGuiaDeSesion,
-  useGuiaInicio,
-  type PistaDePantalla,
-} from '../features/ayuda'
+import { BotonAyuda, GuiaInicio, useGuiaInicio, type PistaDePantalla } from '../features/ayuda'
 import { INFO_CONSULTA, ORDEN_CONSULTAS } from '../features/actividades/consultas'
 import { guardarUltimaSubetapa } from '../features/actividades/ultimaSubetapa'
 import { PanelHistorial } from '../features/historial'
@@ -507,7 +501,6 @@ export function AppShell({
 
   async function manejarCerrarSesion() {
     await cerrarSesionMutacion.mutateAsync()
-    reiniciarGuiaDeSesion()
     navigate('/ingresar')
   }
 

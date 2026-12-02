@@ -110,6 +110,19 @@ describe('subetapaInicial', () => {
     expect(subetapaInicial(a, 'cierre', CERRADO)).toBe('confirmar')
   })
 
+  it('con los reconocimientos deshabilitados no abre una pestaña que no existe', () => {
+    const sinInsignias = actividad({
+      fase: 'cierre',
+      configuracion: { calificacion: 'habilitada' },
+    })
+    expect(subetapaInicial(sinInsignias, 'cierre', { ritualAbierto: true })).toBe('confirmar')
+    const participa = actividad({ rol: 'participante', fase: 'cierre', configuracion: {} })
+    expect(resolverSubetapa(participa, undefined, undefined, { ritualAbierto: true })).toEqual({
+      tipo: 'redirigir',
+      to: '/actividades/a1/cierre/publicacion',
+    })
+  })
+
   it('abre la última pestaña vista si sigue disponible', () => {
     expect(
       subetapaInicial(actividad(), 'supervision', {

@@ -109,7 +109,10 @@ export async function recalcularCalendariosDeActividad(
       anteriores,
       nuevas,
     )
-    if (!nuevos) {
+    // Al acortar, las aplicaciones que sobran se borran: si quien organiza ya
+    // les escribió el enlace, se perdería sin aviso.
+    const conEnlace = actuales.slice(nuevos?.length ?? 0).some((i) => i.enlace)
+    if (!nuevos || conEnlace) {
       sinRecalcular.push(aspecto.nombre)
       continue
     }
