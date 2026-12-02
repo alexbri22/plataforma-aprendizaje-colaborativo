@@ -167,9 +167,42 @@ describe('construirNavActividad: quien organiza', () => {
   })
 })
 
+describe('construirNavActividad: Formación para quien organiza', () => {
+  it('también la ve junto al nombre, sin aviso de cursos nuevos', () => {
+    const n = construirNavActividad({
+      actividad: actividad(),
+      contexto: { idActividad: 'a1', seccion: 'resumen' },
+      cursosNuevos: 3,
+    })
+    expect(n.formacion).toEqual({ to: '/actividades/a1/formacion', activo: false })
+  })
+})
+
 describe('construirNavActividad: quien participa', () => {
   const participante = (extra: Partial<Actividad> = {}) =>
     actividad({ rol: 'participante', idMiEquipo: 'e1', ...extra })
+
+  // INT-01 (Formación): los cursos que le asignaron. Junto al nombre de la
+  // actividad, no entre las pestañas: se ve desde que se une, en cualquier
+  // etapa.
+  it('tiene "Formación" fuera de las pestañas, desde Creación, y se marca al estar ahí', () => {
+    const n = nav(participante({ fase: 'inscripcion' }), {
+      idActividad: 'a1',
+      seccion: 'formacion',
+    })
+    expect(n.formacion).toEqual({ to: '/actividades/a1/formacion', activo: true })
+    expect(pestanas(n)).not.toContain('Formación')
+    expect(marcada(n)).toBeUndefined()
+  })
+
+  it('con cursos nuevos sin ver, "Formación" lleva un aviso que lo explica', () => {
+    const contexto = { idActividad: 'a1', seccion: 'resumen' } as const
+    const con = construirNavActividad({ actividad: participante(), contexto, cursosNuevos: 2 })
+    expect(con.formacion).toMatchObject({ activo: false, aviso: '2 cursos nuevos sin ver' })
+    const uno = construirNavActividad({ actividad: participante(), contexto, cursosNuevos: 1 })
+    expect(uno.formacion.aviso).toBe('1 curso nuevo sin ver')
+    expect(nav(participante(), contexto).formacion).not.toHaveProperty('aviso')
+  })
 
   it('en Desarrollo, Proyecto y Proceso son menús con las secciones de su equipo', () => {
     const n = nav(participante({ configuracion: { bitacora_individual: 'libre' } }), {

@@ -82,6 +82,8 @@ const PERMISO_REQUERIDO_POR_ACCION: Readonly<Record<AccionActividad, PermisoCoor
     capturar_puntaje: 'calificar_y_comentar',
     // Las fechas son parte de la definición de la actividad (general §7.3).
     ajustar_fechas: 'configurar_actividad',
+    // Asignar cursos a la actividad es configurarla (INT-01).
+    configurar_formacion: 'configurar_actividad',
   }
 
 // Acciones abiertas además a los participantes, sobre sí mismos (elegir
@@ -202,6 +204,15 @@ const FASES_POR_ACCION: Readonly<Record<AccionActividad, readonly EstadoActivida
   // Las fechas se mueven hasta el cierre (alargar los días para reconocer);
   // qué fecha puede moverse en cada fase lo decide validarCambioDeFechas.
   ajustar_fechas: ['configuracion', 'inscripcion', 'formacion_equipos', 'desarrollo', 'cierre'],
+  // Formación de la actividad (INT-01): en cualquier fase hasta que se
+  // archive. Nunca bloquea otra acción, así que no depende de la fase.
+  configurar_formacion: [
+    'configuracion',
+    'inscripcion',
+    'formacion_equipos',
+    'desarrollo',
+    'cierre',
+  ],
 }
 
 // Orden de evaluación de nucleo §2.2: de lo más general y barato a lo más

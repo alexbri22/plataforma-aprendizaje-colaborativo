@@ -1,0 +1,44 @@
+/* Aviso de Formación en "Datos de la actividad" (INT-01): una línea y a
+   dónde ir. Tono primario, sin ámbar (DESIGN.md). */
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+.texto {
+  margin: 0;
+  max-width: 65ch;
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+  text-wrap: pretty;
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.enlace:hover {
+  text-decoration: underline;
+}
+
+.enlace:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.flecha {
+  width: 14px;
+  height: 14px;
+}

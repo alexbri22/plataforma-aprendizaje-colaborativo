@@ -80,6 +80,11 @@ export const ACCIONES_ACTIVIDAD = [
   // reglas de validarCambioDeFechas: ninguna antes de hoy y sin tocar la de
   // una etapa que ya pasó.
   'ajustar_fechas',
+  // Formación de la actividad (INT-01, incremento 7 de Formación): asignar
+  // cursos publicados a toda la actividad o a un participante, como
+  // requeridos o sugeridos. Quien organiza y los co-organizadores con
+  // `configurar_actividad`; nunca bloquea otra acción de la actividad.
+  'configurar_formacion',
 ] as const
 
 export type AccionActividad = (typeof ACCIONES_ACTIVIDAD)[number]

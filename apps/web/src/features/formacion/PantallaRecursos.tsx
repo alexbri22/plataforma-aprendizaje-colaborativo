@@ -25,13 +25,14 @@ import {
   Select,
 } from '../../components/ui'
 import { etiquetaTipo, formatoDuracion } from './formato'
-import { IconoFlecha } from './iconos'
+import { IconoDocumento, IconoFlecha, IconoLibro } from './iconos'
 import { MarcoFormacion } from './MarcoFormacion'
 import { useDentroDeApp } from './marcoContexto'
 import { SeccionRutas } from './SeccionRutas'
 import { useCursosPublicos } from './useCursos'
 import { useRecursosPublicos } from './useRecursos'
 import { useValorDiferido } from './useValorDiferido'
+import { VolverAlInicio } from '../contenido-publico/VolverAlInicio'
 import styles from './PantallaRecursos.module.css'
 
 type FiltroArea = 'todas' | AreaHabilidad
@@ -203,6 +204,8 @@ function CentroFormacion() {
     <div
       className={[styles.centro, dentroDeApp ? styles.centroEnApp : null].filter(Boolean).join(' ')}
     >
+      {/* Sin sesión se llega desde el inicio: se ofrece volver a él. */}
+      {dentroDeApp ? null : <VolverAlInicio />}
       {/* Observaciones del 4 de noviembre: la página pública se presenta como
           "Aprender colaborando" y, debajo, Recursos (el catálogo) y Rutas
           recomendadas. Las del 12 de noviembre: con sesión no es igual que la
@@ -389,15 +392,24 @@ function CentroFormacion() {
                   aria-live="polite"
                 >
                   {cursos.data.cursos.map((curso) => (
-                    <Card key={curso.idCurso} className={styles.tarjeta}>
-                      <div className={styles.tarjetaMeta}>
-                        {curso.area ? (
-                          <Badge variant="neutral">{ETIQUETAS_AREA[curso.area]}</Badge>
-                        ) : (
-                          <span />
-                        )}
-                        <span>{curso.duracionMin} min</span>
+                    <Card
+                      key={curso.idCurso}
+                      className={[styles.tarjeta, styles.tarjetaCurso].join(' ')}
+                    >
+                      {/* Cursos y artículos se distinguen a simple vista
+                          (pedido del 30 de noviembre): ícono, tipo y fondo. */}
+                      <div className={styles.tipoContenido}>
+                        <span className={styles.iconoTipo}>
+                          <IconoLibro />
+                        </span>
+                        <span className={styles.nombreTipo}>Curso</span>
+                        <span className={styles.duracionTipo}>{curso.duracionMin} min</span>
                       </div>
+                      {curso.area ? (
+                        <div>
+                          <Badge variant="neutral">{ETIQUETAS_AREA[curso.area]}</Badge>
+                        </div>
+                      ) : null}
                       <div className={styles.tarjetaContenido}>
                         <h4>{curso.titulo}</h4>
                         <p>{curso.resumen}</p>
@@ -444,11 +456,24 @@ function CentroFormacion() {
                 .join(' ')}
             >
               {articulos.data.recursos.map((a) => (
-                <Card key={a.idRecurso} className={styles.tarjeta}>
-                  <div className={styles.tarjetaMeta}>
-                    {a.area ? <Badge variant="neutral">{ETIQUETAS_AREA[a.area]}</Badge> : <span />}
-                    <span>{formatoDuracion(a.duracionMin, a.tipoRecurso)}</span>
+                <Card
+                  key={a.idRecurso}
+                  className={[styles.tarjeta, styles.tarjetaArticulo].join(' ')}
+                >
+                  <div className={styles.tipoContenido}>
+                    <span className={styles.iconoTipo}>
+                      <IconoDocumento />
+                    </span>
+                    <span className={styles.nombreTipo}>Artículo</span>
+                    <span className={styles.duracionTipo}>
+                      {formatoDuracion(a.duracionMin, a.tipoRecurso)}
+                    </span>
                   </div>
+                  {a.area ? (
+                    <div>
+                      <Badge variant="neutral">{ETIQUETAS_AREA[a.area]}</Badge>
+                    </div>
+                  ) : null}
                   <div className={styles.tarjetaContenido}>
                     <h4>{a.titulo}</h4>
                     <p>{a.resumen}</p>

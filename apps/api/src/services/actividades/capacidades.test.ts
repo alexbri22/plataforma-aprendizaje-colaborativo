@@ -379,11 +379,16 @@ const ACCIONES_DE_EVALUACION: AccionActividad[] = [
   'capturar_puntaje',
 ]
 
+// Formación de la actividad (INT-01, incremento 7 de Formación): tiene su
+// propio describe más abajo.
+const ACCIONES_DE_FORMACION: AccionActividad[] = ['configurar_formacion']
+
 const ACCIONES_DE_EQUIPOS = ACCIONES_ACTIVIDAD.filter(
   (accion) =>
     !ACCIONES_DE_ACTIVIDADES.includes(accion) &&
     !ACCIONES_DE_SEGUIMIENTO.includes(accion) &&
-    !ACCIONES_DE_EVALUACION.includes(accion),
+    !ACCIONES_DE_EVALUACION.includes(accion) &&
+    !ACCIONES_DE_FORMACION.includes(accion),
 )
 
 describe('autorizar: acciones de Equipos, celda por celda', () => {
@@ -564,6 +569,7 @@ describe('capacidadesDe', () => {
         'agregar_coorganizador',
         'configurar_calificacion',
         'ajustar_fechas',
+        'configurar_formacion',
       ]),
     )
   })
@@ -604,6 +610,43 @@ describe('capacidadesDe', () => {
       expect(
         capacidadesDe(contexto, { estado: 'archivada', formacionEquipos: 'autogestionado' }),
       ).toEqual([])
+    }
+  })
+})
+
+describe('configurar_formacion (INT-01)', () => {
+  const ABIERTAS = TODAS_LAS_FASES.filter((f) => f !== 'archivada')
+
+  it('el organizador la tiene en toda fase salvo archivada', () => {
+    for (const estado of ABIERTAS) {
+      expect(autorizar(actor('organizador'), 'configurar_formacion', { estado })).toEqual({
+        concedido: true,
+      })
+    }
+    expect(
+      autorizar(actor('organizador'), 'configurar_formacion', { estado: 'archivada' }),
+    ).toEqual({ concedido: false, motivo: 'fase' })
+  })
+
+  it('el co-organizador solo con configurar_actividad', () => {
+    expect(
+      autorizar(actor('co_organizador', ['configurar_actividad']), 'configurar_formacion', {
+        estado: 'desarrollo',
+      }),
+    ).toEqual({ concedido: true })
+    expect(
+      autorizar(actor('co_organizador', ['calificar_y_comentar']), 'configurar_formacion', {
+        estado: 'desarrollo',
+      }),
+    ).toEqual({ concedido: false, motivo: 'rol' })
+  })
+
+  it('un participante nunca la tiene', () => {
+    for (const estado of ABIERTAS) {
+      expect(autorizar(actor('participante'), 'configurar_formacion', { estado })).toEqual({
+        concedido: false,
+        motivo: 'rol',
+      })
     }
   })
 })

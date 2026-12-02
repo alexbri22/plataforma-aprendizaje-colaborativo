@@ -50,6 +50,8 @@ export type SeccionActividad =
   | 'bitacora'
   | 'bitacoras'
   | 'bitacora-integrante'
+  // Formación de la actividad (INT-01, incremento 7 de Formación).
+  | 'formacion'
 
 /** Dónde está la persona: dentro de una actividad, o dentro de un equipo
  * (que cuelga de una actividad). */
@@ -97,6 +99,21 @@ export interface NavActividad {
   /** La pestaña de la etapa en curso que se está viendo, para recordarla. */
   marcada?: { etapa: EtapaActividad; subetapa: Subetapa }
   equipo?: NavEquipo
+  /** Formación de la actividad (INT-01): los cursos asignados. */
+  formacion: EnlaceFormacion
+}
+
+/** Formación no es de ninguna etapa: se asignan y se toman cursos desde que
+ * alguien se une hasta el cierre, y ninguno bloquea nada. Por eso va junto al
+ * nombre de la actividad y no entre las pestañas, que cambian con la etapa;
+ * dentro de una quedaría oculta justo cuando sirve (quien acaba de unirse no
+ * se enteraría de un curso requerido). */
+export interface EnlaceFormacion {
+  to: string
+  activo: boolean
+  /** Un pendiente: el punto lo acompaña y este texto lo explica a quien usa
+   * lector de pantalla ("2 cursos nuevos sin ver"). Solo quien participa. */
+  aviso?: string
 }
 
 interface Datos {
@@ -107,6 +124,10 @@ interface Datos {
   miEquipo?: Equipo
   ritual?: { abierto: boolean; aplicados: boolean }
   contexto: ContextoNav
+  /** Cursos que le asignaron a quien participa y que todavía no ve
+   * (Formación, INT-01): una notificación que se apaga al entrar a verlos.
+   * Sin el dato, no hay aviso. */
+  cursosNuevos?: number
 }
 
 // Qué pestaña corresponde a cada pantalla. Las del espacio de un equipo se
@@ -205,6 +226,7 @@ export function construirNavActividad({
   miEquipo,
   ritual,
   contexto,
+  cursosNuevos = 0,
 }: Datos): NavActividad {
   const { seccion } = contexto
   const id = actividad.id
@@ -326,5 +348,14 @@ export function construirNavActividad({
     marcada:
       marcada && marcada[0] === actual ? { etapa: marcada[0], subetapa: marcada[1] } : undefined,
     equipo: navEquipo,
+    formacion: {
+      to: `/actividades/${id}/formacion`,
+      activo: seccion === 'formacion',
+      ...(!organiza && cursosNuevos > 0
+        ? {
+            aviso: `${cursosNuevos} ${cursosNuevos === 1 ? 'curso nuevo' : 'cursos nuevos'} sin ver`,
+          }
+        : {}),
+    },
   }
 }

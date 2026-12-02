@@ -1464,6 +1464,60 @@ export async function obtenerLimitesEquipo(
   return { minimo: actividad.tamanoMinimoEquipo, maximo: actividad.tamanoMaximoEquipo }
 }
 
+/** Formación (INT-01, módulo Formación): las membresías activas de una
+ * persona con el nombre y la fase de cada actividad. "Mi formación" las usa
+ * para juntar los cursos que le asignaron en sus actividades. */
+export async function listarMembresiasParaFormacion(idUsuario: string): Promise<
+  {
+    idMembresia: string
+    rol: RolMembresia
+    idActividad: string
+    nombre: string
+    estado: EstadoActividad
+  }[]
+> {
+  const filas = await prisma.membresia.findMany({
+    where: { idUsuario, estado: 'activa' },
+    select: {
+      idMembresia: true,
+      rol: true,
+      actividad: { select: { idActividad: true, nombre: true, estado: true } },
+    },
+    orderBy: { fechaUnion: 'desc' },
+  })
+  return filas.map((f) => ({
+    idMembresia: f.idMembresia,
+    rol: f.rol,
+    idActividad: f.actividad.idActividad,
+    nombre: f.actividad.nombre,
+    estado: f.actividad.estado,
+  }))
+}
+
+/** Formación de una actividad (INT-01, módulo Formación). Toma la fila de la
+ * actividad con FOR UPDATE y relee su fase y la membresía activa de quien
+ * actúa: autorizar con lo leído antes del candado podría dejar pasar una
+ * escritura después de que la actividad se archivó o de que a esa persona le
+ * quitaron el permiso. Responde 404, como cargarContextoActividad, si la
+ * membresía ya no está activa. */
+export async function bloquearActividadParaFormacion(
+  tx: Prisma.TransactionClient,
+  idActividad: string,
+  idMembresia: string,
+): Promise<{ estado: EstadoActividad; membresia: MembresiaConPermisos & { idMembresia: string } }> {
+  await tx.$queryRaw`SELECT 1 FROM actividades WHERE id_actividad = ${idActividad} FOR UPDATE`
+  const actividad = await tx.actividad.findUniqueOrThrow({
+    where: { idActividad },
+    select: { estado: true },
+  })
+  const membresia = await tx.membresia.findFirst({
+    where: { idMembresia, idActividad, estado: 'activa' },
+    include: { permisos: true },
+  })
+  if (!membresia) throw new ErrorActividadNoEncontrada()
+  return { estado: actividad.estado, membresia }
+}
+
 /** Lee la actividad y toma su fila con FOR UPDATE. Toda escritura de Equipos
  * empieza aquí: serializa las escrituras de una misma actividad, de modo que
  * "nadie queda sin equipo" y la transición automática se evalúan sobre un

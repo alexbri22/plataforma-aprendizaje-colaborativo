@@ -38,6 +38,7 @@ describe('PantallaCaracteristicas', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Características de Co3' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Volver al inicio' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('region', { name: 'Organizo' })).toHaveTextContent(
       /organizar y dar seguimiento/,
     )

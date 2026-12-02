@@ -6,7 +6,8 @@ import {
   MAX_PROPUESTAS_ABIERTAS,
   MAX_PROPUESTAS_EN_REVISION,
 } from '@plataforma/shared'
-import { AvisoError, Badge, Button, Card, IconoCargando } from '../../components/ui'
+import { AvisoError, Badge, Button, Card, IconoCargando, Paginacion } from '../../components/ui'
+import { usePaginaLocal } from './usePaginaLocal'
 import { varianteEstatus } from './editor/varianteEstatus'
 import type { PropuestaResumen } from './formacion.api'
 import { formatoFecha } from './formato'
@@ -73,15 +74,33 @@ export function MisPropuestas() {
       ) : consulta.data.propuestas.length === 0 ? (
         <p className={styles.vacio}>Todavía no propones nada.</p>
       ) : (
-        <ul className={styles.lista}>
-          {consulta.data.propuestas.map((p) => (
-            <li key={`${p.tipo}-${p.id}`}>
-              <TarjetaPropuesta propuesta={p} />
-            </li>
-          ))}
-        </ul>
+        <ListaPropuestas propuestas={consulta.data.propuestas} />
       )}
     </div>
+  )
+}
+
+const POR_PAGINA_PROPUESTAS = 10
+
+function ListaPropuestas({ propuestas }: { propuestas: PropuestaResumen[] }) {
+  const pagina = usePaginaLocal(propuestas, POR_PAGINA_PROPUESTAS)
+  return (
+    <>
+      <ul className={styles.lista}>
+        {pagina.visibles.map((p) => (
+          <li key={`${p.tipo}-${p.id}`}>
+            <TarjetaPropuesta propuesta={p} />
+          </li>
+        ))}
+      </ul>
+      <Paginacion
+        etiqueta="Páginas de mis propuestas"
+        total={pagina.total}
+        tamano={pagina.tamano}
+        pagina={pagina.pagina}
+        onCambiar={pagina.setPagina}
+      />
+    </>
   )
 }
 

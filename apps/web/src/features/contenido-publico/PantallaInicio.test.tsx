@@ -55,14 +55,16 @@ describe('PantallaInicio', () => {
     ).toBeInTheDocument()
   })
 
-  it('cada "Ver más" lleva a su página', () => {
+  it('Características lleva a su página con "Ver más"; Aprender colaborando, con un botón propio', () => {
     renderPantallaInicio()
 
     expect(screen.getByRole('link', { name: 'Ver más: Características de Co3' })).toHaveAttribute(
       'href',
       '/caracteristicas',
     )
-    expect(screen.getByRole('link', { name: 'Ver más: Aprender colaborando' })).toHaveAttribute(
+    // Lleva a otra sección: botón con su propio texto, no otro "Ver más".
+    expect(screen.queryByRole('link', { name: 'Ver más: Aprender colaborando' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Ir a Aprender colaborando' })).toHaveAttribute(
       'href',
       '/recursos',
     )

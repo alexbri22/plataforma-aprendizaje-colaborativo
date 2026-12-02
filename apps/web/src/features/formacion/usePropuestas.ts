@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 import type { TipoContenido } from '@plataforma/shared'
 import { useSesion } from '../cuentas'
 import {
@@ -236,8 +242,12 @@ export function useMarcarAvisoVisto() {
 
 // ---- Revisión (administrador) ----
 
-export function useColaRevision() {
-  return useQuery({ queryKey: [...RAIZ_REVISIONES, 'cola'], queryFn: listarColaRevision })
+export function useColaRevision(pagina: number) {
+  return useQuery({
+    queryKey: [...RAIZ_REVISIONES, 'cola', { pagina }],
+    queryFn: () => listarColaRevision(pagina),
+    placeholderData: keepPreviousData,
+  })
 }
 
 export function useRevision(tipo: TipoContenido, id: string) {

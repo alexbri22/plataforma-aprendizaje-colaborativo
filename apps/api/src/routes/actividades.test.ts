@@ -253,6 +253,8 @@ describe('GET /api/actividades/:id', () => {
         'agregar_coorganizador',
         'configurar_calificacion',
         'ajustar_fechas',
+        // Formación de la actividad (INT-01, incremento 7 de Formación).
+        'configurar_formacion',
       ]),
     )
     expect(respuesta.body.actividad.configuracion.formacion_equipos).toBe('autogestionado')

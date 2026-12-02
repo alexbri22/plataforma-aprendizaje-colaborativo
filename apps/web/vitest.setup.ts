@@ -15,3 +15,14 @@ vi.mock('./src/features/ayuda/ayuda.api', async (importOriginal) => ({
   marcarPistaVista: vi.fn().mockResolvedValue(undefined),
   reiniciarPistas: vi.fn().mockResolvedValue(undefined),
 }))
+
+// jsdom no implementa el desplazamiento. Los popups llevan la vista al primer
+// error con scrollIntoView (components/ui/llevarAlPrimerError.ts); aquí no
+// hace nada. Una prueba que quiera revisarlo lo reemplaza con vi.fn().
+// globalThis: este archivo se revisa con la configuración de Node, sin los
+// tipos del DOM.
+const prototipo = (globalThis as { Element?: { prototype: { scrollIntoView?: unknown } } }).Element
+  ?.prototype
+if (prototipo && typeof prototipo.scrollIntoView !== 'function') {
+  prototipo.scrollIntoView = () => undefined
+}

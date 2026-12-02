@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   CRITERIOS_PUBLICACION,
@@ -20,6 +20,7 @@ import {
   Checkbox,
   IconoCargando,
   Textarea,
+  useLlevarAlPrimerError,
 } from '../../components/ui'
 import {
   ErrorFormacion,
@@ -176,6 +177,11 @@ function Decision({
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [desactualizada, setDesactualizada] = useState(false)
+  // Cada intento fallido cuenta uno: la vista va al primer error (los
+  // criterios sin marcar o el motivo vacío pueden quedar fuera de la vista).
+  const [fallos, setFallos] = useState(0)
+  const formulario = useRef<HTMLFormElement>(null)
+  useLlevarAlPrimerError(formulario, fallos)
 
   if (opciones.length === 0) {
     return (
@@ -205,6 +211,7 @@ function Decision({
     evento.preventDefault()
     if (!decision) {
       setErrores({ decision: 'Elige una decisión.' })
+      setFallos((n) => n + 1)
       return
     }
     setMensaje(null)
@@ -224,6 +231,7 @@ function Decision({
     } catch (error) {
       if (error instanceof ErrorFormacion && error.codigo === 'revision_desactualizada') {
         setDesactualizada(true)
+        setFallos((n) => n + 1)
         return
       }
       if (error instanceof ErrorFormacion) {
@@ -232,12 +240,18 @@ function Decision({
       } else {
         setMensaje('Ocurrió un error inesperado.')
       }
+      setFallos((n) => n + 1)
     }
   }
 
   return (
     <Card className={styles.seccion}>
-      <form onSubmit={(e) => void alEnviar(e)} noValidate className={styles.formulario}>
+      <form
+        ref={formulario}
+        onSubmit={(e) => void alEnviar(e)}
+        noValidate
+        className={styles.formulario}
+      >
         <h2 className={styles.tituloSeccion}>Decisión</h2>
         {desactualizada ? (
           <div role="alert" className={styles.alerta}>
@@ -272,7 +286,11 @@ function Decision({
               </span>
             </label>
           ))}
-          {errores.decision ? <p className={styles.error}>{errores.decision}</p> : null}
+          {errores.decision ? (
+            <p className={styles.error} role="alert">
+              {errores.decision}
+            </p>
+          ) : null}
         </fieldset>
 
         {decision === 'aprobar' ? (
@@ -287,7 +305,11 @@ function Decision({
                 onChange={() => alternar(c.id)}
               />
             ))}
-            {errores.criterios ? <p className={styles.error}>{errores.criterios}</p> : null}
+            {errores.criterios ? (
+              <p className={styles.error} role="alert">
+                {errores.criterios}
+              </p>
+            ) : null}
           </fieldset>
         ) : null}
 

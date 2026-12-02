@@ -33,6 +33,22 @@ vi.mock('../cuentas/api', async () => {
 
 // Se mockea el módulo en vez de golpear fetch, mismo patrón que
 // PantallaCrearActividad.test.tsx y PantallaMisActividades.test.tsx.
+// El aviso de Formación (INT-01) pide la formación de la actividad: sin
+// cursos asignados no se muestra y estas pruebas no lo revisan.
+vi.mock('../formacion/formacion.api', async () => {
+  const real = await vi.importActual<typeof import('../formacion/formacion.api')>(
+    '../formacion/formacion.api',
+  )
+  return {
+    ...real,
+    obtenerFormacionDeActividad: vi.fn().mockResolvedValue({
+      vista: 'participa',
+      puedeConfigurar: false,
+      asignaciones: [],
+    }),
+  }
+})
+
 vi.mock('./actividades.api', async () => {
   const real = await vi.importActual<typeof import('./actividades.api')>('./actividades.api')
   return {

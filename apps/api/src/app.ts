@@ -23,6 +23,7 @@ import { ponderacionRouter } from './routes/ponderacion.js'
 import { respuestasRouter } from './routes/respuestas.js'
 import { calificacionesRouter } from './routes/calificaciones.js'
 import { adminRevisionesRouter, propuestasRouter } from './routes/propuestas.js'
+import { formacionActividadRouter } from './routes/formacionActividad.js'
 import { progresoRouter } from './routes/progreso.js'
 import { adminRutasRouter, rutasRouter } from './routes/rutas.js'
 import { tareasRouter } from './routes/tareas.js'
@@ -106,6 +107,7 @@ export function createApp(): Express {
   app.use('/api', rutasRouter)
   app.use('/api', constanciasRouter)
   app.use('/api', propuestasRouter)
+  app.use('/api', formacionActividadRouter)
 
   app.use(manejadorErrores)
 

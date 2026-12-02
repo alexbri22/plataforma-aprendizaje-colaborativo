@@ -2,6 +2,7 @@ import { Encabezado } from '../../components/Encabezado'
 import { Button } from '../../components/ui'
 import { useSesion } from '../cuentas'
 import styles from './PantallaCaracteristicas.module.css'
+import { VolverAlInicio } from './VolverAlInicio'
 
 // "Características de Co3 → Ver más" del inicio (observaciones del 4 de
 // noviembre). Es pública, como el inicio: explica las dos formas de usar Co3.
@@ -36,6 +37,9 @@ export function PantallaCaracteristicas() {
 
       <main id="contenido" className={styles.main}>
         <div className={styles.contenido}>
+          <div className={styles.volver}>
+            <VolverAlInicio />
+          </div>
           <section className={styles.introduccion} aria-labelledby="titulo-caracteristicas">
             <h1 id="titulo-caracteristicas">Características de Co3</h1>
             <p>

@@ -292,3 +292,38 @@ describe('resolución por el administrador', () => {
       .expect(403)
   })
 })
+
+describe('GET /api/admin/solicitudes-nombre: páginas', () => {
+  it('devuelve una página con el total de pendientes, de la más antigua a la más reciente', async () => {
+    const pendientes = await prisma.solicitudCambioNombre.count({ where: { estado: 'pendiente' } })
+    const nueva = await registrar('Hedy')
+    await prisma.solicitudCambioNombre.create({
+      data: {
+        idUsuario: nueva.idUsuario,
+        ...NOMBRE_NUEVO,
+        creadaEn: new Date(Date.UTC(2000, 0, 1)),
+      },
+    })
+
+    const r = await request(app)
+      .get('/api/admin/solicitudes-nombre?porPagina=1')
+      .set('Cookie', admin.cookie)
+
+    expect(r.status).toBe(200)
+    expect(r.body.solicitudes).toHaveLength(1)
+    expect(r.body.solicitudes[0].usuario.idUsuario).toBe(nueva.idUsuario)
+    expect(r.body.paginacion).toEqual({
+      pagina: 1,
+      porPagina: 1,
+      total: pendientes + 1,
+      totalPaginas: pendientes + 1,
+    })
+  })
+
+  it('responde 400 con una página inválida', async () => {
+    await request(app)
+      .get('/api/admin/solicitudes-nombre?pagina=0')
+      .set('Cookie', admin.cookie)
+      .expect(400)
+  })
+})

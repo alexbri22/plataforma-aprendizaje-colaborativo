@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ETIQUETAS_TIPO_LECCION, LARGO_MAXIMO_REFLEXION } from '@plataforma/shared'
 import { AvisoError, Button, IconoCargando, Textarea } from '../../components/ui'
 import { useSesion } from '../cuentas'
+import { AutoevaluacionLeccion } from './AutoevaluacionLeccion'
 import { BarraProgreso } from './BarraProgreso'
 import { CuerpoRecurso } from './CuerpoRecurso'
 import { etiquetaLeccion, formatoFecha, textoProgreso } from './formato'
@@ -17,6 +18,7 @@ import {
 import { MarcoFormacion } from './MarcoFormacion'
 import { useDentroDeApp } from './marcoContexto'
 import { Markdown } from './Markdown'
+import { useOrigenActividad } from './origenActividad'
 import { useCursoPublico, useLeccionPublica } from './useCursos'
 import { useGuardarReflexion, useMarcarLeccion, useMiProgreso } from './useProgreso'
 import styles from './PantallaLeccion.module.css'
@@ -53,6 +55,7 @@ function Indice({
   idActual: string
   completadas: ReadonlySet<string>
 }) {
+  const { sufijo } = useOrigenActividad()
   return (
     <nav aria-label="Lecciones del curso">
       <ol className={styles.indice}>
@@ -80,7 +83,7 @@ function Indice({
             <li key={l.idLeccion}>
               {l.disponible ? (
                 <Link
-                  to={`/cursos/${curso.idCurso}/lecciones/${l.idLeccion}`}
+                  to={`/cursos/${curso.idCurso}/lecciones/${l.idLeccion}${sufijo}`}
                   className={l.idLeccion === idActual ? styles.indiceActual : styles.indiceEnlace}
                   aria-current={l.idLeccion === idActual ? 'step' : undefined}
                 >
@@ -210,6 +213,7 @@ function AvisoCursoTerminado({
   titulo: string
   constancias: ConstanciaResumen[]
 }) {
+  const { idActividad, sufijo } = useOrigenActividad()
   const delCurso = constancias.find((k) => k.tipo === 'curso')
   const rutas = constancias.filter((k) => k.tipo === 'ruta')
   return (
@@ -224,7 +228,11 @@ function AvisoCursoTerminado({
       ))}
       <p className={styles.cursoTerminadoAcciones}>
         {delCurso ? <Link to={`/constancias/${delCurso.folio}`}>Ver tu constancia</Link> : null}
-        <Link to={`/cursos/${idCurso}`}>Volver al curso</Link>
+        {/* Abierto desde una actividad: el regreso natural es a ella. */}
+        {idActividad ? (
+          <Link to={`/actividades/${idActividad}/formacion`}>Volver a la actividad</Link>
+        ) : null}
+        <Link to={`/cursos/${idCurso}${sufijo}`}>Volver al curso</Link>
       </p>
     </div>
   )
@@ -284,6 +292,7 @@ function ControlCompletar({
 
 function VisorLeccion() {
   const { id = '', idLeccion = '' } = useParams()
+  const { sufijo } = useOrigenActividad()
   const Titulo = useDentroDeApp() ? 'h2' : 'h1'
   const curso = useCursoPublico(id)
   const leccion = useLeccionPublica(id, idLeccion)
@@ -338,14 +347,14 @@ function VisorLeccion() {
 
   const c = curso.data
   const l = leccion.data
-  const rutaDe = (idL: string) => `/cursos/${c.idCurso}/lecciones/${idL}`
+  const rutaDe = (idL: string) => `/cursos/${c.idCurso}/lecciones/${idL}${sufijo}`
   const posicion = c.lecciones.findIndex((x) => x.idLeccion === l.idLeccion) + 1
   const conProgreso = usuario !== null ? progreso : undefined
   const completadas = new Set(conProgreso?.leccionesCompletadas ?? [])
 
   return (
     <div className={styles.pagina}>
-      <Link to={`/cursos/${c.idCurso}`} className={styles.volver}>
+      <Link to={`/cursos/${c.idCurso}${sufijo}`} className={styles.volver}>
         ← {c.titulo}
       </Link>
 
@@ -391,7 +400,23 @@ function VisorLeccion() {
             <CuerpoLeccion leccion={l} idCurso={c.idCurso} progreso={conProgreso} />
           </div>
 
-          {conProgreso && l.disponible ? (
+          {/* Una autoevaluación no se marca a mano: se completa al aprobarla
+              (incremento 7). Sin sesión se ven las preguntas, sin responder. */}
+          {l.tipo === 'autoevaluacion' && l.cuestionario ? (
+            <AutoevaluacionLeccion
+              // Con el cuestionario en la key: si cambian sus preguntas, el
+              // formulario se monta de nuevo con las respuestas en blanco.
+              key={`${l.idLeccion}:${JSON.stringify(l.cuestionario)}`}
+              idCurso={c.idCurso}
+              idLeccion={l.idLeccion}
+              cuestionario={l.cuestionario}
+              previo={conProgreso?.autoevaluaciones.find((a) => a.idLeccion === l.idLeccion)}
+              // Con la sesión basta para responder: el intento crea la
+              // inscripción. El progreso previo es opcional.
+              conSesion={usuario !== null}
+              alTerminarCurso={(constancias) => setTermino({ idLeccion: l.idLeccion, constancias })}
+            />
+          ) : conProgreso && l.disponible ? (
             <ControlCompletar
               key={l.idLeccion}
               idCurso={c.idCurso}
@@ -424,7 +449,7 @@ function VisorLeccion() {
                 <span>{l.siguiente.titulo}</span>
               </Link>
             ) : (
-              <Link to={`/cursos/${c.idCurso}`} className={styles.siguiente}>
+              <Link to={`/cursos/${c.idCurso}${sufijo}`} className={styles.siguiente}>
                 <span className={styles.navegacionEtiqueta}>Terminaste las lecciones</span>
                 <span>Volver al curso</span>
               </Link>

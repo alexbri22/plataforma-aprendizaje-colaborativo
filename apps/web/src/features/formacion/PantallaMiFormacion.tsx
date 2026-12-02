@@ -4,6 +4,7 @@ import { AppShell } from '../../components/AppShell'
 import { AvisoError, Badge, Button, Card, IconoCargando, Paginacion } from '../../components/ui'
 import { BarraProgreso } from './BarraProgreso'
 import { MisPropuestas } from './MisPropuestas'
+import { usePaginaLocal } from './usePaginaLocal'
 import { useAvisosPropuestas } from './usePropuestas'
 import type { MiCurso } from './formacion.api'
 import { etiquetaTipo, formatoDuracion, formatoFecha, textoProgreso } from './formato'
@@ -12,6 +13,7 @@ import {
   useCambiarGuardado,
   useMiFormacion,
   useMisConstancias,
+  useMisCursosDeActividades,
   useRecursosGuardados,
 } from './useProgreso'
 import styles from './PantallaMiFormacion.module.css'
@@ -51,6 +53,10 @@ export function PantallaMiFormacion() {
           algún momento.
         </p>
 
+        {/* Lo que me pidieron en mis actividades (INT-01): solo si queda algo
+            por terminar. Va primero porque alguien lo espera. */}
+        <DeMisActividades />
+
         <section id="seccion-cursos" className={styles.seccion} aria-labelledby="titulo-cursos">
           <h2 id="titulo-cursos" className={styles.tituloSeccion}>
             Cursos
@@ -83,6 +89,88 @@ export function PantallaMiFormacion() {
         </section>
       </div>
     </AppShell>
+  )
+}
+
+const POR_PAGINA_DE_ACTIVIDADES = 6
+
+const ESTADO_EN_CURSO: Record<'sin_empezar' | 'en_curso', string> = {
+  sin_empezar: 'Sin empezar',
+  en_curso: 'En curso',
+}
+
+/** Los cursos que me asignaron en mis actividades y que no he terminado. Los
+ * terminados ya están en "Cursos"; los que se retiraron del catálogo no se
+ * pueden tomar. Si falla, la sección no aparece: el resto de la página sigue. */
+function DeMisActividades() {
+  const consulta = useMisCursosDeActividades()
+  const pendientes = (consulta.data ?? []).filter(
+    (c) => c.miEstado !== 'terminado' && c.curso.disponible,
+  )
+  const pagina = usePaginaLocal(pendientes, POR_PAGINA_DE_ACTIVIDADES)
+  if (pendientes.length === 0) return null
+
+  return (
+    <section
+      id="seccion-actividades"
+      className={styles.seccion}
+      aria-labelledby="titulo-actividades"
+    >
+      <h2 id="titulo-actividades" className={styles.tituloSeccion}>
+        Te los pidieron en tus actividades
+      </h2>
+      <ul className={styles.grid}>
+        {pagina.visibles.map((c) => {
+          const enActividad = `?actividad=${c.actividad.idActividad}`
+          return (
+            <li key={c.idAsignacion}>
+              <Card className={styles.tarjeta}>
+                <div className={styles.tarjetaMeta}>
+                  <Badge variant={c.requerido ? 'primary' : 'neutral'}>
+                    {c.requerido ? 'Requerido' : 'Sugerido'}
+                  </Badge>
+                  <Badge variant="neutral">
+                    {ESTADO_EN_CURSO[c.miEstado as 'sin_empezar' | 'en_curso']}
+                  </Badge>
+                </div>
+                <h3 className={styles.tarjetaTitulo}>
+                  <Link to={`/cursos/${c.curso.idCurso}${enActividad}`}>{c.curso.titulo}</Link>
+                </h3>
+                <p className={styles.meta}>
+                  En{' '}
+                  <Link
+                    to={`/actividades/${c.actividad.idActividad}/formacion`}
+                    className={styles.enlaceActividad}
+                  >
+                    {c.actividad.nombre}
+                  </Link>{' '}
+                  · {c.curso.numLecciones} {c.curso.numLecciones === 1 ? 'lección' : 'lecciones'} ·{' '}
+                  {c.curso.duracionMin} min
+                </p>
+                <div className={styles.pie}>
+                  <span />
+                  <Link
+                    to={`/cursos/${c.curso.idCurso}${enActividad}`}
+                    className={styles.enlaceAccion}
+                  >
+                    {c.miEstado === 'en_curso' ? 'Continuar' : 'Empezar'}{' '}
+                    <IconoFlecha className={styles.flecha} />
+                    <span className={styles.srOnly}>: {c.curso.titulo}</span>
+                  </Link>
+                </div>
+              </Card>
+            </li>
+          )
+        })}
+      </ul>
+      <Paginacion
+        etiqueta="Páginas de los cursos de tus actividades"
+        total={pagina.total}
+        tamano={pagina.tamano}
+        pagina={pagina.pagina}
+        onCambiar={pagina.setPagina}
+      />
+    </section>
   )
 }
 
@@ -133,19 +221,32 @@ function MisCursos() {
     )
   }
 
+  return <ListaMisCursos cursos={[...enCurso, ...completados]} folioDe={folioDe} />
+}
+
+const POR_PAGINA_MIS_CURSOS = 9
+
+// Primero los que van en curso y luego los terminados, por páginas: con
+// muchos cursos la pantalla no se vuelve una lista interminable.
+function ListaMisCursos({ cursos, folioDe }: { cursos: MiCurso[]; folioDe: Map<string, string> }) {
+  const pagina = usePaginaLocal(cursos, POR_PAGINA_MIS_CURSOS)
   return (
-    <ul className={styles.grid}>
-      {enCurso.map((c) => (
-        <li key={c.idCurso}>
-          <TarjetaMiCurso curso={c} />
-        </li>
-      ))}
-      {completados.map((c) => (
-        <li key={c.idCurso}>
-          <TarjetaMiCurso curso={c} folioConstancia={folioDe.get(c.idCurso)} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className={styles.grid}>
+        {pagina.visibles.map((c) => (
+          <li key={c.idCurso}>
+            <TarjetaMiCurso curso={c} folioConstancia={folioDe.get(c.idCurso)} />
+          </li>
+        ))}
+      </ul>
+      <Paginacion
+        etiqueta="Páginas de mis cursos"
+        total={pagina.total}
+        tamano={pagina.tamano}
+        pagina={pagina.pagina}
+        onCambiar={pagina.setPagina}
+      />
+    </>
   )
 }
 

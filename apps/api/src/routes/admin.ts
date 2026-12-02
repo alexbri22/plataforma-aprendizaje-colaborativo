@@ -1,23 +1,44 @@
 import { Router } from 'express'
 import { exigirAdministrador } from '../middleware/sesion.js'
-import { listarUsuarios, restablecerContrasena } from '../services/cuentas/admin.service.js'
+import type { UsuarioPublico } from '../services/cuentas/cuentas.service.js'
+import {
+  cambiarEstadoCuenta,
+  listarUsuarios,
+  restablecerContrasena,
+} from '../services/cuentas/admin.service.js'
 import {
   aprobarSolicitud,
   listarSolicitudesPendientes,
   rechazarSolicitud,
 } from '../services/cuentas/solicitudesNombre.service.js'
-import { validarNuevaContrasena, validarRechazoSolicitud } from '../services/cuentas/validacion.js'
+import {
+  validarEstadoCuenta,
+  validarFiltrosUsuarios,
+  validarNuevaContrasena,
+  validarPaginacionAdmin,
+  validarRechazoSolicitud,
+} from '../services/cuentas/validacion.js'
 
-// Panel de administración (docs/diseno-desarrollo-nucleo.md §6.5). Solo las
-// dos operaciones en alcance: listar cuentas y restablecer contraseña. La
-// activación/desactivación (PATCH /api/admin/usuarios/{id}) queda documentada
-// pero fuera de este incremento.
+// Panel de administración (docs/diseno-desarrollo-nucleo.md §6.5): listar
+// cuentas, restablecer contraseña y activar o desactivar una cuenta (ADM-02,
+// incremento 7 de Formación).
 export const adminRouter = Router()
 
-// GET /api/admin/usuarios: lista de cuentas con su estado.
-adminRouter.get('/usuarios', exigirAdministrador, async (_req, res) => {
-  const usuarios = await listarUsuarios()
-  res.status(200).json({ usuarios })
+// GET /api/admin/usuarios?pagina&porPagina&q&estado: una página de cuentas
+// con su estado. Responde { usuarios, paginacion }.
+adminRouter.get('/usuarios', exigirAdministrador, async (req, res) => {
+  const query = req.query as Record<string, unknown>
+  const pagina = validarPaginacionAdmin(query)
+  res.status(200).json(await listarUsuarios(pagina, validarFiltrosUsuarios(query)))
+})
+
+// PATCH /api/admin/usuarios/:id: { estadoCuenta: 'activa' | 'desactivada' }.
+// Desactivar cierra las sesiones de esa cuenta; nadie cambia la suya.
+adminRouter.patch('/usuarios/:id', exigirAdministrador, async (req, res) => {
+  const { estadoCuenta } = validarEstadoCuenta(req.body)
+  const actor = req.actor as UsuarioPublico
+  const usuario = await cambiarEstadoCuenta(actor.idUsuario, req.params.id as string, estadoCuenta)
+  res.status(200).json({ usuario })
 })
 
 // POST /api/admin/usuarios/:id/contrasena: restablece la contraseña y cierra
@@ -29,10 +50,11 @@ adminRouter.post('/usuarios/:id/contrasena', exigirAdministrador, async (req, re
 })
 
 // Solicitudes de cambio de nombre (docs/diseno-desarrollo-nucleo.md §6.3).
-// GET: las pendientes, de la más antigua a la más reciente.
-adminRouter.get('/solicitudes-nombre', exigirAdministrador, async (_req, res) => {
-  const solicitudes = await listarSolicitudesPendientes()
-  res.status(200).json({ solicitudes })
+// GET ?pagina&porPagina: las pendientes, de la más antigua a la más
+// reciente. Responde { solicitudes, paginacion }.
+adminRouter.get('/solicitudes-nombre', exigirAdministrador, async (req, res) => {
+  const pagina = validarPaginacionAdmin(req.query as Record<string, unknown>)
+  res.status(200).json(await listarSolicitudesPendientes(pagina))
 })
 
 // POST .../aprobar: aplica el nombre solicitado. 404 si ya no está pendiente.

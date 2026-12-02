@@ -6,6 +6,8 @@ import { BarraProgreso } from './BarraProgreso'
 import { etiquetaLeccion, formatoFecha, textoProgreso } from './formato'
 import { ErrorFormacion, type CursoPublico, type MiProgresoCurso } from './formacion.api'
 import { MarcoFormacion } from './MarcoFormacion'
+import { useOrigenActividad } from './origenActividad'
+import { RegresoActividad } from './RegresoActividad'
 import { useDentroDeApp } from './marcoContexto'
 import { useCursoPublico } from './useCursos'
 import { useInscribirse, useMiProgreso, useMisConstancias } from './useProgreso'
@@ -25,12 +27,15 @@ export function PantallaCurso() {
   )
 }
 
-function rutaLeccion(idCurso: string, idLeccion: string): string {
-  return `/cursos/${idCurso}/lecciones/${idLeccion}`
+/** `sufijo`: el ?actividad= de origen, que acompaña al curso de lección en
+ * lección (origenActividad.tsx). */
+function rutaLeccion(idCurso: string, idLeccion: string, sufijo = ''): string {
+  return `/cursos/${idCurso}/lecciones/${idLeccion}${sufijo}`
 }
 
 /** El botón principal de la tarjeta y, con sesión, el avance. */
 function AccionesCurso({ curso }: { curso: CursoPublico }) {
+  const { sufijo } = useOrigenActividad()
   const { usuario } = useSesion()
   const progreso = useMiProgreso(curso.idCurso)
   const inscribir = useInscribirse(curso.idCurso)
@@ -41,7 +46,7 @@ function AccionesCurso({ curso }: { curso: CursoPublico }) {
 
   // Sin sesión se lee igual: el aviso de arriba explica que no se guarda.
   if (!usuario) {
-    return <Button to={rutaLeccion(curso.idCurso, primera.idLeccion)}>Empezar curso</Button>
+    return <Button to={rutaLeccion(curso.idCurso, primera.idLeccion, sufijo)}>Empezar curso</Button>
   }
 
   if (progreso.isPending) {
@@ -59,7 +64,7 @@ function AccionesCurso({ curso }: { curso: CursoPublico }) {
     const empezar = () =>
       inscribir.mutate(undefined, {
         onSuccess: (nuevo) =>
-          navigate(rutaLeccion(curso.idCurso, nuevo.siguiente?.idLeccion ?? idPrimera)),
+          navigate(rutaLeccion(curso.idCurso, nuevo.siguiente?.idLeccion ?? idPrimera, sufijo)),
       })
     return (
       <>
@@ -75,6 +80,7 @@ function AccionesCurso({ curso }: { curso: CursoPublico }) {
 }
 
 function AvanceCurso({ curso, progreso: p }: { curso: CursoPublico; progreso: MiProgresoCurso }) {
+  const { sufijo } = useOrigenActividad()
   const terminado = p.fechaFinalizacion !== null
   const primera = curso.lecciones.find((l) => l.disponible)
   const destino = p.siguiente ?? (terminado ? primera : null)
@@ -109,7 +115,7 @@ function AvanceCurso({ curso, progreso: p }: { curso: CursoPublico; progreso: Mi
       {destino ? (
         <Button
           variant={terminado ? 'secondary' : 'primary'}
-          to={rutaLeccion(curso.idCurso, destino.idLeccion)}
+          to={rutaLeccion(curso.idCurso, destino.idLeccion, sufijo)}
         >
           {terminado ? (p.siguiente ? 'Ver lo nuevo' : 'Repasar el curso') : 'Continuar'}
         </Button>
@@ -119,6 +125,7 @@ function AvanceCurso({ curso, progreso: p }: { curso: CursoPublico; progreso: Mi
 }
 
 function Contenido({ curso }: { curso: CursoPublico }) {
+  const { sufijo } = useOrigenActividad()
   const Titulo = useDentroDeApp() ? 'h2' : 'h1'
   const progreso = useMiProgreso(curso.idCurso)
   const completadas = new Set(progreso.data?.leccionesCompletadas ?? [])
@@ -153,7 +160,7 @@ function Contenido({ curso }: { curso: CursoPublico }) {
                 <span className={styles.numero}>{String(i + 1).padStart(2, '0')}</span>
                 <div className={styles.temarioTexto}>
                   {l.disponible ? (
-                    <Link to={rutaLeccion(curso.idCurso, l.idLeccion)}>{l.titulo}</Link>
+                    <Link to={rutaLeccion(curso.idCurso, l.idLeccion, sufijo)}>{l.titulo}</Link>
                   ) : (
                     <span className={styles.noDisponible}>{l.titulo}</span>
                   )}
@@ -238,9 +245,16 @@ function FichaCurso() {
 
   return (
     <div className={styles.pagina}>
-      <Link to="/recursos" className={styles.volver}>
-        ← Todos los recursos
-      </Link>
+      {/* Abierto desde la formación de una actividad, el regreso es a ella. */}
+      <RegresoActividad
+        idCurso={id}
+        className={styles.regreso}
+        sinOrigen={
+          <Link to="/recursos" className={styles.volver}>
+            ← Todos los recursos
+          </Link>
+        }
+      />
 
       {consulta.isPending ? (
         <div className={styles.estado} role="status" aria-label="Cargando curso">
