@@ -11,6 +11,7 @@ import { AppShell } from '../../components/AppShell'
 import { AvisoError, Badge, Card, IconoCargando, Select } from '../../components/ui'
 import { useActividad, type Actividad } from '../actividades'
 import { estaHabilitada } from '../actividades/espacioEquipo'
+import { guardarEquipoSupervisado, leerEquipoSupervisado } from '../actividades/ultimaSubetapa'
 import { IconoChevron } from './IconoChevron'
 import { ListaComentarios } from './ListaComentarios'
 import {
@@ -163,7 +164,8 @@ function VistaOrganiza({ actividad }: { actividad: Actividad }) {
       </Card>
     )
   }
-  const pedido = parametros.get('equipo')
+  // El mismo equipo que se revisa en Proyecto y Proceso, si no se pide otro.
+  const pedido = parametros.get('equipo') ?? leerEquipoSupervisado(actividad.id)
   const equipo = equipos.find((e) => e.id === pedido) ?? equipos[0]
 
   return (
@@ -172,9 +174,10 @@ function VistaOrganiza({ actividad }: { actividad: Actividad }) {
         <Select
           label="Equipo"
           value={equipo.id}
-          onChange={(evento: ChangeEvent<HTMLSelectElement>) =>
+          onChange={(evento: ChangeEvent<HTMLSelectElement>) => {
+            guardarEquipoSupervisado(actividad.id, evento.target.value)
             setParametros({ equipo: evento.target.value }, { replace: true })
-          }
+          }}
         >
           {equipos.map((e) => (
             <option key={e.id} value={e.id}>

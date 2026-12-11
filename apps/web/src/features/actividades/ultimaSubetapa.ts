@@ -27,3 +27,23 @@ export function guardarUltimaSubetapa(
     // Sin almacenamiento solo no se recuerda.
   }
 }
+
+// El último equipo que quien organiza revisó en Proyecto o Proceso: las
+// pestañas y el selector de equipo vuelven a él.
+const claveEquipo = (idActividad: string) => `co3.actividad.${idActividad}.equipo`
+
+export function leerEquipoSupervisado(idActividad: string): string | null {
+  try {
+    return localStorage.getItem(claveEquipo(idActividad))
+  } catch {
+    return null
+  }
+}
+
+export function guardarEquipoSupervisado(idActividad: string, idEquipo: string) {
+  try {
+    localStorage.setItem(claveEquipo(idActividad), idEquipo)
+  } catch {
+    // Sin almacenamiento solo no se recuerda.
+  }
+}

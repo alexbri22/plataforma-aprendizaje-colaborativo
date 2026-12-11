@@ -20,10 +20,11 @@ export function claveEquipos(idActividad: string) {
   return [...claveActividad(idActividad), 'equipos'] as const
 }
 
-export function useEquipos(idActividad: string) {
+export function useEquipos(idActividad: string, opciones?: { enabled?: boolean }) {
   return useQuery({
     queryKey: claveEquipos(idActividad),
     queryFn: () => obtenerEquipos(idActividad),
+    enabled: opciones?.enabled ?? true,
   })
 }
 

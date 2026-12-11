@@ -21,9 +21,6 @@ interface TarjetaEquipoProps {
    * participante desde su nombre. */
   bitacorasHabilitadas: boolean
   ocupado: boolean
-  /** Equipos enlaza al espacio de cada equipo; Conformación de equipos no:
-   * ahí solo se arman y se editan. */
-  conEspacio?: boolean
   onUnirme: (idEquipo: string) => void
   onSalir: (idEquipo: string) => void
   onEditar: (equipo: Equipo) => void
@@ -49,7 +46,6 @@ export function TarjetaEquipo({
   enFormacion,
   bitacorasHabilitadas,
   ocupado,
-  conEspacio = true,
   onUnirme,
   onSalir,
   onEditar,
@@ -87,38 +83,8 @@ export function TarjetaEquipo({
   const mostrarUnirme = !soyIntegrante && puedeMovermeAqui && !lleno
   const mostrarSalir = soyIntegrante && puedeMovermeAqui
   const mostrarEditar = puede('editar_equipo') && (miRol !== 'participante' || soyIntegrante)
-  // Espacio de equipo (nucleo §9.1, general §7.3): un participante solo entra
-  // al suyo; quien organiza o co-organiza entra a cualquiera, a revisarlo.
-  const mostrarEspacio = conEspacio && (miRol !== 'participante' || soyIntegrante)
-  // "Consultar →" solo para quien organiza: quien participa ya llega a su
-  // equipo por las pestañas Proyecto y Proceso (la tarjeta sigue llevando).
-  const mostrarConsultar = mostrarEspacio && organiza
-
   return (
-    <Card
-      className={[styles.tarjeta, mostrarEspacio ? styles.tarjetaClicable : null]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      {mostrarEspacio ? (
-        // Enlace superpuesto ("stretched link") y no la tarjeta entera con
-        // role="link": la tarjeta contiene botones reales (Unirme, Salir,
-        // Editar), y un control con role="link" no puede contener otros
-        // controles enfocables sin romper la semántica de accesibilidad ni
-        // confundir la navegación por teclado/lector de pantalla. Este
-        // enlace es hermano del resto del contenido, no su contenedor:
-        // cubre toda la tarjeta (position: absolute, TarjetaEquipo.module.css)
-        // y los botones, que vienen después en el documento, se elevan por
-        // encima (z-index) para seguir siendo clicables por su cuenta — sin
-        // necesitar detener la propagación del clic.
-        <Link
-          to={`/equipos/${equipo.id}`}
-          className={styles.enlaceSuperpuesto}
-          aria-label={
-            organiza ? `Consultar el espacio de ${equipo.nombre}` : `Entrar a ${equipo.nombre}`
-          }
-        />
-      ) : null}
+    <Card className={styles.tarjeta}>
       <div className={styles.encabezado}>
         <h2 className={styles.nombre}>{equipo.nombre}</h2>
         <Badge variant="neutral">
@@ -193,7 +159,7 @@ export function TarjetaEquipo({
         </ul>
       ) : null}
 
-      {mostrarUnirme || mostrarSalir || mostrarEditar || mostrarConsultar ? (
+      {mostrarUnirme || mostrarSalir || mostrarEditar ? (
         <div className={styles.pie}>
           {mostrarUnirme || mostrarSalir || mostrarEditar ? (
             <div className={styles.acciones}>
@@ -227,11 +193,6 @@ export function TarjetaEquipo({
           {/* La tarjeta entera ya es el enlace (arriba); esto solo lo hace
               visible, para que nadie tenga que adivinar que se puede entrar.
               aria-hidden: el enlace ya lleva el mismo nombre accesible. */}
-          {mostrarConsultar ? (
-            <span className={styles.entrar} aria-hidden="true">
-              Consultar →
-            </span>
-          ) : null}
         </div>
       ) : null}
     </Card>

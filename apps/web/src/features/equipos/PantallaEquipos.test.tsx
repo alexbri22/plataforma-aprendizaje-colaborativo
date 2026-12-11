@@ -71,17 +71,15 @@ vi.mock('./equipos.api', async () => {
   }
 })
 
-// Casi todo lo de esta pantalla es de Conformación de equipos (armar,
-// editar, reasignar); Equipos es la vista para entrar a cada espacio.
-function renderPantalla(id = 'act-1', vista: 'conformacion' | 'equipos' = 'conformacion') {
+function renderPantalla(id = 'act-1') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[`/actividades/${id}/${vista}`]}>
+      <MemoryRouter initialEntries={[`/actividades/${id}/creacion/equipos`]}>
         <Routes>
-          <Route path="/actividades/:id/:vista" element={<PantallaEquipos vista={vista} />} />
+          <Route path="/actividades/:id/creacion/equipos" element={<PantallaEquipos />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -990,143 +988,24 @@ describe('PantallaEquipos', () => {
     })
   })
 
-  describe('entrar al espacio de equipo', () => {
-    // La tarjeta completa es el acceso (role="link" con aria-label propio),
-    // no un botón aparte: se necesita una ruta real para comprobar que el
-    // clic efectivamente navega, además de solo contar cuántas aparecen.
-    function renderConRutaDeEquipo(id = 'act-1') {
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-      })
-      return render(
-        <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={[`/actividades/${id}/equipos`]}>
-            <Routes>
-              <Route
-                path="/actividades/:id/equipos"
-                element={<PantallaEquipos vista="equipos" />}
-              />
-              <Route path="/equipos/:idEquipo" element={<p>Espacio de equipo abierto</p>} />
-            </Routes>
-          </MemoryRouter>
-        </QueryClientProvider>,
-      )
-    }
+  it('con bitácoras habilitadas, el nombre de un participante abre su bitácora', async () => {
+    vi.mocked(obtenerActividad).mockResolvedValue(
+      actividad({
+        rol: 'organizador',
+        fase: 'desarrollo',
+        capacidades: [],
+        configuracion: { formacion_equipos: 'autogestionado', bitacora_individual: 'guiada' },
+      }),
+    )
+    vi.mocked(obtenerEquipos).mockResolvedValue(
+      lista([equipo('e1', 'Alfa', [persona('m2', 'Luis Pérez')])]),
+    )
+    renderPantalla()
 
-    it('un participante solo puede entrar a su propio equipo, con toda la tarjeta clicable', async () => {
-      vi.mocked(obtenerActividad).mockResolvedValue(
-        actividad({ capacidades: ['elegir_equipo', 'editar_equipo', 'usar_espacio_equipo'] }),
-      )
-      vi.mocked(obtenerEquipos).mockResolvedValue(
-        lista([
-          equipo('e1', 'Alfa', [persona(YO, 'Ana García')]),
-          equipo('e2', 'Beta', [persona('m2', 'Luis Pérez')]),
-        ]),
-      )
-      const usuario = userEvent.setup()
-      renderConRutaDeEquipo()
-
-      const tarjetas = await screen.findAllByRole('link', { name: /^Entrar a / })
-      expect(tarjetas).toHaveLength(1)
-      expect(tarjetas[0]).toHaveAccessibleName('Entrar a Alfa')
-
-      await usuario.click(tarjetas[0])
-      expect(await screen.findByText('Espacio de equipo abierto')).toBeInTheDocument()
-    })
-
-    it('quien organiza puede entrar a cualquier equipo, aunque no integre ninguno', async () => {
-      vi.mocked(obtenerActividad).mockResolvedValue(
-        actividad({ rol: 'organizador', capacidades: ['formar_equipos'] }),
-      )
-      vi.mocked(obtenerEquipos).mockResolvedValue(
-        lista([
-          equipo('e1', 'Alfa', [persona('m2', 'Luis Pérez')]),
-          equipo('e2', 'Beta', [persona('m3', 'Eva Ruiz')]),
-        ]),
-      )
-      renderConRutaDeEquipo()
-
-      // Quien organiza consulta los equipos (observación de las coordinadoras).
-      expect(await screen.findAllByRole('link', { name: /Consultar el espacio de/ })).toHaveLength(
-        2,
-      )
-    })
-
-    it('en desarrollo, quien organiza consulta los equipos y no se le ofrece unirse', async () => {
-      vi.mocked(obtenerActividad).mockResolvedValue(
-        actividad({
-          rol: 'organizador',
-          fase: 'desarrollo',
-          capacidades: ['asignar_integrantes', 'editar_equipo'],
-        }),
-      )
-      vi.mocked(obtenerEquipos).mockResolvedValue(
-        lista([equipo('e1', 'Alfa', [persona('m2', 'Luis Pérez')])]),
-      )
-      renderConRutaDeEquipo()
-
-      expect(await screen.findByText(/Consultar/)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Unirme' })).not.toBeInTheDocument()
-    })
-
-    it('con bitácoras habilitadas, el nombre de un participante abre su bitácora', async () => {
-      vi.mocked(obtenerActividad).mockResolvedValue(
-        actividad({
-          rol: 'organizador',
-          fase: 'desarrollo',
-          capacidades: [],
-          configuracion: { formacion_equipos: 'autogestionado', bitacora_individual: 'guiada' },
-        }),
-      )
-      vi.mocked(obtenerEquipos).mockResolvedValue(
-        lista([equipo('e1', 'Alfa', [persona('m2', 'Luis Pérez')])]),
-      )
-      renderConRutaDeEquipo()
-
-      expect(await screen.findByRole('link', { name: 'Bitácora de Luis Pérez' })).toHaveAttribute(
-        'href',
-        '/equipos/e1/participantes/m2/bitacora',
-      )
-    })
-
-    it('en Equipos no se edita nada: ni unirse, ni editar, ni asignar', async () => {
-      vi.mocked(obtenerActividad).mockResolvedValue(
-        actividad({
-          rol: 'organizador',
-          fase: 'desarrollo',
-          capacidades: ['asignar_integrantes', 'editar_equipo'],
-        }),
-      )
-      vi.mocked(obtenerEquipos).mockResolvedValue(
-        lista([equipo('e1', 'Alfa', [persona('m2', 'Luis Pérez')])]),
-      )
-      renderConRutaDeEquipo()
-
-      expect(
-        await screen.findByRole('link', { name: 'Consultar el espacio de Alfa' }),
-      ).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Unirme' })).not.toBeInTheDocument()
-    })
-
-    it('en Conformación las tarjetas no llevan al espacio: ahí solo se arman y editan', async () => {
-      vi.mocked(obtenerActividad).mockResolvedValue(
-        actividad({
-          rol: 'organizador',
-          fase: 'desarrollo',
-          capacidades: ['asignar_integrantes', 'editar_equipo'],
-        }),
-      )
-      vi.mocked(obtenerEquipos).mockResolvedValue(
-        lista([equipo('e1', 'Alfa', [persona('m2', 'Luis Pérez')])]),
-      )
-      renderPantalla()
-
-      expect(await screen.findByRole('button', { name: 'Editar' })).toBeInTheDocument()
-      expect(
-        screen.queryByRole('link', { name: 'Consultar el espacio de Alfa' }),
-      ).not.toBeInTheDocument()
-    })
+    expect(await screen.findByRole('link', { name: 'Bitácora de Luis Pérez' })).toHaveAttribute(
+      'href',
+      '/equipos/e1/participantes/m2/bitacora',
+    )
   })
 
   it('se ubica en su pestaña, con el nombre de la actividad arriba', async () => {
@@ -1140,26 +1019,6 @@ describe('PantallaEquipos', () => {
       'page',
     )
     expect(screen.getByRole('heading', { name: 'Club de robótica', level: 1 })).toBeInTheDocument()
-  })
-
-  it('en desarrollo, quien organiza ve Equipos en Supervisión y regresa a Creación por la línea de etapas', async () => {
-    vi.mocked(obtenerActividad).mockResolvedValue(
-      actividad({ rol: 'organizador', fase: 'desarrollo', capacidades: [] }),
-    )
-    vi.mocked(obtenerEquipos).mockResolvedValue(lista([]))
-    renderPantalla('act-1', 'equipos')
-
-    expect(await screen.findByRole('link', { name: 'Equipos' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
-    const etapas = screen.getByRole('navigation', { name: 'Etapas' })
-    expect(within(etapas).getByRole('link', { name: /^Creación/ })).toHaveAttribute(
-      'href',
-      '/actividades/act-1/creacion/descripcion',
-    )
-    // Ya no hay un botón aparte para ajustar equipos.
-    expect(screen.queryByRole('button', { name: 'Ajustar equipos' })).not.toBeInTheDocument()
   })
 
   it('muestra un aviso si no se pueden cargar los equipos', async () => {

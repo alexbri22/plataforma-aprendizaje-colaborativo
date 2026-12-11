@@ -148,7 +148,11 @@ function entradasDePeriodos(datos: DatosAgenda, organiza: boolean): EntradaAgend
           unidad:
             entregas?.unidad ?? (periodo.elemento === 'bitacora' ? 'participantes' : 'equipos'),
         }
-        entrada.to = `/actividades/${actividad.id}/supervision/equipos`
+        // Al último equipo revisado, en la sección del periodo.
+        entrada.to =
+          periodo.elemento === 'bitacora'
+            ? `/actividades/${actividad.id}/supervision/proceso?seccion=bitacoras`
+            : `/actividades/${actividad.id}/supervision/proyecto?seccion=${periodo.elemento}`
       } else if (idMiEquipo) {
         entrada.hecho = entregas?.mio ?? false
         entrada.to = `/equipos/${idMiEquipo}/${periodo.elemento}`

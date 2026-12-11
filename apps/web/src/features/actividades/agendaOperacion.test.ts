@@ -123,7 +123,7 @@ describe('grupoDeEntrada', () => {
 })
 
 describe('construirAgenda', () => {
-  it('quien organiza ve cuántos equipos entregaron cada avance y va a Equipos', () => {
+  it('quien organiza ve cuántos equipos entregaron cada avance y va a ese avance en Proyecto', () => {
     const periodos = [
       periodo(1, '2026-11-02', '2026-11-08'),
       periodo(2, '2026-11-09', '2026-11-15'),
@@ -137,7 +137,7 @@ describe('construirAgenda', () => {
     expect(vencido).toMatchObject({
       titulo: 'Avance 1',
       progreso: { hechos: 2, total: 3, unidad: 'equipos' },
-      to: '/actividades/a1/supervision/equipos',
+      to: '/actividades/a1/supervision/proyecto?seccion=avances',
     })
     expect(agenda[1].entradas.map((e) => e.titulo)).toEqual(['Avance 2'])
   })

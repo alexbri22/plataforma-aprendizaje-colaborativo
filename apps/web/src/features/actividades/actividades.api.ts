@@ -223,62 +223,6 @@ export async function unirseConClave(clave: string): Promise<Actividad> {
   return actividad
 }
 
-// POST /api/actividades/{id}/inscripcion/cierre (docs/diseno-desarrollo-nucleo.md
-// §7.4 y §7.7): cierra la inscripción y pasa a formación de equipos. Es la
-// acción de avance que PantallaResumenActividad muestra cuando
-// 'cerrar_inscripcion' está en las capacidades del actor (§7.8, §4.3).
-export async function cerrarInscripcion(id: string): Promise<Actividad> {
-  const respuesta = await pedir(`/api/actividades/${encodeURIComponent(id)}/inscripcion/cierre`, {
-    method: 'POST',
-  })
-
-  if (!respuesta.ok) {
-    throw new ErrorActividad(
-      await leerMensajeError(respuesta, 'No pudimos cerrar la inscripción. Intenta de nuevo.'),
-    )
-  }
-
-  const { actividad } = (await respuesta.json()) as { actividad: Actividad }
-  return actividad
-}
-
-// POST /api/actividades/{id}/cierre (docs/diseno-desarrollo-nucleo.md §7.4 y
-// §7.7): inicia el periodo de cierre. Es la acción de avance que
-// PantallaResumenActividad muestra cuando 'iniciar_cierre' está en las
-// capacidades del actor (§7.8, §4.3).
-export async function iniciarCierre(id: string): Promise<Actividad> {
-  const respuesta = await pedir(`/api/actividades/${encodeURIComponent(id)}/cierre`, {
-    method: 'POST',
-  })
-
-  if (!respuesta.ok) {
-    throw new ErrorActividad(
-      await leerMensajeError(respuesta, 'No pudimos iniciar el cierre. Intenta de nuevo.'),
-    )
-  }
-
-  const { actividad } = (await respuesta.json()) as { actividad: Actividad }
-  return actividad
-}
-
-// POST /api/actividades/{id}/archivo (docs/diseno-desarrollo-nucleo.md §7.4 y
-// §7.7): archiva la actividad antes de que venza el plazo de cierre. La
-// muestra PantallaConfirmarCierre cuando 'archivar' está en las capacidades.
-export async function archivarActividad(id: string): Promise<Actividad> {
-  const respuesta = await pedir(`/api/actividades/${encodeURIComponent(id)}/archivo`, {
-    method: 'POST',
-  })
-
-  if (!respuesta.ok) {
-    throw new ErrorActividad(
-      await leerMensajeError(respuesta, 'No pudimos archivar la actividad. Intenta de nuevo.'),
-    )
-  }
-
-  const { actividad } = (await respuesta.json()) as { actividad: Actividad }
-  return actividad
-}
-
 // PUT /api/actividades/{id}/configuracion/{funcion} (docs/diseno-desarrollo-nucleo.md
 // §7.7): fija el estado de una función. `cuerpo` es {estado} para las siete
 // funciones simples, o {metas, avances, recursos} para espacio_equipo

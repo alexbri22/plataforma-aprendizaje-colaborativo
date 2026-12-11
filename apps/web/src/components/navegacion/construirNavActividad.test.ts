@@ -27,9 +27,20 @@ const EQUIPO: Equipo = {
   integrantes: [{ idMembresia: 'm1', idUsuario: 'u1', nombre: 'Luis Pérez', rol: 'participante' }],
 }
 
-function nav(a: Actividad, contexto: ContextoNav, extra: { equipo?: Equipo } = {}): NavActividad {
+function nav(
+  a: Actividad,
+  contexto: ContextoNav,
+  extra: { equipo?: Equipo; equipos?: Pick<Equipo, 'id' | 'nombre'>[] } = {},
+): NavActividad {
   return construirNavActividad({ actividad: a, contexto, ...extra })
 }
+
+const EQUIPOS = [
+  { id: 'e1', nombre: 'Alfa' },
+  { id: 'e2', nombre: 'Beta' },
+]
+const menu = (n: NavActividad, clave: string) =>
+  n.pestanas.find((p) => p.clave === clave)?.menu ?? []
 
 const pestanas = (n: NavActividad) => n.pestanas.map((p) => p.etiqueta)
 const marcada = (n: NavActividad) => n.pestanas.find((p) => p.activo)?.etiqueta
@@ -78,14 +89,15 @@ describe('construirNavActividad: línea de etapas', () => {
 
 describe('construirNavActividad: quien organiza', () => {
   it('en Supervisión ve sus pestañas y recuerda la que se está viendo', () => {
-    const n = nav(actividad(), { idActividad: 'a1', seccion: 'equipos' })
+    const n = nav(actividad(), { idActividad: 'a1', seccion: 'evaluacion' })
     expect(pestanas(n)).toEqual([
       'Operación de la planeación',
-      'Equipos',
+      'Proyecto',
+      'Proceso colaborativo',
       'Evaluación y retroalimentación',
     ])
-    expect(marcada(n)).toBe('Equipos')
-    expect(n.marcada).toEqual({ etapa: 'supervision', subetapa: 'equipos' })
+    expect(marcada(n)).toBe('Evaluación y retroalimentación')
+    expect(n.marcada).toEqual({ etapa: 'supervision', subetapa: 'evaluacion' })
   })
 
   it('debajo del nombre dice cuántos participan y cuándo cierra, o cuándo cerró', () => {
@@ -96,17 +108,20 @@ describe('construirNavActividad: quien organiza', () => {
     expect(
       nav(actividad({ fase: 'cierre', fechaTermino: '2026-12-12' }), {
         idActividad: 'a1',
-        seccion: 'cierre',
+        seccion: 'calificaciones',
       }).subtitulos[1],
     ).toBe('Cerró el 12 dic 2026')
   })
 
   it('Otorgar reconocimientos queda sin enlace hasta que abre el ritual', () => {
-    const cerrado = nav(actividad({ fase: 'cierre' }), { idActividad: 'a1', seccion: 'cierre' })
+    const cerrado = nav(actividad({ fase: 'cierre' }), {
+      idActividad: 'a1',
+      seccion: 'calificaciones',
+    })
     expect(enlace(cerrado, 'Otorgar reconocimientos')).toBeUndefined()
     const abierto = construirNavActividad({
       actividad: actividad({ fase: 'cierre' }),
-      contexto: { idActividad: 'a1', seccion: 'cierre' },
+      contexto: { idActividad: 'a1', seccion: 'calificaciones' },
       ritual: { abierto: true, aplicados: false },
     })
     expect(enlace(abierto, 'Otorgar reconocimientos')).toBe(
@@ -114,38 +129,34 @@ describe('construirNavActividad: quien organiza', () => {
     )
   })
 
-  it('dentro de un equipo: Equipos marcado, el nombre del equipo y sus dos menús', () => {
+  it('dentro de un equipo: Proyecto marcado, sus menús y un selector a la misma sección en otro', () => {
     const n = nav(
       actividad({ configuracion: { bitacora_individual: 'guiada' } }),
       { idEquipo: 'e1', seccion: 'metas' },
-      { equipo: EQUIPO },
+      { equipo: EQUIPO, equipos: EQUIPOS },
     )
-    expect(marcada(n)).toBe('Equipos')
-    expect(n.equipo?.nombre).toBe('Alfa')
-    expect(n.equipo?.volver.to).toBe('/actividades/a1/supervision/equipos')
-    expect(n.equipo?.menus.map((m) => m.etiqueta)).toEqual(['Proyecto', 'Proceso colaborativo'])
-    const proceso = n.equipo?.menus[1].menu ?? []
-    expect(proceso.at(-1)?.etiqueta).toBe('Bitácoras')
+    expect(marcada(n)).toBe('Proyecto')
+    expect(menu(n, 'proyecto')[0].to).toBe('/equipos/e1/metas')
+    expect(menu(n, 'proceso').at(-1)?.etiqueta).toBe('Bitácoras')
+    expect(n.selectorEquipo).toEqual({
+      idActual: 'e1',
+      opciones: [
+        { id: 'e1', nombre: 'Alfa', to: '/equipos/e1/metas' },
+        { id: 'e2', nombre: 'Beta', to: '/equipos/e2/metas' },
+      ],
+    })
   })
 
-  it('sin bitácora habilitada el menú Proceso no ofrece Bitácoras', () => {
-    const n = nav(
-      actividad({ configuracion: {} }),
-      { idEquipo: 'e1', seccion: 'metas' },
-      { equipo: EQUIPO },
-    )
-    expect(n.equipo?.menus[1].menu?.map((s) => s.etiqueta)).not.toContain('Bitácoras')
-  })
-
-  it('en la bitácora de una persona, el menú dice de quién es', () => {
+  it('en la bitácora de una persona, el menú dice de quién es y el selector lleva a las bitácoras', () => {
     const n = nav(
       actividad({ configuracion: { bitacora_individual: 'guiada' } }),
       { idEquipo: 'e1', seccion: 'bitacora-integrante', idMembresia: 'm1' },
-      { equipo: EQUIPO },
+      { equipo: EQUIPO, equipos: EQUIPOS },
     )
-    const bitacoras = n.equipo?.menus[1].menu?.find((s) => s.clave === 'bitacoras')
-    expect(bitacoras?.activo).toBe(true)
+    const bitacoras = menu(n, 'proceso').find((s) => s.clave === 'bitacoras')
+    expect(marcada(n)).toBe('Proceso colaborativo')
     expect(bitacoras?.etiquetaActual).toBe('Bitácora de Luis Pérez')
+    expect(n.selectorEquipo?.opciones[1].to).toBe('/equipos/e2/bitacoras')
   })
 
   it('el menú Proyecto oculta lo deshabilitado salvo la sección en la que se está', () => {
@@ -163,7 +174,7 @@ describe('construirNavActividad: quien organiza', () => {
       { idEquipo: 'e1', seccion: 'avances' },
       { equipo: EQUIPO },
     )
-    expect(n.equipo?.menus[0].menu?.map((s) => s.etiqueta)).toEqual(['Metas', 'Avances'])
+    expect(menu(n, 'proyecto').map((s) => s.etiqueta)).toEqual(['Metas', 'Avances'])
   })
 })
 
@@ -216,25 +227,9 @@ describe('construirNavActividad: quien participa', () => {
     })
     expect(pestanas(n).slice(0, 2)).toEqual(['Proyecto', 'Proceso colaborativo'])
     expect(marcada(n)).toBe('Proyecto')
-    expect(n.equipo).toBeUndefined()
+    expect(n.selectorEquipo).toBeUndefined()
     const proceso = n.pestanas.find((p) => p.clave === 'proceso')?.menu ?? []
     expect(proceso.at(-1)?.etiqueta).toBe('Mi bitácora')
-  })
-
-  it('al mirar otro equipo queda marcado Equipos y solo ve lo que el equipo produce', () => {
-    const n = nav(
-      participante(),
-      { idEquipo: 'e2', seccion: 'metas' },
-      { equipo: { ...EQUIPO, id: 'e2' } },
-    )
-    expect(marcada(n)).toBe('Equipos')
-    expect(n.equipo?.menus.map((m) => m.etiqueta)).toEqual(['Proyecto'])
-  })
-
-  it('no ve pestañas exclusivas de quien organiza', () => {
-    const n = nav(participante({ fase: 'cierre' }), { idActividad: 'a1', seccion: 'resultados' })
-    expect(pestanas(n)).not.toContain('Confirmar cierre')
-    expect(marcada(n)).toBe('Calificaciones')
   })
 
   it('debajo del nombre dice quién organiza y su equipo', () => {

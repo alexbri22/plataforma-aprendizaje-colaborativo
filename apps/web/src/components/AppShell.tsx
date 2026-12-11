@@ -3,13 +3,16 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCerrarSesionEnServidor, useOlvidarSesion, useSesion } from '../features/cuentas'
 import { BotonAyuda, GuiaInicio, useGuiaInicio, type PistaDePantalla } from '../features/ayuda'
 import { INFO_CONSULTA, ORDEN_CONSULTAS } from '../features/actividades/consultas'
-import { guardarUltimaSubetapa } from '../features/actividades/ultimaSubetapa'
+import {
+  guardarEquipoSupervisado,
+  guardarUltimaSubetapa,
+} from '../features/actividades/ultimaSubetapa'
 import { PanelHistorial } from '../features/historial'
 import { GrupoNav } from './GrupoNav'
 import { useMarcasNav } from './marcasNav'
 import type { ContextoNav, DestinoVolver, NavActividad } from './navegacion/construirNavActividad'
 import { useNavActividad } from './navegacion/useNavActividad'
-import { Avatar, Button, IndicadorEtapas, MenuNav, PestanasNav } from './ui'
+import { Avatar, Button, IndicadorEtapas, PestanasNav, Select } from './ui'
 import styles from './AppShell.module.css'
 
 // 'actividades' es el valor genérico para las pantallas dentro de una
@@ -326,21 +329,26 @@ function EncabezadoActividad({
   )
 }
 
-// Dentro de un equipo que se revisa: su nombre (con la flecha a Equipos)
-// y los menús Proyecto y Proceso colaborativo con sus secciones.
-function EncabezadoEquipo({ equipo }: { equipo: NonNullable<NavActividad['equipo']> }) {
+// Quien organiza, en Proyecto o Proceso: el equipo que revisa, como en
+// Evaluación y retroalimentación. Elegir otro lleva a la misma sección.
+function SelectorDeEquipo({ selector }: { selector: NonNullable<NavActividad['selectorEquipo']> }) {
+  const navigate = useNavigate()
   return (
-    <div className={styles.equipo}>
-      {/* El regreso con texto, encima del nombre (propuesta del 21 nov). */}
-      <Link to={equipo.volver.to} className={styles.todosLosEquipos}>
-        <span aria-hidden="true">←</span> Todos los equipos
-      </Link>
-      <h2 className={styles.equipoNombre}>{equipo.nombre}</h2>
-      <nav className={styles.equipoMenus} aria-label={equipo.nombre}>
-        {equipo.menus.map((menu) => (
-          <MenuNav key={menu.clave} etiqueta={menu.etiqueta} items={menu.menu ?? []} />
+    <div className={styles.selectorEquipo}>
+      <Select
+        label="Equipo"
+        value={selector.idActual}
+        onChange={(evento) => {
+          const destino = selector.opciones.find((o) => o.id === evento.target.value)
+          if (destino) navigate(destino.to)
+        }}
+      >
+        {selector.opciones.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.nombre}
+          </option>
         ))}
-      </nav>
+      </Select>
     </div>
   )
 }
@@ -499,6 +507,14 @@ export function AppShell({
       guardarUltimaSubetapa(idActividadNav, etapaMarcada, subetapaMarcada)
     }
   }, [idActividadNav, etapaMarcada, subetapaMarcada])
+
+  // Y el equipo que revisa quien organiza: Proyecto y Proceso vuelven a él.
+  const idEquipoRevisado = nav?.selectorEquipo?.idActual
+  useEffect(() => {
+    if (idActividadNav && idEquipoRevisado) {
+      guardarEquipoSupervisado(idActividadNav, idEquipoRevisado)
+    }
+  }, [idActividadNav, idEquipoRevisado])
 
   // Al salir se vuelve a la portada (pedido del 30 de noviembre), no al
   // formulario de ingreso. En tres pasos:
@@ -687,7 +703,9 @@ export function AppShell({
         )}
 
         <main id="contenido" className={styles.contenido}>
-          {nav?.equipo ? <EncabezadoEquipo equipo={nav.equipo} /> : null}
+          {nav?.selectorEquipo && nav.selectorEquipo.opciones.length > 0 ? (
+            <SelectorDeEquipo selector={nav.selectorEquipo} />
+          ) : null}
           {nav && volverDetalle ? <TituloDetalle titulo={titulo} volver={volverDetalle} /> : null}
           {children}
         </main>

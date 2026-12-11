@@ -4,7 +4,6 @@ import { AppShell } from '../components/AppShell'
 import { Card, IconoCargando } from '../components/ui'
 import {
   PantallaConfiguracion,
-  PantallaConfirmarCierre,
   PantallaInscripcion,
   PantallaOperacion,
   PantallaResumenActividad,
@@ -24,6 +23,7 @@ import { PantallaCalificaciones } from '../features/evaluacion/PantallaCalificac
 import { PantallaMisResultados } from '../features/evaluacion/PantallaMisResultados'
 import { PantallaReconocer, useRitual } from '../features/insignias'
 import { PantallaPublicacion, PantallaRetroalimentacion } from '../features/seguimiento'
+import { IrAEquipoSupervisado } from './IrAEquipoSupervisado'
 import styles from './RutaSubetapa.module.css'
 
 type Pantallas = Partial<Record<`${EtapaActividad}/${Subetapa}`, ReactNode>>
@@ -32,9 +32,8 @@ type Pantallas = Partial<Record<`${EtapaActividad}/${Subetapa}`, ReactNode>>
 // las capacidades de quien la ve.
 const COMUNES: Pantallas = {
   'creacion/descripcion': <PantallaResumenActividad />,
-  'creacion/equipos': <PantallaEquipos vista="conformacion" />,
+  'creacion/equipos': <PantallaEquipos />,
   'supervision/planeacion': <PantallaOperacion />,
-  'supervision/equipos': <PantallaEquipos vista="equipos" />,
   'supervision/evaluacion': <PantallaRetroalimentacion />,
   'cierre/reconocimientos': <PantallaReconocer />,
   'cierre/publicacion': <PantallaPublicacion />,
@@ -44,7 +43,8 @@ const ORGANIZA: Pantallas = {
   ...COMUNES,
   'creacion/planeacion': <PantallaConfiguracion />,
   'creacion/inscripcion': <PantallaInscripcion />,
-  'cierre/confirmar': <PantallaConfirmarCierre />,
+  'supervision/proyecto': <IrAEquipoSupervisado subetapa="proyecto" />,
+  'supervision/proceso': <IrAEquipoSupervisado subetapa="proceso" />,
   'cierre/calificaciones': <PantallaCalificaciones />,
 }
 

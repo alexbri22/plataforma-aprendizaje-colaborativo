@@ -1,5 +1,6 @@
 import { useActividad } from '../../features/actividades'
-import { useEquipo } from '../../features/equipos/useEquipos'
+import { leerEquipoSupervisado } from '../../features/actividades/ultimaSubetapa'
+import { useEquipo, useEquipos } from '../../features/equipos/useEquipos'
 import { useRitual } from '../../features/insignias'
 // Directo del hook, no del índice de Formación: el índice exporta pantallas
 // que montan AppShell, y eso cerraría un ciclo de importaciones.
@@ -39,6 +40,21 @@ export function useNavActividad(contexto: ContextoNav | undefined): EstadoNavAct
 
   const ritualQuery = useRitual(idActividad, { enabled: Boolean(idActividad) })
 
+  // Quien organiza revisa un equipo a la vez en Proyecto y Proceso: los
+  // menús llevan al que ve, al último que revisó o al primero, y el
+  // selector cambia de uno a otro. Desde el desarrollo ya no cambian.
+  const organiza = Boolean(actividad) && actividad?.rol !== 'participante'
+  const conEquipos =
+    organiza &&
+    (actividad?.fase === 'desarrollo' ||
+      actividad?.fase === 'cierre' ||
+      actividad?.fase === 'archivada')
+  const equiposQuery = useEquipos(idActividad, { enabled: Boolean(idActividad) && conEquipos })
+  const equipos = conEquipos ? (equiposQuery.data?.equipos ?? []) : []
+  const recordado = idActividad ? leerEquipoSupervisado(idActividad) : null
+  const idEquipoSupervisado =
+    idEquipoContexto || equipos.find((e) => e.id === recordado)?.id || equipos[0]?.id || null
+
   // Formación (INT-01): solo quien participa lleva aviso, de cursos que le
   // asignaron y no ha visto; se apaga al entrar a Formación. Es la misma query que la pantalla de Formación: al entrar
   // ahí sale de la caché.
@@ -55,6 +71,8 @@ export function useNavActividad(contexto: ContextoNav | undefined): EstadoNavAct
         actividad,
         equipo,
         miEquipo: !idMiEquipo ? undefined : necesitaMiEquipo ? miEquipoQuery.data : equipo,
+        equipos,
+        idEquipoSupervisado,
         ritual: ritualQuery.data?.contexto,
         contexto,
         cursosNuevos: participa ? cursosSinVer(formacionQuery.data) : 0,

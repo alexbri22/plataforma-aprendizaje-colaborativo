@@ -1,15 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Usuario } from '../cuentas/api'
-import {
-  cerrarInscripcion,
-  obtenerActividad,
-  obtenerParticipantes,
-  type Participante,
-} from './actividades.api'
+import { obtenerActividad, obtenerParticipantes, type Participante } from './actividades.api'
 import { PantallaInscripcion } from './PantallaInscripcion'
 import type { Actividad } from './tipos'
 
@@ -36,7 +31,6 @@ vi.mock('./actividades.api', async () => {
   return {
     ...real,
     obtenerActividad: vi.fn(),
-    cerrarInscripcion: vi.fn(),
     obtenerParticipantes: vi.fn(),
   }
 })
@@ -81,7 +75,7 @@ const ACTIVIDAD: Actividad = {
   fechaTermino: '2026-11-01',
   fechaLimiteInscripcion: '2026-09-05',
   plazoCierreDias: 10,
-  capacidades: ['configurar_funciones', 'cerrar_inscripcion'],
+  capacidades: ['configurar_funciones'],
 }
 
 function participante(n: number): Participante {
@@ -97,7 +91,6 @@ function participante(n: number): Participante {
 describe('PantallaInscripcion', () => {
   beforeEach(() => {
     vi.mocked(obtenerActividad).mockReset().mockResolvedValue(ACTIVIDAD)
-    vi.mocked(cerrarInscripcion).mockReset()
     vi.mocked(obtenerParticipantes)
       .mockReset()
       .mockResolvedValue([participante(1), participante(2)])
@@ -144,37 +137,6 @@ describe('PantallaInscripcion', () => {
     renderPantalla(ACTIVIDAD.id)
 
     expect(await screen.findByText(/Todavía nadie se ha unido/)).toBeInTheDocument()
-  })
-
-  it('pide confirmación y solo cierra la inscripción tras confirmar', async () => {
-    vi.mocked(cerrarInscripcion).mockResolvedValueOnce({ ...ACTIVIDAD, capacidades: [] })
-    const usuario = userEvent.setup()
-    renderPantalla(ACTIVIDAD.id)
-
-    await usuario.click(await screen.findByRole('button', { name: 'Cerrar inscripción' }))
-    expect(cerrarInscripcion).not.toHaveBeenCalled()
-
-    await usuario.click(await screen.findByRole('button', { name: 'Sí, cerrar inscripción' }))
-    await waitFor(() => expect(cerrarInscripcion).toHaveBeenCalledWith(ACTIVIDAD.id))
-  })
-
-  it('cancelar la confirmación no cierra la inscripción', async () => {
-    const usuario = userEvent.setup()
-    renderPantalla(ACTIVIDAD.id)
-
-    await usuario.click(await screen.findByRole('button', { name: 'Cerrar inscripción' }))
-    await usuario.click(await screen.findByRole('button', { name: 'Cancelar' }))
-
-    expect(await screen.findByRole('button', { name: 'Cerrar inscripción' })).toBeInTheDocument()
-    expect(cerrarInscripcion).not.toHaveBeenCalled()
-  })
-
-  it('sin la capacidad de cerrar no ofrece el botón', async () => {
-    vi.mocked(obtenerActividad).mockResolvedValue({ ...ACTIVIDAD, capacidades: [] })
-    renderPantalla(ACTIVIDAD.id)
-
-    await screen.findByText('ROBOT2XY')
-    expect(screen.queryByRole('button', { name: 'Cerrar inscripción' })).not.toBeInTheDocument()
   })
 
   it('una vez cerrada dice cuándo cerró', async () => {
