@@ -131,12 +131,7 @@ const ACTIVIDAD_BASE: Actividad = {
   fechaClave: 'Clave: ROBOT2XY',
   claveIngreso: 'ROBOT2XY',
   nombreOrganizador: 'Ana García López',
-  capacidades: [
-    'configurar_funciones',
-    'ajustar_periodos',
-    'cerrar_inscripcion',
-    'agregar_coorganizador',
-  ],
+  capacidades: ['configurar_funciones', 'ajustar_periodos', 'agregar_coorganizador'],
   configuracion: { ...CONFIGURACION_POR_DEFECTO },
 }
 

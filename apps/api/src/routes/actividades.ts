@@ -5,13 +5,10 @@ import { obtenerIdEquipoDeMembresia } from '../services/equipos/equipos.service.
 import type { UsuarioPublico } from '../services/cuentas/cuentas.service.js'
 import {
   agregarOPromoverCoorganizador,
-  cerrarInscripcion,
   configurarFuncion,
   crearActividad,
   editarActividad,
   fijarLimitesEquipo,
-  iniciarCierre,
-  archivar,
   listarActividadesDeUsuario,
   listarParticipantes,
   nombreCompleto,
@@ -106,48 +103,6 @@ actividadesRouter.put(
       actor.idUsuario,
       membresia,
     )
-    res.status(200).json({ actividad })
-  },
-)
-
-// POST /api/actividades/{id}/inscripcion/cierre (docs/diseno-desarrollo-nucleo.md
-// §7.4 y §7.7): cierra la inscripción y pasa a formación de equipos.
-actividadesRouter.post(
-  '/actividades/:id/inscripcion/cierre',
-  exigirSesion,
-  cargarContextoActividad,
-  async (req, res) => {
-    const { membresia } = req.contextoActividad!
-    const actor = req.actor as UsuarioPublico
-    const actividad = await cerrarInscripcion(req.params.id as string, actor.idUsuario, membresia)
-    res.status(200).json({ actividad })
-  },
-)
-
-// POST /api/actividades/{id}/cierre (docs/diseno-desarrollo-nucleo.md §7.4 y
-// §7.7): inicia el periodo de cierre.
-actividadesRouter.post(
-  '/actividades/:id/cierre',
-  exigirSesion,
-  cargarContextoActividad,
-  async (req, res) => {
-    const { membresia } = req.contextoActividad!
-    const actor = req.actor as UsuarioPublico
-    const actividad = await iniciarCierre(req.params.id as string, actor.idUsuario, membresia)
-    res.status(200).json({ actividad })
-  },
-)
-
-// POST /api/actividades/{id}/archivo (nucleo §7.4): archiva la actividad
-// antes de que venza el plazo de cierre.
-actividadesRouter.post(
-  '/actividades/:id/archivo',
-  exigirSesion,
-  cargarContextoActividad,
-  async (req, res) => {
-    const { membresia } = req.contextoActividad!
-    const actor = req.actor as UsuarioPublico
-    const actividad = await archivar(req.params.id as string, actor.idUsuario, membresia)
     res.status(200).json({ actividad })
   },
 )

@@ -134,19 +134,18 @@ function textoSinEquipos(actividad: Actividad): string {
     : 'Aún no hay equipos. Crea uno con su nombre o espera a que alguien lo haga.'
 }
 
-export interface PantallaEquiposProps {
-  /** Dos entradas de la barra lateral sobre los mismos equipos.
-   * 'conformacion' (Creación, abierta toda la actividad): armarlos, editarlos
-   * y reasignar integrantes, con lo que permita la fase. 'equipos'
-   * (Desarrollo): entrar a revisar el espacio de cada uno. */
-  vista: 'conformacion' | 'equipos'
-}
-
-export function PantallaEquipos({ vista }: PantallaEquiposProps) {
+// Creación de equipos (Conformación, para quien participa), abierta toda la
+// actividad: los equipos con sus integrantes, y armarlos, editarlos y
+// reasignar integrantes con lo que permita la fase. Es el único lugar donde
+// se ven todos los equipos: el trabajo de cada uno se revisa en Proyecto y
+// Proceso.
+export function PantallaEquipos() {
   const { id = '' } = useParams<{ id: string }>()
-  const titulo = vista === 'conformacion' ? 'Creación de equipos' : 'Equipos'
-  const contexto = { idActividad: id, seccion: vista } as const
+  const contexto = { idActividad: id, seccion: 'conformacion' } as const
   const actividadQuery = useActividad(id)
+  // El nombre de la pestaña por la que se llega.
+  const titulo =
+    actividadQuery.data?.rol === 'participante' ? 'Conformación de equipos' : 'Creación de equipos'
   const equiposQuery = useEquipos(id)
 
   const [error, setError] = useState<string | null>(null)
@@ -182,9 +181,7 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
   }
 
   const actividad = actividadQuery.data
-  const conformacion = vista === 'conformacion'
-  // En Equipos no se edita nada: las acciones quedan en Conformación.
-  const capacidades: readonly AccionActividad[] = conformacion ? (actividad.capacidades ?? []) : []
+  const capacidades: readonly AccionActividad[] = actividad.capacidades ?? []
   const puede = (accion: AccionActividad) => capacidades.includes(accion)
 
   if (equiposQuery.isError || !equiposQuery.data) {
@@ -222,9 +219,9 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
   }
 
   return (
-    <AppShell seccionActiva="actividades" titulo={titulo} contexto={contexto} ayuda={vista}>
+    <AppShell seccionActiva="actividades" titulo={titulo} contexto={contexto} ayuda="conformacion">
       <div className={styles.contenido}>
-        {!conformacion ? null : fasePrevia ? (
+        {fasePrevia ? (
           <BarraFormacion
             idActividad={id}
             etiqueta={ETIQUETA_FORMACION[actividad.configuracion?.formacion_equipos ?? '']}
@@ -272,7 +269,6 @@ export function PantallaEquipos({ vista }: PantallaEquiposProps) {
                   actividad.configuracion?.bitacora_individual,
                 )}
                 ocupado={ocupado}
-                conEspacio={!conformacion}
                 onUnirme={unirme}
                 onSalir={salir}
                 onEditar={abrirPanel}

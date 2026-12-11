@@ -100,8 +100,7 @@ enum EstadoPeriodo {
 
 // docs/diseno-desarrollo-general.md §7.3: permisos otorgables a una
 // membresía de co-organizador. Los ocho primeros forman el conjunto por
-// defecto al agregar un co-organizador; gestionar_coorganizadores e
-// iniciar_cierre_y_archivar no.
+// defecto al agregar un co-organizador; gestionar_coorganizadores no.
 enum PermisoCoorganizador {
   configurar_actividad
   gestionar_inscripcion
@@ -112,7 +111,6 @@ enum PermisoCoorganizador {
   desactivar_participantes
   consultar_historial_completo
   gestionar_coorganizadores
-  iniciar_cierre_y_archivar
 
   @@map("permiso_coorganizador")
 }

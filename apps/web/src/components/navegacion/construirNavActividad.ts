@@ -14,7 +14,6 @@ import {
   etapaActual,
   formatearFecha,
   organizaActividad,
-  rutaSubetapa,
   subetapaInicial,
   subetapasDe,
   type Actividad,
@@ -30,10 +29,8 @@ export type SeccionActividad =
   | 'resumen'
   | 'planificar'
   | 'inscripcion'
-  | 'cierre'
   | 'conformacion'
   | 'operacion'
-  | 'equipos'
   | 'participantes'
   | 'proceso'
   | 'calificaciones'
@@ -70,15 +67,11 @@ export interface DestinoVolver {
   to: string
 }
 
-/** El equipo que se revisa (quien organiza, o quien participa mirando otro
- * equipo): su nombre y los menús con sus secciones, bajo las pestañas de la
- * actividad. El propio equipo de quien participa no lo usa: sus menús son
- * pestañas de la actividad. */
-export interface NavEquipo {
-  nombre: string
-  volver: DestinoVolver
-  /** Proyecto y, para quien organiza, Proceso colaborativo (con Bitácoras). */
-  menus: PestanaNav[]
+/** Quien organiza, en Proyecto o Proceso: el equipo que revisa, y a dónde
+ * lleva elegir cada uno (la misma sección, en el otro equipo). */
+export interface SelectorEquipo {
+  idActual: string
+  opciones: { id: string; nombre: string; to: string }[]
 }
 
 export interface NavActividad {
@@ -98,7 +91,7 @@ export interface NavActividad {
   etapas?: PasoEtapa[]
   /** La pestaña de la etapa en curso que se está viendo, para recordarla. */
   marcada?: { etapa: EtapaActividad; subetapa: Subetapa }
-  equipo?: NavEquipo
+  selectorEquipo?: SelectorEquipo
 }
 
 interface Datos {
@@ -107,6 +100,11 @@ interface Datos {
   equipo?: Equipo
   /** El equipo propio de quien participa (puede ser el mismo que `equipo`). */
   miEquipo?: Equipo
+  /** Quien organiza: los equipos de la actividad, para el selector. */
+  equipos?: Pick<Equipo, 'id' | 'nombre'>[]
+  /** Quien organiza: el equipo al que llevan Proyecto y Proceso (el que ve,
+   * el último que revisó o el primero). */
+  idEquipoSupervisado?: string | null
   ritual?: { abierto: boolean; aplicados: boolean }
   contexto: ContextoNav
   /** Cursos que le asignaron a quien participa y que todavía no ve
@@ -123,9 +121,7 @@ const SUBETAPA_POR_SECCION: Partial<Record<SeccionActividad, [EtapaActividad, Su
   inscripcion: ['creacion', 'inscripcion'],
   conformacion: ['creacion', 'equipos'],
   operacion: ['supervision', 'planeacion'],
-  equipos: ['supervision', 'equipos'],
   evaluacion: ['supervision', 'evaluacion'],
-  cierre: ['cierre', 'confirmar'],
   reconocer: ['cierre', 'reconocimientos'],
   insignias: ['cierre', 'reconocimientos'],
   participantes: ['cierre', 'reconocimientos'],
@@ -195,11 +191,28 @@ function seccionesProceso(
   ]
 }
 
+// La misma pantalla en otro equipo, para el selector de quien organiza. La
+// bitácora de una persona no existe en el otro equipo: lleva a sus bitácoras.
+function mismaSeccionEn(
+  idEquipo: string,
+  seccion: SeccionActividad,
+  aspecto: string | null,
+): string {
+  if (seccion === 'bitacoras' || seccion === 'bitacora-integrante') {
+    return `/equipos/${idEquipo}/bitacoras`
+  }
+  if (seccion === 'proceso') {
+    return `/equipos/${idEquipo}/proceso/${aspecto ?? TAREAS_PROCESO_COLABORATIVO[0].tarea}`
+  }
+  return `/equipos/${idEquipo}/${seccion}`
+}
+
 // Dentro de una actividad la barra lateral ya no cambia (propuesta del 21 de
 // noviembre): el encabezado muestra el nombre de la actividad y las
-// subetapas de la etapa en curso como pestañas. El espacio de equipo se
-// recorre con dos menús, Proyecto y Proceso colaborativo. Función pura para
-// poder probarla sin renderizar.
+// subetapas de la etapa en curso como pestañas. Proyecto y Proceso
+// colaborativo son menús con las secciones de un equipo: el propio para
+// quien participa, el que se elige con el selector para quien organiza.
+// Función pura para poder probarla sin renderizar.
 function estadoEtapa(etapa: EtapaActividad, actual: EtapaActividad): PasoEtapa['estado'] {
   const diferencia = ORDEN_ETAPAS.indexOf(etapa) - ORDEN_ETAPAS.indexOf(actual)
   return diferencia < 0 ? 'completada' : diferencia === 0 ? 'actual' : 'futura'
@@ -209,12 +222,13 @@ export function construirNavActividad({
   actividad,
   equipo,
   miEquipo,
+  equipos = [],
+  idEquipoSupervisado = null,
   ritual,
   contexto,
   cursosNuevos = 0,
 }: Datos): NavActividad {
   const { seccion } = contexto
-  const id = actividad.id
   const organiza = organizaActividad(actividad)
   const actual = etapaActual(actividad)
   const opciones = { ritualAbierto: Boolean(ritual?.abierto) }
@@ -228,9 +242,12 @@ export function construirNavActividad({
   const idMiEquipo = actividad.idMiEquipo ?? null
   const enMiEquipo = !organiza && idEquipoAbierto !== null && idEquipoAbierto === idMiEquipo
   const enProceso = SECCIONES_PROCESO.includes(seccion)
+  // El equipo cuyas secciones van en los menús Proyecto y Proceso.
+  const idEquipoMenus = organiza ? (idEquipoAbierto ?? idEquipoSupervisado) : idMiEquipo
+  const enEquipoMenus = organiza ? idEquipoAbierto !== null : enMiEquipo
 
-  // La pestaña marcada: en el propio equipo, Proyecto o Proceso; en
-  // cualquier otro equipo, Equipos.
+  // La pestaña marcada: dentro de un equipo (el propio, o cualquiera para
+  // quien organiza), Proyecto o Proceso.
   // Formación es una pestaña de Desarrollo, pero quien participa también la
   // abre desde Inscripción (el aviso de Descripción): ahí no marca nada, para
   // no mostrar las pestañas de una etapa que todavía no empieza.
@@ -239,7 +256,9 @@ export function construirNavActividad({
       ? ['supervision', 'formacion']
       : undefined
   const marcada: [EtapaActividad, Subetapa] | undefined = idEquipoAbierto
-    ? ['supervision', enMiEquipo ? (enProceso ? 'proceso' : 'proyecto') : 'equipos']
+    ? enEquipoMenus
+      ? ['supervision', enProceso ? 'proceso' : 'proyecto']
+      : undefined
     : (('pestana' in contexto ? contexto.pestana : undefined) ??
       formacion ??
       SUBETAPA_POR_SECCION[seccion])
@@ -259,6 +278,20 @@ export function construirNavActividad({
         }
       : null
 
+  // Quien organiza lee las bitácoras de los integrantes del equipo.
+  const bitacorasDe = (idEquipo: string): PestanaNav | null =>
+    bitacoraHabilitada(actividad.configuracion?.bitacora_individual)
+      ? {
+          clave: 'bitacoras',
+          etiqueta: 'Bitácoras',
+          to: `/equipos/${idEquipo}/bitacoras`,
+          activo: seccion === 'bitacoras' || seccion === 'bitacora-integrante',
+          // En la bitácora de una persona, el menú dice de quién es: la
+          // pantalla ya no repite el nombre en un título propio.
+          etiquetaActual: nombreIntegrante ? `Bitácora de ${nombreIntegrante}` : undefined,
+        }
+      : null
+
   const pestanas: PestanaNav[] = subetapasDe(actividad, etapaVista, opciones).map((s) => {
     const pestana: PestanaNav = {
       clave: s.clave,
@@ -273,51 +306,30 @@ export function construirNavActividad({
     if (s.clave === 'formacion' && cursosNuevos > 0) {
       pestana.aviso = `${cursosNuevos} ${cursosNuevos === 1 ? 'curso nuevo' : 'cursos nuevos'} sin ver`
     }
-    if (idMiEquipo && s.clave === 'proyecto') {
-      pestana.menu = seccionesProyecto(actividad, idMiEquipo, enMiEquipo ? seccion : null)
+    if (idEquipoMenus && s.clave === 'proyecto') {
+      pestana.menu = seccionesProyecto(actividad, idEquipoMenus, enEquipoMenus ? seccion : null)
     }
-    if (idMiEquipo && s.clave === 'proceso') {
-      pestana.menu = seccionesProceso(idMiEquipo, enMiEquipo ? aspecto : null, bitacoraPropia)
+    if (idEquipoMenus && s.clave === 'proceso') {
+      pestana.menu = seccionesProceso(
+        idEquipoMenus,
+        enEquipoMenus ? aspecto : null,
+        organiza ? bitacorasDe(idEquipoMenus) : bitacoraPropia,
+      )
     }
     return pestana
   })
 
-  let navEquipo: NavEquipo | undefined
-  if (idEquipoAbierto && !enMiEquipo) {
-    const menus: PestanaNav[] = [
-      {
-        clave: 'proyecto',
-        etiqueta: 'Proyecto',
-        activo: !enProceso,
-        menu: seccionesProyecto(actividad, idEquipoAbierto, seccion),
-      },
-    ]
-    // Quien participa, en otro equipo, solo ve lo que el equipo produce.
-    if (organiza) {
-      const bitacoras = bitacoraHabilitada(actividad.configuracion?.bitacora_individual)
-        ? {
-            clave: 'bitacoras',
-            etiqueta: 'Bitácoras',
-            to: `/equipos/${idEquipoAbierto}/bitacoras`,
-            activo: seccion === 'bitacoras' || seccion === 'bitacora-integrante',
-            // En la bitácora de una persona, el menú dice de quién es: la
-            // pantalla ya no repite el nombre en un título propio.
-            etiquetaActual: nombreIntegrante ? `Bitácora de ${nombreIntegrante}` : undefined,
-          }
-        : null
-      menus.push({
-        clave: 'proceso',
-        etiqueta: 'Proceso colaborativo',
-        activo: enProceso,
-        menu: seccionesProceso(idEquipoAbierto, aspecto, bitacoras),
-      })
-    }
-    navEquipo = {
-      nombre: equipo?.nombre ?? 'Equipo',
-      volver: { etiqueta: 'Equipos', to: rutaSubetapa(id, 'supervision', 'equipos') },
-      menus,
-    }
-  }
+  const selectorEquipo: SelectorEquipo | undefined =
+    organiza && idEquipoAbierto
+      ? {
+          idActual: idEquipoAbierto,
+          opciones: equipos.map((e) => ({
+            id: e.id,
+            nombre: e.nombre,
+            to: mismaSeccionEn(e.id, seccion, aspecto),
+          })),
+        }
+      : undefined
 
   const cierre = fechaDeCierre(actividad)
   const quien = organiza
@@ -344,6 +356,6 @@ export function construirNavActividad({
     })),
     marcada:
       marcada && marcada[0] === actual ? { etapa: marcada[0], subetapa: marcada[1] } : undefined,
-    equipo: navEquipo,
+    selectorEquipo,
   }
 }

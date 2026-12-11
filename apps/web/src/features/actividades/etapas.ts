@@ -57,7 +57,6 @@ export type Subetapa =
   | 'proceso'
   | 'formacion'
   | 'evaluacion'
-  | 'confirmar'
   | 'reconocimientos'
   | 'calificaciones'
   | 'publicacion'
@@ -114,14 +113,20 @@ export function subetapasDe(
       ]
     }
     if (etapa === 'supervision') {
+      // Proyecto y Proceso, como para quien participa, pero de un equipo que
+      // se elige con un selector en la pantalla (igual que Evaluación y
+      // retroalimentación): sin un espacio de equipo aparte. Ver la lista de
+      // equipos e integrantes ya está en Creación de equipos.
       return [
         sub('planeacion', 'Operación de la planeación'),
-        sub('equipos', 'Equipos'),
+        ...(proyectoHabilitado(actividad) ? [sub('proyecto', 'Proyecto')] : []),
+        sub('proceso', 'Proceso colaborativo'),
         sub('evaluacion', 'Evaluación y retroalimentación'),
       ]
     }
+    // Sin Confirmar cierre: para archivar antes basta con acortar los días
+    // para reconocer en Planeación.
     return [
-      sub('confirmar', 'Confirmar cierre'),
       ...(reconocimientos
         ? [sub('reconocimientos', 'Otorgar reconocimientos', ritualAbierto)]
         : []),
@@ -131,16 +136,14 @@ export function subetapasDe(
   }
 
   if (etapa === 'creacion') {
-    // Quien participa solo elige equipo si la formación es autogestionada.
-    const autogestionada = actividad.configuracion?.formacion_equipos !== 'manual'
-    return [
-      sub('descripcion', 'Descripción'),
-      ...(autogestionada ? [sub('equipos', 'Conformación de equipos')] : []),
-    ]
+    // Conformación de equipos es también donde se ven los equipos y sus
+    // integrantes: siempre está. Elegir equipo depende de las capacidades
+    // (solo con formación autogestionada).
+    return [sub('descripcion', 'Descripción'), sub('equipos', 'Conformación de equipos')]
   }
   if (etapa === 'supervision') {
     // Proyecto y Proceso son el espacio del propio equipo (menús con sus
-    // secciones); las demás pestañas se conservan de antes.
+    // secciones). Los demás equipos se ven en Conformación de equipos.
     return [
       ...(rutaProyecto(actividad) ? [sub('proyecto', 'Proyecto')] : []),
       ...(actividad.idMiEquipo ? [sub('proceso', 'Proceso colaborativo')] : []),
@@ -148,7 +151,6 @@ export function subetapasDe(
       // en Inscripción se entera por el aviso de Descripción.
       sub('formacion', 'Formación'),
       sub('planeacion', 'Operación de la planeación'),
-      sub('equipos', 'Equipos'),
       sub('evaluacion', 'Evaluación y retroalimentación'),
     ]
   }
@@ -184,17 +186,29 @@ export function rutaSubetapa(idActividad: string, etapa: EtapaActividad, subetap
   return `/actividades/${idActividad}/${etapa}/${subetapa}`
 }
 
-/** La primera sección habilitada del proyecto del propio equipo. */
-export function rutaProyecto(actividad: Actividad): string | null {
-  if (!actividad.idMiEquipo) return null
-  const seccion = SECCIONES_ESPACIO_EQUIPO.find((s) => estaHabilitada(actividad, s))
-  return seccion ? `/equipos/${actividad.idMiEquipo}/${seccion}` : null
+function proyectoHabilitado(actividad: Actividad): boolean {
+  return SECCIONES_ESPACIO_EQUIPO.some((s) => estaHabilitada(actividad, s))
 }
 
-/** El primer aspecto del proceso del propio equipo. */
-export function rutaProceso(actividad: Actividad): string | null {
-  if (!actividad.idMiEquipo) return null
-  return `/equipos/${actividad.idMiEquipo}/proceso/${TAREAS_PROCESO_COLABORATIVO[0].tarea}`
+/** La primera sección habilitada del proyecto de un equipo: el propio, si no
+ * se dice otro. */
+export function rutaProyecto(
+  actividad: Actividad,
+  idEquipo: string | null = actividad.idMiEquipo ?? null,
+): string | null {
+  if (!idEquipo) return null
+  const seccion = SECCIONES_ESPACIO_EQUIPO.find((s) => estaHabilitada(actividad, s))
+  return seccion ? `/equipos/${idEquipo}/${seccion}` : null
+}
+
+/** El primer aspecto del proceso de un equipo: el propio, si no se dice
+ * otro. */
+export function rutaProceso(
+  actividad: Actividad,
+  idEquipo: string | null = actividad.idMiEquipo ?? null,
+): string | null {
+  if (!idEquipo) return null
+  return `/equipos/${idEquipo}/proceso/${TAREAS_PROCESO_COLABORATIVO[0].tarea}`
 }
 
 /** A dónde lleva cada pestaña. En una etapa que todavía no empieza, todas
@@ -205,6 +219,9 @@ export function destinoSubetapa(
   subetapa: Subetapa,
 ): string {
   if (etapaFutura(actividad, etapa)) return rutaSubetapa(actividad.id, etapa, subetapa)
+  // Quien organiza no tiene equipo propio: la pestaña abre la ruta de la
+  // etapa, que lleva al último equipo que revisó (o al primero).
+  if (organizaActividad(actividad)) return rutaSubetapa(actividad.id, etapa, subetapa)
   const equipo =
     subetapa === 'proyecto'
       ? rutaProyecto(actividad)
@@ -255,7 +272,9 @@ export function resolverSubetapa(
       to: destinoSubetapa(actividad, etapa, subetapaInicial(actividad, etapa, opciones)),
     }
   }
-  if (def.clave === 'proyecto' || def.clave === 'proceso' || def.clave === 'formacion') {
+  const deEquipoPropio =
+    (def.clave === 'proyecto' || def.clave === 'proceso') && !organizaActividad(actividad)
+  if (deEquipoPropio || def.clave === 'formacion') {
     return { tipo: 'redirigir', to: destinoSubetapa(actividad, etapa, def.clave) }
   }
   return { tipo: 'mostrar', etapa, subetapa: def.clave }
@@ -275,11 +294,11 @@ const ETIQUETA_SUBETAPA_ORGANIZA: Record<EtapaActividad, Partial<Record<Subetapa
   },
   supervision: {
     planeacion: 'Operación de la planeación',
-    equipos: 'Equipos',
+    proyecto: 'Proyecto',
+    proceso: 'Proceso colaborativo',
     evaluacion: 'Evaluación y retroalimentación',
   },
   cierre: {
-    confirmar: 'Confirmar cierre',
     reconocimientos: 'Otorgar reconocimientos',
     calificaciones: 'Calificaciones',
     publicacion: 'Publicación de proyectos',
@@ -295,7 +314,7 @@ const SUBETAPA_POR_FASE_CREACION: Partial<Record<FaseActividad, Subetapa>> = {
 const SUBETAPA_INICIAL_TARJETA: Record<EtapaActividad, Subetapa> = {
   creacion: 'descripcion',
   supervision: 'planeacion',
-  cierre: 'confirmar',
+  cierre: 'publicacion',
 }
 
 export interface UltimaSubetapa {

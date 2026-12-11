@@ -2,15 +2,12 @@ import type { ElementoConCalendario, FuncionSeguimiento, Periodicidad } from '@p
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   buscarActividadPorClave,
-  cerrarInscripcion,
   configurarFuncion,
   actualizarPeriodo,
   crearActividad,
   definirPeriodos,
   editarActividad,
   fijarLimitesEquipo,
-  iniciarCierre,
-  archivarActividad,
   obtenerActividad,
   obtenerActividades,
   obtenerParticipantes,
@@ -52,39 +49,6 @@ export function useActividad(id: string, opciones?: { enabled?: boolean }) {
 // listado: el cambio de fase modifica tanto las capacidades como el badge
 // que "Mis actividades" pinta para ella (docs/diseno-desarrollo-nucleo.md
 // §4.2, fila "Avanzar de fase").
-export function useCerrarInscripcionMutation(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => cerrarInscripcion(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: claveActividad(id) })
-      queryClient.invalidateQueries({ queryKey: CLAVE_ACTIVIDADES })
-    },
-  })
-}
-
-export function useIniciarCierreMutation(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => iniciarCierre(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: claveActividad(id) })
-      queryClient.invalidateQueries({ queryKey: CLAVE_ACTIVIDADES })
-    },
-  })
-}
-
-export function useArchivarMutation(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => archivarActividad(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: claveActividad(id) })
-      queryClient.invalidateQueries({ queryKey: CLAVE_ACTIVIDADES })
-    },
-  })
-}
-
 // Autoguardado por campo: cada control de PantallaConfiguracion llama a
 // mutateAsync por su cuenta y sigue su propio estado local de
 // guardando/guardado/error (el objeto de mutación compartido solo importa

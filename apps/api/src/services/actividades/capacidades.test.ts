@@ -28,7 +28,7 @@ function actor(
 describe('autorizar: regla transversal de actividad archivada', () => {
   it('rechaza por fase a cualquier rol, incluido el organizador', () => {
     for (const rol of ['organizador', 'co_organizador', 'participante'] as const) {
-      const resultado = autorizar(actor(rol), 'cerrar_inscripcion', { estado: 'archivada' })
+      const resultado = autorizar(actor(rol), 'configurar_funciones', { estado: 'archivada' })
       expect(resultado).toEqual({ concedido: false, motivo: 'fase' })
     }
   })
@@ -41,126 +41,10 @@ describe('autorizar: membresía desactivada', () => {
       estadoMembresia: 'desactivada',
       permisos: new Set(),
     }
-    expect(autorizar(desactivado, 'cerrar_inscripcion', { estado: 'inscripcion' })).toEqual({
+    expect(autorizar(desactivado, 'configurar_funciones', { estado: 'inscripcion' })).toEqual({
       concedido: false,
       motivo: 'rol',
     })
-  })
-})
-
-describe('autorizar: cerrar_inscripcion', () => {
-  it('el organizador solo puede en fase inscripción', () => {
-    for (const estado of TODAS_LAS_FASES) {
-      const resultado = autorizar(actor('organizador'), 'cerrar_inscripcion', { estado })
-      if (estado === 'inscripcion') {
-        expect(resultado).toEqual({ concedido: true })
-      } else {
-        expect(resultado.concedido).toBe(false)
-      }
-    }
-  })
-
-  it('un co-organizador sin el permiso gestionar_inscripcion no puede', () => {
-    const resultado = autorizar(
-      actor('co_organizador', ['configurar_actividad']),
-      'cerrar_inscripcion',
-      {
-        estado: 'inscripcion',
-      },
-    )
-    expect(resultado).toEqual({ concedido: false, motivo: 'rol' })
-  })
-
-  it('un co-organizador con el permiso gestionar_inscripcion sí puede', () => {
-    const resultado = autorizar(
-      actor('co_organizador', ['gestionar_inscripcion']),
-      'cerrar_inscripcion',
-      {
-        estado: 'inscripcion',
-      },
-    )
-    expect(resultado).toEqual({ concedido: true })
-  })
-
-  it('un participante nunca puede', () => {
-    const resultado = autorizar(actor('participante'), 'cerrar_inscripcion', {
-      estado: 'inscripcion',
-    })
-    expect(resultado).toEqual({ concedido: false, motivo: 'rol' })
-  })
-})
-
-describe('autorizar: iniciar_cierre', () => {
-  it('el organizador solo puede en fase desarrollo', () => {
-    for (const estado of TODAS_LAS_FASES) {
-      const resultado = autorizar(actor('organizador'), 'iniciar_cierre', { estado })
-      if (estado === 'desarrollo') {
-        expect(resultado).toEqual({ concedido: true })
-      } else {
-        expect(resultado.concedido).toBe(false)
-      }
-    }
-  })
-
-  it('un co-organizador sin el permiso iniciar_cierre_y_archivar no puede', () => {
-    const resultado = autorizar(
-      actor('co_organizador', ['configurar_actividad']),
-      'iniciar_cierre',
-      { estado: 'desarrollo' },
-    )
-    expect(resultado).toEqual({ concedido: false, motivo: 'rol' })
-  })
-
-  it('un co-organizador con el permiso iniciar_cierre_y_archivar sí puede', () => {
-    const resultado = autorizar(
-      actor('co_organizador', ['iniciar_cierre_y_archivar']),
-      'iniciar_cierre',
-      { estado: 'desarrollo' },
-    )
-    expect(resultado).toEqual({ concedido: true })
-  })
-
-  it('un participante nunca puede', () => {
-    const resultado = autorizar(actor('participante'), 'iniciar_cierre', {
-      estado: 'desarrollo',
-    })
-    expect(resultado).toEqual({ concedido: false, motivo: 'rol' })
-  })
-})
-
-describe('autorizar: archivar', () => {
-  it('el organizador solo puede en fase cierre', () => {
-    for (const estado of TODAS_LAS_FASES) {
-      const resultado = autorizar(actor('organizador'), 'archivar', { estado })
-      if (estado === 'cierre') {
-        expect(resultado).toEqual({ concedido: true })
-      } else {
-        expect(resultado.concedido).toBe(false)
-      }
-    }
-  })
-
-  it('un co-organizador sin el permiso iniciar_cierre_y_archivar no puede', () => {
-    const resultado = autorizar(actor('co_organizador', ['configurar_actividad']), 'archivar', {
-      estado: 'cierre',
-    })
-    expect(resultado).toEqual({ concedido: false, motivo: 'rol' })
-  })
-
-  it('un co-organizador con el permiso iniciar_cierre_y_archivar sí puede', () => {
-    const resultado = autorizar(
-      actor('co_organizador', ['iniciar_cierre_y_archivar']),
-      'archivar',
-      {
-        estado: 'cierre',
-      },
-    )
-    expect(resultado).toEqual({ concedido: true })
-  })
-
-  it('un participante nunca puede', () => {
-    const resultado = autorizar(actor('participante'), 'archivar', { estado: 'cierre' })
-    expect(resultado).toEqual({ concedido: false, motivo: 'rol' })
   })
 })
 
@@ -302,9 +186,6 @@ const ACCIONES_DE_ACTIVIDADES: AccionActividad[] = [
   'configurar_funciones',
   'ajustar_funciones',
   'ajustar_periodos',
-  'cerrar_inscripcion',
-  'iniciar_cierre',
-  'archivar',
   'agregar_coorganizador',
   'ajustar_fechas',
 ]
@@ -565,7 +446,6 @@ describe('capacidadesDe', () => {
       new Set([
         'configurar_funciones',
         'ajustar_periodos',
-        'cerrar_inscripcion',
         'agregar_coorganizador',
         'configurar_calificacion',
         'ajustar_fechas',
@@ -582,7 +462,6 @@ describe('capacidadesDe', () => {
     expect(capacidades).toContain('elegir_equipo')
     expect(capacidades).toContain('cerrar_formacion')
     expect(capacidades).not.toContain('generar_propuesta_equipos')
-    expect(capacidades).not.toContain('cerrar_inscripcion')
   })
 
   it('un participante no obtiene ninguna acción de Actividades en ninguna fase', () => {
