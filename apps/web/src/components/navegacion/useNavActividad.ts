@@ -1,5 +1,5 @@
 import { useActividad } from '../../features/actividades'
-import { leerEquipoSupervisado } from '../../features/actividades/ultimaSubetapa'
+import { useEquipoSupervisado } from '../../features/actividades/ultimaSubetapa'
 import { useEquipo, useEquipos } from '../../features/equipos/useEquipos'
 import { useRitual } from '../../features/insignias'
 // Directo del hook, no del índice de Formación: el índice exporta pantallas
@@ -51,7 +51,7 @@ export function useNavActividad(contexto: ContextoNav | undefined): EstadoNavAct
       actividad?.fase === 'archivada')
   const equiposQuery = useEquipos(idActividad, { enabled: Boolean(idActividad) && conEquipos })
   const equipos = conEquipos ? (equiposQuery.data?.equipos ?? []) : []
-  const recordado = idActividad ? leerEquipoSupervisado(idActividad) : null
+  const recordado = useEquipoSupervisado(idActividad)
   const idEquipoSupervisado =
     idEquipoContexto || equipos.find((e) => e.id === recordado)?.id || equipos[0]?.id || null
 

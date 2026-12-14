@@ -5,13 +5,13 @@ import {
   type RetroalimentacionDeEquipo,
   type SeccionRetroalimentacion,
 } from '@plataforma/shared'
-import { useId, useState, type ChangeEvent } from 'react'
+import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
 import { AvisoError, Badge, Card, IconoCargando, Select } from '../../components/ui'
 import { useActividad, type Actividad } from '../actividades'
 import { estaHabilitada } from '../actividades/espacioEquipo'
-import { guardarEquipoSupervisado, leerEquipoSupervisado } from '../actividades/ultimaSubetapa'
+import { guardarEquipoSupervisado, useEquipoSupervisado } from '../actividades/ultimaSubetapa'
 import { IconoChevron } from './IconoChevron'
 import { ListaComentarios } from './ListaComentarios'
 import {
@@ -146,6 +146,16 @@ function Parte({
 function VistaOrganiza({ actividad }: { actividad: Actividad }) {
   const consulta = useRetroalimentacion(actividad.id)
   const [parametros, setParametros] = useSearchParams()
+  const recordado = useEquipoSupervisado(actividad.id)
+  // El mismo equipo que se revisa en Proyecto y Proceso, si no se pide otro.
+  const equipos = consulta.data?.equipos ?? []
+  const pedido = parametros.get('equipo') ?? recordado
+  const idEquipo = (equipos.find((e) => e.id === pedido) ?? equipos[0])?.id
+  // El que se ve, venga del selector o de la URL (un enlace, el historial
+  // del navegador), pasa a ser el que siguen Proyecto y Proceso.
+  useEffect(() => {
+    if (idEquipo) guardarEquipoSupervisado(actividad.id, idEquipo)
+  }, [actividad.id, idEquipo])
 
   if (consulta.isPending) {
     return (
@@ -156,7 +166,7 @@ function VistaOrganiza({ actividad }: { actividad: Actividad }) {
   }
   if (consulta.isError) return <AvisoError mensaje={consulta.error.message} />
 
-  const { equipos, retroalimentacion, resumen } = consulta.data
+  const { retroalimentacion, resumen } = consulta.data
   if (equipos.length === 0) {
     return (
       <Card>
@@ -164,9 +174,7 @@ function VistaOrganiza({ actividad }: { actividad: Actividad }) {
       </Card>
     )
   }
-  // El mismo equipo que se revisa en Proyecto y Proceso, si no se pide otro.
-  const pedido = parametros.get('equipo') ?? leerEquipoSupervisado(actividad.id)
-  const equipo = equipos.find((e) => e.id === pedido) ?? equipos[0]
+  const equipo = equipos.find((e) => e.id === idEquipo) ?? equipos[0]
 
   return (
     <>
@@ -174,10 +182,9 @@ function VistaOrganiza({ actividad }: { actividad: Actividad }) {
         <Select
           label="Equipo"
           value={equipo.id}
-          onChange={(evento: ChangeEvent<HTMLSelectElement>) => {
-            guardarEquipoSupervisado(actividad.id, evento.target.value)
+          onChange={(evento: ChangeEvent<HTMLSelectElement>) =>
             setParametros({ equipo: evento.target.value }, { replace: true })
-          }}
+          }
         >
           {equipos.map((e) => (
             <option key={e.id} value={e.id}>

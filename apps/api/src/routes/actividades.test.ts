@@ -562,6 +562,49 @@ describe('PUT /api/actividades/:id/configuracion/:funcion', () => {
   })
 })
 
+// El cierre de la inscripción ya no tiene disparo manual: lo hace la tarea
+// programada al vencer la fecha. La carrera con una unión que llega a la vez
+// sigue existiendo, y la protege el FOR SHARE de unirseConClave.
+describe('cierre de la inscripción y una unión simultánea', () => {
+  it('una unión que llega mientras se cierra la inscripción no crea una membresía tardía', async () => {
+    const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
+    const cookieParticipante = await registrarYObtenerCookie('grace@ejemplo.com')
+    const cookieTardio = await registrarYObtenerCookie('lovelace@ejemplo.com')
+    const { id, claveIngreso } = await crearActividad(cookieOrganizador)
+    await unirseComoParticipante(claveIngreso, cookieParticipante)
+
+    // Un cierre a medio commit: la actividad ya cambió de estado dentro de su
+    // transacción, pero otra conexión todavía la ve en inscripción.
+    let terminarCierre!: () => void
+    let cierreEscrito!: () => void
+    const escrito = new Promise<void>((resolver) => (cierreEscrito = resolver))
+    const cierre = prisma.$transaction(async (tx) => {
+      await tx.actividad.update({
+        where: { idActividad: id },
+        data: { estado: 'formacion_equipos' },
+      })
+      cierreEscrito()
+      await new Promise<void>((resolver) => (terminarCierre = resolver))
+    })
+    await escrito
+
+    const union = request(app)
+      .post(`/api/claves/${claveIngreso}/union`)
+      .set('Cookie', cookieTardio)
+      .then((respuesta) => respuesta)
+    await new Promise((resolver) => setTimeout(resolver, 200))
+    terminarCierre()
+    await cierre
+    const respuestaUnion = await union
+
+    expect(respuestaUnion.status).toBe(404)
+    const participantes = await prisma.membresia.count({
+      where: { idActividad: id, rol: 'participante' },
+    })
+    expect(participantes).toBe(1)
+  })
+})
+
 describe('PUT /api/actividades/:id/coorganizadores/:idUsuario', () => {
   it('agrega a un usuario sin membresía previa como co-organizador con el conjunto de permisos por defecto', async () => {
     const cookieOrganizador = await registrarYObtenerCookie('ada@ejemplo.com')
