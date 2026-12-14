@@ -27,8 +27,9 @@ function Chevron() {
   )
 }
 
-// Margen entre el menú y el borde de la ventana.
+// Margen entre el menú y el borde de la ventana, y entre el menú y su botón.
 const MARGEN_VENTANA = 8
+const SEPARACION = 4
 
 // Un botón que abre la lista de secciones de un grupo (Proyecto, Proceso
 // colaborativo) y dice cuál está abierta: "Proyecto: Metas". Escape y clic
@@ -41,7 +42,12 @@ export function MenuNav({ etiqueta, items, apariencia = 'boton' }: MenuNavProps)
   const contenedor = useRef<HTMLDivElement>(null)
   const boton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLUListElement>(null)
-  const [posicion, setPosicion] = useState<{ top: number; left: number; minWidth: number }>()
+  const [posicion, setPosicion] = useState<{
+    top: number
+    left: number
+    minWidth: number
+    maxHeight: number
+  }>()
   const actual = items.find((item) => item.activo)
 
   useEffect(() => {
@@ -63,18 +69,29 @@ export function MenuNav({ etiqueta, items, apariencia = 'boton' }: MenuNavProps)
   }, [abierto])
 
   // Antes de pintarse, y otra vez si la página o las pestañas se desplazan o
-  // cambia el ancho de la ventana. Nunca se sale por la derecha.
+  // cambia el tamaño de la ventana. Nunca se sale por la derecha; si abajo no
+  // cabe y arriba hay más lugar, abre hacia arriba; y nunca es más alta que
+  // el espacio que tiene (se desplaza por dentro): una lista fija no alarga
+  // la página, así que lo que quedara fuera de la ventana no se alcanzaría.
   useLayoutEffect(() => {
     if (!abierto) return
     function ubicar() {
       const caja = boton.current?.getBoundingClientRect()
       if (!caja) return
       const ancho = menu.current?.offsetWidth ?? 0
+      const alto = menu.current?.scrollHeight ?? 0
       const maximo = window.innerWidth - ancho - MARGEN_VENTANA
+      const abajo = window.innerHeight - caja.bottom - SEPARACION - MARGEN_VENTANA
+      const arriba = caja.top - SEPARACION - MARGEN_VENTANA
+      const haciaArriba = alto > abajo && arriba > abajo
+      const espacio = haciaArriba ? arriba : abajo
       setPosicion({
-        top: caja.bottom + 4,
+        top: haciaArriba
+          ? caja.top - SEPARACION - Math.min(alto, espacio)
+          : caja.bottom + SEPARACION,
         left: Math.max(MARGEN_VENTANA, Math.min(caja.left, maximo)),
         minWidth: caja.width,
+        maxHeight: espacio,
       })
     }
     ubicar()

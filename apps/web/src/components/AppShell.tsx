@@ -575,6 +575,8 @@ export function AppShell({
           .filter(Boolean)
           .join(' ')}
         aria-label="Menú"
+        role={menuAbierto ? 'dialog' : undefined}
+        aria-modal={menuAbierto || undefined}
         onClick={alHacerClicEnPanel}
       >
         {/* Arriba y abajo quedan fijos (marca y cuenta); solo se
@@ -695,7 +697,8 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className={styles.columna}>
+      {/* Con el panel abierto, el lector de pantalla tampoco recorre lo de atrás. */}
+      <div className={styles.columna} inert={menuAbierto}>
         {enActividad ? (
           nav ? (
             <EncabezadoActividad nav={nav} ayuda={botonAyuda} acciones={accionesActividad} />

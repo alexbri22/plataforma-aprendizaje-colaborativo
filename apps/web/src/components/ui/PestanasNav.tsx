@@ -37,15 +37,22 @@ export function PestanasNav({ label, items, tamano = 'md' }: PestanasNavProps) {
 
   // Cuando la fila se desplaza de lado (pantalla angosta), la pestaña abierta
   // queda a la vista aunque esté al final.
+  // También al cambiar el ancho (girar la tableta, angostar la ventana): la
+  // fila puede empezar a desplazarse sin que cambie la pestaña abierta.
   useLayoutEffect(() => {
-    const ul = lista.current
-    const activa = ul?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!ul || !activa || ul.scrollWidth <= ul.clientWidth) return
-    const caja = activa.getBoundingClientRect()
-    const izquierda = caja.left - ul.getBoundingClientRect().left + ul.scrollLeft
-    const derecha = izquierda + caja.width
-    if (izquierda < ul.scrollLeft) ul.scrollLeft = izquierda
-    else if (derecha > ul.scrollLeft + ul.clientWidth) ul.scrollLeft = derecha - ul.clientWidth
+    function mostrarActiva() {
+      const ul = lista.current
+      const activa = ul?.querySelector<HTMLElement>('[aria-current="page"]')
+      if (!ul || !activa || ul.scrollWidth <= ul.clientWidth) return
+      const caja = activa.getBoundingClientRect()
+      const izquierda = caja.left - ul.getBoundingClientRect().left + ul.scrollLeft
+      const derecha = izquierda + caja.width
+      if (izquierda < ul.scrollLeft) ul.scrollLeft = izquierda
+      else if (derecha > ul.scrollLeft + ul.clientWidth) ul.scrollLeft = derecha - ul.clientWidth
+    }
+    mostrarActiva()
+    window.addEventListener('resize', mostrarActiva)
+    return () => window.removeEventListener('resize', mostrarActiva)
   }, [claveActiva])
 
   return (

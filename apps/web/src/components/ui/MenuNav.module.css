@@ -65,6 +65,7 @@
 }
 
 .menu {
+  overflow-y: auto;
   position: fixed;
   z-index: 30;
   max-width: calc(100vw - 2 * var(--space-2));
