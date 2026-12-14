@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import type { EtapaActividad, Subetapa, UltimaSubetapa } from './etapas'
 
 // La última pestaña que la persona abrió en cada actividad: la tarjeta la
@@ -26,4 +27,44 @@ export function guardarUltimaSubetapa(
   } catch {
     // Sin almacenamiento solo no se recuerda.
   }
+}
+
+// El último equipo que quien organiza revisó en Proyecto o Proceso: las
+// pestañas y el selector de equipo vuelven a él.
+const claveEquipo = (idActividad: string) => `co3.actividad.${idActividad}.equipo`
+
+export function leerEquipoSupervisado(idActividad: string): string | null {
+  try {
+    return localStorage.getItem(claveEquipo(idActividad))
+  } catch {
+    return null
+  }
+}
+
+// Quien lo guarda (el selector, Retroalimentación) avisa a quien lo lee (los
+// menús Proyecto y Proceso): sin el aviso, los menús seguirían en el equipo
+// anterior hasta el siguiente render.
+const suscriptores = new Set<() => void>()
+
+export function guardarEquipoSupervisado(idActividad: string, idEquipo: string) {
+  if (leerEquipoSupervisado(idActividad) === idEquipo) return
+  try {
+    localStorage.setItem(claveEquipo(idActividad), idEquipo)
+  } catch {
+    // Sin almacenamiento solo no se recuerda.
+  }
+  suscriptores.forEach((avisar) => avisar())
+}
+
+function suscribir(avisar: () => void) {
+  suscriptores.add(avisar)
+  return () => {
+    suscriptores.delete(avisar)
+  }
+}
+
+export function useEquipoSupervisado(idActividad: string): string | null {
+  return useSyncExternalStore(suscribir, () =>
+    idActividad ? leerEquipoSupervisado(idActividad) : null,
+  )
 }

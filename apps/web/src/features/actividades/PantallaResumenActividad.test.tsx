@@ -1,15 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Usuario } from '../cuentas/api'
-import {
-  cerrarInscripcion,
-  iniciarCierre,
-  obtenerActividad,
-  obtenerParticipantes,
-} from './actividades.api'
+import { obtenerActividad, obtenerParticipantes } from './actividades.api'
 import { PantallaResumenActividad } from './PantallaResumenActividad'
 import type { Actividad } from './tipos'
 
@@ -54,8 +49,6 @@ vi.mock('./actividades.api', async () => {
   return {
     ...real,
     obtenerActividad: vi.fn(),
-    cerrarInscripcion: vi.fn(),
-    iniciarCierre: vi.fn(),
     obtenerParticipantes: vi.fn().mockResolvedValue([]),
   }
 })
@@ -101,14 +94,12 @@ const ACTIVIDAD_BASE: Actividad = {
   fechaLimiteInscripcion: '2026-09-05',
   plazoCierreDias: 10,
   numeroEquiposEsperado: 3,
-  capacidades: ['configurar_funciones', 'cerrar_inscripcion', 'agregar_coorganizador'],
+  capacidades: ['configurar_funciones', 'agregar_coorganizador'],
 }
 
 describe('PantallaResumenActividad', () => {
   beforeEach(() => {
     vi.mocked(obtenerActividad).mockReset()
-    vi.mocked(cerrarInscripcion).mockReset()
-    vi.mocked(iniciarCierre).mockReset()
     vi.mocked(obtenerParticipantes).mockReset().mockResolvedValue([])
   })
 
@@ -120,38 +111,6 @@ describe('PantallaResumenActividad', () => {
     expect(
       await screen.findByText('No encontramos esta actividad, o ya no formas parte de ella.'),
     ).toBeInTheDocument()
-  })
-
-  it('muestra el botón de iniciar cierre cuando esa capacidad está presente', async () => {
-    vi.mocked(obtenerActividad).mockResolvedValue({
-      ...ACTIVIDAD_BASE,
-      fase: 'desarrollo',
-      capacidades: ['iniciar_cierre'],
-    })
-
-    renderPantalla(ACTIVIDAD_BASE.id)
-
-    expect(await screen.findByRole('button', { name: 'Iniciar cierre ahora' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Cerrar inscripción/ })).not.toBeInTheDocument()
-  })
-
-  it('pide confirmación y solo inicia el cierre tras confirmar', async () => {
-    const usuario = userEvent.setup()
-    const actividadEnDesarrollo: Actividad = {
-      ...ACTIVIDAD_BASE,
-      fase: 'desarrollo',
-      capacidades: ['iniciar_cierre'],
-    }
-    vi.mocked(obtenerActividad).mockResolvedValue(actividadEnDesarrollo)
-    vi.mocked(iniciarCierre).mockResolvedValueOnce({ ...actividadEnDesarrollo, capacidades: [] })
-
-    renderPantalla(ACTIVIDAD_BASE.id)
-
-    await usuario.click(await screen.findByRole('button', { name: 'Iniciar cierre ahora' }))
-    expect(iniciarCierre).not.toHaveBeenCalled()
-
-    await usuario.click(await screen.findByRole('button', { name: 'Sí, iniciar cierre' }))
-    await waitFor(() => expect(iniciarCierre).toHaveBeenCalledWith(ACTIVIDAD_BASE.id))
   })
 
   it('en Detalles dice cuántos se han unido; la lista está en Participantes', async () => {

@@ -29,7 +29,6 @@ import {
   ErrorFuncionConDatos,
   ErrorInscripcionCerrada,
   ErrorOrganizadorUnico,
-  ErrorSinParticipantes,
   ErrorValidacion,
   ErrorUsuarioNoEncontrado,
   ErrorYaEsMiembro,
@@ -719,19 +718,15 @@ export async function obtenerConfiguracionDeActividad(
 
 export type ActorTransicion = { tipo: 'usuario'; idUsuario: string } | { tipo: 'sistema' }
 
-// Escritura y evento de la transición Inscripción → Formación, compartidos
-// entre el disparo manual (cerrarInscripcion) y el automático por
-// vencimiento de fecha (transicionarActividadesVencidas). Ambos casos
-// escriben el mismo cambio; lo único que varía es el actor del evento
-// (docs/diseno-desarrollo-general.md §6.1, "las transiciones automáticas
-// por fecha son eventos del sistema").
+// Escritura y evento de la transición Inscripción → Formación, que ocurre
+// por vencimiento de la fecha límite (transicionarActividadesVencidas): es un
+// evento del sistema (docs/diseno-desarrollo-general.md §6.1). Para
+// adelantarla se mueve la fecha límite en Planeación; no hay disparo manual.
 //
-// El cambio es condicional a que la actividad siga en inscripción: quien
-// llama decidió la transición con una lectura previa, fuera de esta
-// transacción, y dos disparos simultáneos (un cierre manual y la tarea, o dos
-// cierres) la verían abierta a la vez. El UPDATE condicional serializa a los
-// dos sobre la fila; solo el que gana escribe el evento, y devuelve false el
-// que llegó tarde para que decida qué responder.
+// El cambio es condicional a que la actividad siga en inscripción: dos
+// corridas simultáneas de la tarea la verían abierta a la vez. El UPDATE
+// condicional serializa a las dos sobre la fila; solo la que gana escribe el
+// evento.
 async function escribirCierreInscripcion(
   tx: Prisma.TransactionClient,
   idActividad: string,
@@ -758,41 +753,6 @@ async function escribirCierreInscripcion(
     categoria: 'estructura',
   })
   return true
-}
-
-// POST /api/actividades/{id}/inscripcion/cierre (docs/diseno-desarrollo-nucleo.md
-// §7.4 y §7.7): cierra la inscripción y pasa a formación de equipos. La
-// clave de ingreso deja de admitir uniones como efecto colateral del cambio
-// de estado (exigirClaveParaUnirse solo busca en estado 'inscripcion'),
-// no por una escritura aparte.
-export async function cerrarInscripcion(
-  idActividad: string,
-  idUsuarioActor: string,
-  membresiaActor: MembresiaActor,
-): Promise<ActividadConCapacidades> {
-  const actividad = await cargarActividadConMembresiasYConfiguracion(idActividad)
-
-  const resultado = autorizar(contextoDe(membresiaActor), 'cerrar_inscripcion', {
-    estado: actividad.estado,
-  })
-  if (!resultado.concedido) {
-    lanzarErrorDeAutorizacion(resultado.motivo, 'La inscripción no está abierta en esta actividad.')
-  }
-
-  // Precondición de la transición (§7.4): "al menos un participante". Un
-  // solo participante sí basta (caso límite de la misma sección).
-  const numParticipantes = actividad.membresias.filter((m) => m.rol === 'participante').length
-  if (numParticipantes === 0) throw new ErrorSinParticipantes()
-
-  const cerrada = await prisma.$transaction((tx) =>
-    escribirCierreInscripcion(tx, idActividad, { tipo: 'usuario', idUsuario: idUsuarioActor }),
-  )
-  // Otro cierre ganó entre la lectura de arriba y la escritura: para este
-  // actor la fase ya no lo permite, igual que si hubiera llegado después.
-  if (!cerrada)
-    throw new ErrorFaseNoPermiteAccion('La inscripción no está abierta en esta actividad.')
-
-  return obtenerActividadPorId(idActividad, membresiaActor)
 }
 
 const DIA_EN_MS = 24 * 60 * 60 * 1000
@@ -954,62 +914,6 @@ async function escribirInicioDeCierre(
     categoria: 'estructura',
   })
   return true
-}
-
-// POST /api/actividades/{id}/cierre (docs/diseno-desarrollo-nucleo.md §7.4 y
-// §7.7): inicia el periodo de cierre. Sin precondición, a diferencia de
-// cerrarInscripcion (que exige al menos un participante). El único efecto
-// implementado hoy es el cambio de fase: abrir calificación y evaluaciones,
-// y caducar invitaciones pendientes (nucleo §7.4) no tienen qué hacer
-// todavía porque esos módulos no existen; el otorgamiento de insignias ya
-// no depende de este estado sino de la fecha de término
-// (insignias.service.ts, función ventana()). La misma transición ocurre sola
-// al terminar el día de término (transicionarActividadesVencidas); este
-// disparo manual la adelanta.
-export async function iniciarCierre(
-  idActividad: string,
-  idUsuarioActor: string,
-  membresiaActor: MembresiaActor,
-): Promise<ActividadConCapacidades> {
-  const actividad = await cargarActividadConMembresiasYConfiguracion(idActividad)
-  exigirAccion(
-    membresiaActor,
-    'iniciar_cierre',
-    actividad.estado,
-    'La actividad no está en desarrollo.',
-  )
-
-  const cerrada = await prisma.$transaction((tx) =>
-    escribirInicioDeCierre(tx, idActividad, { tipo: 'usuario', idUsuario: idUsuarioActor }),
-  )
-  // Otro disparo ganó entre la lectura de arriba y la escritura: mismo caso
-  // que cerrarInscripcion.
-  if (!cerrada) throw new ErrorFaseNoPermiteAccion('La actividad no está en desarrollo.')
-
-  return obtenerActividadPorId(idActividad, membresiaActor)
-}
-
-// POST /api/actividades/{id}/archivo (nucleo §7.4): adelanta Cierre →
-// Archivada, que ocurre sola al vencer el plazo de cierre
-// (transicionarActividadesVencidas). Desde ahí la actividad es de solo
-// lectura, y el reconocimiento entre compañeros se aplica en ese momento
-// (insignias.service.ts, ventana()).
-export async function archivar(
-  idActividad: string,
-  idUsuarioActor: string,
-  membresiaActor: MembresiaActor,
-): Promise<ActividadConCapacidades> {
-  const actividad = await cargarActividadConMembresiasYConfiguracion(idActividad)
-  exigirAccion(membresiaActor, 'archivar', actividad.estado, 'La actividad no está en cierre.')
-
-  const archivada = await prisma.$transaction((tx) =>
-    escribirArchivado(tx, idActividad, { tipo: 'usuario', idUsuario: idUsuarioActor }),
-  )
-  // Otro disparo ganó entre la lectura de arriba y la escritura: mismo caso
-  // que cerrarInscripcion.
-  if (!archivada) throw new ErrorFaseNoPermiteAccion('La actividad no está en cierre.')
-
-  return obtenerActividadPorId(idActividad, membresiaActor)
 }
 
 // PUT /api/actividades/{id}/configuracion/{funcion} (docs/diseno-desarrollo-nucleo.md

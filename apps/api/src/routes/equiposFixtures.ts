@@ -113,10 +113,10 @@ export async function actividadConParticipantes(n: number): Promise<Escenario> {
 // Igual, pero con la inscripción cerrada: la actividad está en formación.
 export async function actividadEnFormacion(n: number): Promise<Escenario> {
   const escenario = await actividadConParticipantes(n)
-  const cierre = await request(app)
-    .post(`/api/actividades/${escenario.id}/inscripcion/cierre`)
-    .set('Cookie', escenario.organizador.cookie)
-  expect(cierre.status).toBe(200)
+  await prisma.actividad.update({
+    where: { idActividad: escenario.id },
+    data: { estado: 'formacion_equipos' },
+  })
   return escenario
 }
 

@@ -51,7 +51,7 @@ describe('validarCambioDeFechas', () => {
         ACTUALES,
         { fechaLimiteInscripcion: '2026-12-10', fechaInicio: '2026-12-11' },
         'desarrollo',
-        HOY,
+        '2026-12-09',
       ),
     ).toEqual({
       fechaLimiteInscripcion: 'La inscripción ya cerró.',
@@ -60,6 +60,20 @@ describe('validarCambioDeFechas', () => {
     expect(validarCambioDeFechas(ACTUALES, { fechaTermino: '2027-02-01' }, 'cierre', HOY)).toEqual({
       fechaTermino: 'La actividad ya está en cierre.',
     })
+  })
+
+  it('en desarrollo, un inicio que todavía no llega se puede adelantar para cerrar antes', () => {
+    // La inscripción se adelantó al 28 nov y los equipos se formaron antes
+    // del inicio planeado (8 dic).
+    const adelantadas = { ...ACTUALES, fechaLimiteInscripcion: '2026-11-28' }
+    expect(
+      validarCambioDeFechas(
+        adelantadas,
+        { fechaInicio: '2026-12-01', fechaTermino: '2026-12-02' },
+        'desarrollo',
+        HOY,
+      ),
+    ).toEqual({})
   })
 
   it('reenviar el mismo valor de una fecha bloqueada no es un cambio', () => {

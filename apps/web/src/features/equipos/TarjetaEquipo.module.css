@@ -1,40 +1,7 @@
 .tarjeta {
-  /* Ancla al enlace superpuesto (position: absolute, ver .enlaceSuperpuesto
-     abajo): sin esto, "cubrir toda la tarjeta" cubriría toda la página. */
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-/* La tarjeta entera es el acceso al espacio de equipo (en vez de solo un
-   botón dentro de ella), con un borde que se acentúa al pasar el cursor
-   para que se lea como una fila clicable y no como una tarjeta cualquiera.
-   El foco (mismo lenguaje que botones e inputs, DESIGN.md) ya no vive aquí
-   sino en .enlaceSuperpuesto, el elemento que de verdad recibe el foco. */
-.tarjetaClicable {
-  cursor: pointer;
-  transition: border-color 0.15s ease;
-}
-
-.tarjetaClicable:hover {
-  border-color: var(--color-primary-border);
-}
-
-/* El acceso real al espacio de equipo: cubre toda la tarjeta en vez de que
-   la tarjeta misma sea el control (ver el porqué en TarjetaEquipo.tsx,
-   junto a este Link). border-radius: inherit para que el anillo de foco siga
-   la forma de la tarjeta y no un rectángulo recto encima de sus esquinas
-   redondeadas. */
-.enlaceSuperpuesto {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.enlaceSuperpuesto:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 1px;
 }
 
 .encabezado {
@@ -80,15 +47,6 @@
   list-style: none;
 }
 
-/* Solo los nombres (enlaces a la bitácora o al perfil) quedan por encima de
-   .enlaceSuperpuesto: el resto de la fila, como el resto de la tarjeta, lleva
-   al espacio del equipo. Antes se elevaba la lista entera y el centro de la
-   tarjeta dejaba de entrar al equipo. */
-.integrante a {
-  position: relative;
-  z-index: 1;
-}
-
 .integrante {
   display: flex;
   align-items: center;
@@ -120,25 +78,7 @@
   margin-top: auto;
 }
 
-/* Texto del enlace superpuesto: queda debajo de él (no está posicionado),
-   así que el clic aquí también entra al espacio. */
-.entrar {
-  margin-left: auto;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
-}
-
-.tarjetaClicable:hover .entrar {
-  text-decoration: underline;
-}
-
 .acciones {
-  /* Por encima de .enlaceSuperpuesto (position: absolute, sin z-index
-     propio): sin esto, el enlace capturaría el clic antes que estos
-     botones, que vienen después en el documento pero quedarían debajo. */
-  position: relative;
-  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

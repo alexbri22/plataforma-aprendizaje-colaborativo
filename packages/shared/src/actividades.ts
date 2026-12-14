@@ -24,14 +24,6 @@ export const ACCIONES_ACTIVIDAD = [
   // habilitar siempre; deshabilitar o cambiar de modo solo sin datos.
   'ajustar_funciones',
   'ajustar_periodos',
-  'cerrar_inscripcion',
-  // Desarrollo → Cierre (nucleo §7.4). Sin precondición, a diferencia de
-  // cerrar_inscripcion. Hoy el único efecto implementado es el cambio de
-  // fase: abrir calificación/evaluaciones y caducar invitaciones pendientes
-  // no tienen qué hacer todavía porque esos módulos no existen.
-  'iniciar_cierre',
-  // Cierre → Archivada antes de que venza el plazo de cierre (nucleo §7.4).
-  'archivar',
   'agregar_coorganizador',
   // Equipos (nucleo §8). Sus permisos salen del rol, del permiso de
   // co-organizador y del estado de `formacion_equipos`; nunca de un tipo de
@@ -284,14 +276,13 @@ export const PERMISOS_COORGANIZADOR = [
   'desactivar_participantes',
   'consultar_historial_completo',
   'gestionar_coorganizadores',
-  'iniciar_cierre_y_archivar',
 ] as const
 
 export type PermisoCoorganizador = (typeof PERMISOS_COORGANIZADOR)[number]
 
 /** Conjunto que recibe un co-organizador nuevo si no se especifica otro
- * (general §7.3, tabla "Conjunto por defecto"). Los dos permisos reservados
- * al organizador por defecto no están aquí. */
+ * (general §7.3, tabla "Conjunto por defecto"). gestionar_coorganizadores,
+ * reservado al organizador por defecto, no está aquí. */
 export const PERMISOS_COORGANIZADOR_POR_DEFECTO: readonly PermisoCoorganizador[] = [
   'configurar_actividad',
   'gestionar_inscripcion',

@@ -77,7 +77,7 @@ describe('guiaEtapa', () => {
 
   it('en desarrollo, quien organiza revisa a los equipos y regresa a Creación para ajustar', () => {
     const guia = guiaEtapa(actividad({ fase: 'desarrollo' }))!
-    expect(guia.principal.donde).toBe('Supervisión › Equipos')
+    expect(guia.principal.donde).toBe('Supervisión › Proyecto')
     expect(guia.tambien.map((p) => p.donde)).toEqual([
       'Supervisión › Operación de la planeación',
       'Creación › Creación de equipos',
@@ -98,11 +98,6 @@ describe('guiaEtapa', () => {
     expect(guia.tambien.map((p) => p.donde)).toEqual([
       'Desarrollo › Proceso colaborativo › Bitácora',
     ])
-  })
-
-  it('en cierre, quien organiza sabe dónde archivar sin esperar la fecha', () => {
-    const guia = guiaEtapa(actividad({ fase: 'cierre' }))!
-    expect(guia.tambien.map((p) => p.donde)).toContain('Cierre › Confirmar cierre')
   })
 
   it('nunca da un enlace: dice dónde, no lleva', () => {

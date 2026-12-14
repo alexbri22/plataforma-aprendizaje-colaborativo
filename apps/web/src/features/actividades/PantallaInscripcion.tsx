@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { AppShell } from '../../components/AppShell'
 import { Button, Card, IconoCargando, Paginacion, rebanar } from '../../components/ui'
-import { AccionAdelantar } from './EtapasActividad'
 import { formatearFecha, formatearFechaHora } from './formato'
-import { useActividad, useCerrarInscripcionMutation, useParticipantes } from './useActividades'
+import { useActividad, useParticipantes } from './useActividades'
 import type { Actividad } from './tipos'
 import styles from './PantallaInscripcion.module.css'
 
@@ -33,22 +32,6 @@ function estadoInscripcion(actividad: Actividad): string {
   if (!actividad.fechaLimiteInscripcion) return abierta ? 'Abierta' : 'Cerrada'
   const fecha = formatearFecha(actividad.fechaLimiteInscripcion)
   return abierta ? `Abierta hasta el ${fecha}` : `Cerró el ${fecha}`
-}
-
-function CerrarInscripcion({ actividad }: { actividad: Actividad }) {
-  const cerrarInscripcion = useCerrarInscripcionMutation(actividad.id)
-  if (!actividad.capacidades?.includes('cerrar_inscripcion')) return null
-  return (
-    <AccionAdelantar
-      pregunta="¿Ya se unieron todos? Puedes cerrar la inscripción antes de la fecha."
-      textoBoton="Cerrar inscripción"
-      textoConfirmacion="La clave dejará de admitir nuevas uniones y no se reactiva. La actividad pasa a formación de equipos."
-      textoBotonConfirmar="Sí, cerrar inscripción"
-      textoBotonCargando="Cerrando…"
-      mensajeErrorGenerico="No pudimos cerrar la inscripción. Intenta de nuevo."
-      mutacion={cerrarInscripcion}
-    />
-  )
 }
 
 const PARTICIPANTES_POR_PAGINA = 10
@@ -103,7 +86,8 @@ function ListaInscritos({ idActividad }: { idActividad: string }) {
 }
 
 // Inscripción (Creación, solo quien organiza): la clave para que se unan,
-// hasta cuándo, cerrarla antes de tiempo y quiénes se han unido.
+// hasta cuándo (se adelanta moviendo la fecha límite en Planeación) y
+// quiénes se han unido.
 export function PantallaInscripcion() {
   const { id = '' } = useParams<{ id: string }>()
   const actividadQuery = useActividad(id)
@@ -156,8 +140,6 @@ export function PantallaInscripcion() {
               <dd className={styles.valor}>{estadoInscripcion(actividad)}</dd>
             </div>
           </dl>
-
-          <CerrarInscripcion actividad={actividad} />
         </Card>
 
         <Card className={styles.tarjeta}>

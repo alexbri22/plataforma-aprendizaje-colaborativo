@@ -57,7 +57,9 @@ export function fechasPorDefecto(hoy: string): FechasActividad {
 // Hasta qué fase puede moverse cada fecha: la de una etapa que ya empezó o
 // terminó se queda, porque lo que pasó ya se rigió por ella.
 //  - La inscripción termina al cerrarse (a mano o por fecha).
-//  - El inicio del trabajo en equipo, al empezar el desarrollo.
+//  - El inicio del trabajo en equipo, al empezar el desarrollo; si los
+//    equipos se formaron antes de la fecha, se puede mover hasta que llegue
+//    (sin eso el término, que debe ser posterior, no podría adelantarse).
 //  - El término, al empezar el cierre.
 //  - Los días para reconocer se pueden alargar o acortar durante el cierre.
 const FASES_POR_CAMPO: Readonly<Record<CampoFecha, readonly Fase[]>> = {
@@ -67,8 +69,20 @@ const FASES_POR_CAMPO: Readonly<Record<CampoFecha, readonly Fase[]>> = {
   plazoCierreDias: ['configuracion', 'inscripcion', 'formacion_equipos', 'desarrollo', 'cierre'],
 }
 
-export function campoFechaEditable(campo: CampoFecha, fase: string): boolean {
-  return (FASES_POR_CAMPO[campo] as readonly string[]).includes(fase)
+export function campoFechaEditable(
+  campo: CampoFecha,
+  fase: string,
+  /** Las fechas actuales y hoy: con ellas, el inicio que todavía no llega
+   * se puede mover en desarrollo. */
+  contexto?: { actuales: FechasActividad; hoy: string },
+): boolean {
+  if ((FASES_POR_CAMPO[campo] as readonly string[]).includes(fase)) return true
+  return (
+    campo === 'fechaInicio' &&
+    fase === 'desarrollo' &&
+    contexto !== undefined &&
+    contexto.actuales.fechaInicio > contexto.hoy
+  )
 }
 
 const MOTIVO_ETAPA_PASADA: Readonly<Record<CampoFecha, string>> = {
@@ -79,8 +93,12 @@ const MOTIVO_ETAPA_PASADA: Readonly<Record<CampoFecha, string>> = {
 }
 
 /** Por qué no se puede mover esa fecha en esta fase, o null si se puede. */
-export function motivoCampoFechaBloqueado(campo: CampoFecha, fase: string): string | null {
-  return campoFechaEditable(campo, fase) ? null : MOTIVO_ETAPA_PASADA[campo]
+export function motivoCampoFechaBloqueado(
+  campo: CampoFecha,
+  fase: string,
+  contexto?: { actuales: FechasActividad; hoy: string },
+): string | null {
+  return campoFechaEditable(campo, fase, contexto) ? null : MOTIVO_ETAPA_PASADA[campo]
 }
 
 /**
@@ -102,7 +120,7 @@ export function validarCambioDeFechas(
 
   for (const campo of Object.keys(FASES_POR_CAMPO) as CampoFecha[]) {
     if (!cambia(campo)) continue
-    const bloqueado = motivoCampoFechaBloqueado(campo, fase)
+    const bloqueado = motivoCampoFechaBloqueado(campo, fase, { actuales, hoy })
     if (bloqueado) errores[campo] = bloqueado
   }
 

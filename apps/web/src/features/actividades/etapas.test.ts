@@ -52,22 +52,8 @@ describe('subetapasDe', () => {
   it('quien organiza ve las subetapas acordadas en cada etapa', () => {
     const a = actividad()
     expect(claves(a, 'creacion')).toEqual(['descripcion', 'planeacion', 'inscripcion', 'equipos'])
-    expect(claves(a, 'supervision')).toEqual(['planeacion', 'equipos', 'evaluacion'])
-    expect(claves(a, 'cierre')).toEqual([
-      'confirmar',
-      'reconocimientos',
-      'calificaciones',
-      'publicacion',
-    ])
-  })
-
-  it('las pestañas de Supervisión se llaman Operación de la planeación y Equipos', () => {
-    const etiquetas = subetapasDe(actividad(), 'supervision', CERRADO).map((s) => s.etiqueta)
-    expect(etiquetas).toEqual([
-      'Operación de la planeación',
-      'Equipos',
-      'Evaluación y retroalimentación',
-    ])
+    expect(claves(a, 'supervision')).toEqual(['planeacion', 'proyecto', 'proceso', 'evaluacion'])
+    expect(claves(a, 'cierre')).toEqual(['reconocimientos', 'calificaciones', 'publicacion'])
   })
 
   it('sin capacidad de planificar no aparece Planeación en Creación', () => {
@@ -76,7 +62,7 @@ describe('subetapasDe', () => {
 
   it('una función deshabilitada no aparece; lo que todavía no llega, sin enlace', () => {
     const sinFunciones = actividad({ fase: 'cierre', configuracion: {} })
-    expect(claves(sinFunciones, 'cierre')).toEqual(['confirmar', 'publicacion'])
+    expect(claves(sinFunciones, 'cierre')).toEqual(['publicacion'])
     const cierre = subetapasDe(actividad({ fase: 'cierre' }), 'cierre', CERRADO)
     expect(cierre.find((s) => s.clave === 'reconocimientos')?.disponible).toBe(false)
     expect(cierre.find((s) => s.clave === 'calificaciones')?.disponible).toBe(true)
@@ -84,7 +70,7 @@ describe('subetapasDe', () => {
 
   it('quien participa ve Proyecto y Proceso solo si ya tiene equipo', () => {
     const p = actividad({ rol: 'participante' })
-    expect(claves(p, 'supervision')).toEqual(['formacion', 'planeacion', 'equipos', 'evaluacion'])
+    expect(claves(p, 'supervision')).toEqual(['formacion', 'planeacion', 'evaluacion'])
     const conEquipo = { ...p, idMiEquipo: 'e1', configuracion: {} }
     expect(claves(conEquipo, 'supervision').slice(0, 3)).toEqual([
       'proyecto',
@@ -104,9 +90,9 @@ describe('subetapasDe', () => {
     expect(claves(actividad(), 'creacion')).not.toContain('formacion')
   })
 
-  it('quien participa no ve Conformación de equipos si los arma quien organiza', () => {
+  it('quien participa ve Conformación de equipos aunque los arme quien organiza', () => {
     const p = actividad({ rol: 'participante', configuracion: { formacion_equipos: 'manual' } })
-    expect(claves(p, 'creacion')).toEqual(['descripcion'])
+    expect(claves(p, 'creacion')).toEqual(['descripcion', 'equipos'])
   })
 
   it('quien participa ve Otorgar reconocimientos solo con el ritual abierto y la función habilitada', () => {
@@ -122,7 +108,7 @@ describe('subetapaInicial', () => {
   it('en cierre abre reconocimientos si el ritual está abierto', () => {
     const a = actividad({ fase: 'cierre' })
     expect(subetapaInicial(a, 'cierre', { ritualAbierto: true })).toBe('reconocimientos')
-    expect(subetapaInicial(a, 'cierre', CERRADO)).toBe('confirmar')
+    expect(subetapaInicial(a, 'cierre', CERRADO)).toBe('calificaciones')
   })
 
   it('con los reconocimientos deshabilitados no abre una pestaña que no existe', () => {
@@ -130,7 +116,7 @@ describe('subetapaInicial', () => {
       fase: 'cierre',
       configuracion: { calificacion: 'habilitada' },
     })
-    expect(subetapaInicial(sinInsignias, 'cierre', { ritualAbierto: true })).toBe('confirmar')
+    expect(subetapaInicial(sinInsignias, 'cierre', { ritualAbierto: true })).toBe('calificaciones')
     const participa = actividad({ rol: 'participante', fase: 'cierre', configuracion: {} })
     expect(resolverSubetapa(participa, undefined, undefined, { ritualAbierto: true })).toEqual({
       tipo: 'redirigir',
@@ -151,7 +137,7 @@ describe('subetapaInicial', () => {
         ritualAbierto: false,
         preferida: 'reconocimientos',
       }),
-    ).toBe('confirmar')
+    ).toBe('calificaciones')
   })
 })
 
@@ -182,12 +168,15 @@ describe('destinoSubetapa', () => {
 })
 
 describe('resolverSubetapa', () => {
-  it('muestra una subetapa de la etapa actual', () => {
-    expect(resolverSubetapa(actividad(), 'supervision', 'equipos', CERRADO)).toEqual({
+  it('muestra una subetapa de la etapa actual; a quien organiza, también Proyecto', () => {
+    expect(resolverSubetapa(actividad(), 'supervision', 'proyecto', CERRADO)).toEqual({
       tipo: 'mostrar',
       etapa: 'supervision',
-      subetapa: 'equipos',
+      subetapa: 'proyecto',
     })
+    expect(destinoSubetapa(actividad(), 'supervision', 'proceso')).toBe(
+      '/actividades/a1/supervision/proceso',
+    )
   })
 
   it('quien organiza regresa a una etapa pasada: Planeación y Creación de equipos en Supervisión', () => {
@@ -228,7 +217,7 @@ describe('resolverSubetapa', () => {
     })
     expect(
       resolverSubetapa(actividad({ fase: 'cierre' }), 'cierre', 'reconocimientos', CERRADO),
-    ).toEqual({ tipo: 'redirigir', to: '/actividades/a1/cierre/confirmar' })
+    ).toEqual({ tipo: 'redirigir', to: '/actividades/a1/cierre/calificaciones' })
   })
 
   it('sin etapa lleva a la pestaña inicial de la etapa actual', () => {
@@ -259,7 +248,7 @@ describe('etiquetaDeTarjeta', () => {
     const enDesarrollo = { rol: 'organizador' as const, fase: 'desarrollo' as const }
     expect(
       etiquetaDeTarjeta(enDesarrollo, { etapa: 'supervision', subetapa: 'evaluacion' }),
-    ).toEqual({ texto: 'Evaluación y retroalimentación', indice: 2 })
+    ).toEqual({ texto: 'Evaluación y retroalimentación', indice: 3 })
   })
 
   it('sin pestaña guardada: en creación la de su fase, en las demás la primera', () => {
@@ -276,9 +265,9 @@ describe('etiquetaDeTarjeta', () => {
     expect(
       etiquetaDeTarjeta(
         { rol: 'organizador', fase: 'cierre' },
-        { etapa: 'supervision', subetapa: 'equipos' },
+        { etapa: 'supervision', subetapa: 'evaluacion' },
       )?.texto,
-    ).toBe('Confirmar cierre')
+    ).toBe('Publicación de proyectos')
   })
 
   it('en la vista general antepone la etapa', () => {

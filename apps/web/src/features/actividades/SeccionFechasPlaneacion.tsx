@@ -182,7 +182,12 @@ export function SeccionFechasPlaneacion({
   }
 
   const bloqueoDe = (campo: CampoFecha) =>
-    puedeAjustarFechas ? motivoCampoFechaBloqueado(campo, fase) : null
+    puedeAjustarFechas
+      ? motivoCampoFechaBloqueado(campo, fase, {
+          actuales: fechasDe(actividad),
+          hoy: diaEnCDMX(new Date()),
+        })
+      : null
 
   // Inicio y término van lado a lado: su ayuda y su motivo de bloqueo van
   // debajo del par y no encima de cada uno, para que los dos campos queden a

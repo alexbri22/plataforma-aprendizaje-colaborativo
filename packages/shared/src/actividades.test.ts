@@ -99,9 +99,8 @@ describe('catálogo de permisos de co-organizador', () => {
     }
   })
 
-  it('gestionar_coorganizadores e iniciar_cierre_y_archivar no están en el conjunto por defecto', () => {
+  it('gestionar_coorganizadores no está en el conjunto por defecto', () => {
     expect(PERMISOS_COORGANIZADOR_POR_DEFECTO).not.toContain('gestionar_coorganizadores')
-    expect(PERMISOS_COORGANIZADOR_POR_DEFECTO).not.toContain('iniciar_cierre_y_archivar')
   })
 })
 

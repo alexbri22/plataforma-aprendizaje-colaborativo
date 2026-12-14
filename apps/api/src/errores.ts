@@ -15,7 +15,6 @@ export type CodigoError =
   | 'actividad_no_encontrada'
   | 'accion_no_permitida'
   | 'fase_no_permite_accion'
-  | 'sin_participantes'
   | 'usuario_no_encontrado'
   | 'organizador_unico'
   | 'periodo_no_encontrado'
@@ -195,17 +194,6 @@ export class ErrorFaseNoPermiteAccion extends ErrorDominio {
 
   constructor(mensaje: string) {
     super(mensaje)
-  }
-}
-
-// Precondición de la transición Inscripción → Formación
-// (docs/diseno-desarrollo-nucleo.md §7.4): "al menos un participante".
-export class ErrorSinParticipantes extends ErrorDominio {
-  readonly codigo = 'sin_participantes' as const
-  readonly status = 422
-
-  constructor() {
-    super('No puedes cerrar la inscripción sin al menos un participante.')
   }
 }
 

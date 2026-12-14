@@ -1,7 +1,6 @@
 export { PantallaMisActividades } from './PantallaMisActividades'
 export { PantallaCrearActividad } from './PantallaCrearActividad'
 export { PantallaResumenActividad } from './PantallaResumenActividad'
-export { PantallaConfirmarCierre } from './PantallaConfirmarCierre'
 export { PantallaInscripcion } from './PantallaInscripcion'
 export { PantallaConfiguracion } from './PantallaConfiguracion'
 export { PantallaOperacion } from './PantallaOperacion'
@@ -39,9 +38,16 @@ export {
   organizaActividad,
   puedePlanificar,
   resolverSubetapa,
+  rutaProceso,
+  rutaProyecto,
   rutaSubetapa,
   subetapasDe,
   type EtapaActividad,
   type Subetapa,
 } from './etapas'
-export { guardarUltimaSubetapa, leerUltimaSubetapa } from './ultimaSubetapa'
+export {
+  guardarEquipoSupervisado,
+  guardarUltimaSubetapa,
+  leerEquipoSupervisado,
+  leerUltimaSubetapa,
+} from './ultimaSubetapa'

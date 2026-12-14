@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Fragment, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import {
   INFO_CONSULTA,
   ORDEN_CONSULTAS,
@@ -66,13 +67,22 @@ const RUTAS_ANTERIORES: Record<string, string> = {
   inscripcion: 'creacion/inscripcion',
   conformacion: 'creacion/equipos',
   operacion: 'supervision/planeacion',
-  equipos: 'supervision/equipos',
+  equipos: 'creacion/equipos',
   evaluacion: 'supervision/evaluacion',
-  cierre: 'cierre/confirmar',
+  cierre: 'cierre/reconocimientos',
   reconocer: 'cierre/reconocimientos',
   calificaciones: 'cierre/calificaciones',
   resultados: 'cierre/calificaciones',
   publicacion: 'cierre/publicacion',
+}
+
+// Las pantallas de un equipo comparten ruta con las del mismo tipo en otro
+// equipo: sin esto, al cambiar de equipo con el selector React conservaría su
+// estado (una confirmación pendiente, un formulario abierto) y lo aplicaría al
+// equipo anterior. La clave las monta de nuevo por equipo.
+function PorEquipo({ children }: { children: ReactNode }) {
+  const { idEquipo } = useParams<{ idEquipo: string }>()
+  return <Fragment key={idEquipo}>{children}</Fragment>
 }
 
 export function App() {
@@ -160,7 +170,9 @@ export function App() {
               path="/equipos/:idEquipo/metas"
               element={
                 <RutaProtegida>
-                  <PantallaEspacioEquipo tipo="metas" />
+                  <PorEquipo>
+                    <PantallaEspacioEquipo tipo="metas" />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -168,7 +180,9 @@ export function App() {
               path="/equipos/:idEquipo/avances"
               element={
                 <RutaProtegida>
-                  <PantallaEspacioEquipo tipo="avances" />
+                  <PorEquipo>
+                    <PantallaEspacioEquipo tipo="avances" />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -176,7 +190,9 @@ export function App() {
               path="/equipos/:idEquipo/recursos"
               element={
                 <RutaProtegida>
-                  <PantallaEspacioEquipo tipo="recursos" />
+                  <PorEquipo>
+                    <PantallaEspacioEquipo tipo="recursos" />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -184,7 +200,9 @@ export function App() {
               path="/equipos/:idEquipo/planeacion"
               element={
                 <RutaProtegida>
-                  <PantallaEspacioEquipo tipo="planeacion" />
+                  <PorEquipo>
+                    <PantallaEspacioEquipo tipo="planeacion" />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -192,7 +210,9 @@ export function App() {
               path="/equipos/:idEquipo/producto"
               element={
                 <RutaProtegida>
-                  <PantallaEspacioEquipo tipo="producto" />
+                  <PorEquipo>
+                    <PantallaEspacioEquipo tipo="producto" />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -208,7 +228,9 @@ export function App() {
               path="/equipos/:idEquipo/bitacora"
               element={
                 <RutaProtegida>
-                  <PantallaMiBitacora />
+                  <PorEquipo>
+                    <PantallaMiBitacora />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -216,7 +238,9 @@ export function App() {
               path="/equipos/:idEquipo/bitacoras"
               element={
                 <RutaProtegida>
-                  <PantallaBitacorasDeEquipo />
+                  <PorEquipo>
+                    <PantallaBitacorasDeEquipo />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -224,7 +248,9 @@ export function App() {
               path="/equipos/:idEquipo/participantes/:idMembresia/bitacora"
               element={
                 <RutaProtegida>
-                  <PantallaBitacoraDeParticipante />
+                  <PorEquipo>
+                    <PantallaBitacoraDeParticipante />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -343,7 +369,9 @@ export function App() {
               path="/equipos/:idEquipo/proceso/:aspecto"
               element={
                 <RutaProtegida>
-                  <PantallaAspectoProceso />
+                  <PorEquipo>
+                    <PantallaAspectoProceso />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
@@ -351,7 +379,9 @@ export function App() {
               path="/equipos/:idEquipo/proceso/:aspecto/:idInstrumento"
               element={
                 <RutaProtegida>
-                  <PantallaResponderPlantilla />
+                  <PorEquipo>
+                    <PantallaResponderPlantilla />
+                  </PorEquipo>
                 </RutaProtegida>
               }
             />
