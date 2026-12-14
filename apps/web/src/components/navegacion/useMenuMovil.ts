@@ -55,12 +55,18 @@ export function useMenuMovil() {
       if (!consulta?.matches) setAbierto(false)
     }
 
+    // Sin scroll, el carril que reserva `scrollbar-gutter: stable` (index.css)
+    // quedaría como una franja en blanco fuera del fondo oscuro: se libera.
+    const raiz = document.documentElement
     const desbordeAnterior = document.body.style.overflow
+    const carrilAnterior = raiz.style.scrollbarGutter
     document.body.style.overflow = 'hidden'
+    raiz.style.scrollbarGutter = 'auto'
     document.addEventListener('keydown', alPresionarTecla)
     consulta?.addEventListener?.('change', alCambiarAncho)
     return () => {
       document.body.style.overflow = desbordeAnterior
+      raiz.style.scrollbarGutter = carrilAnterior
       document.removeEventListener('keydown', alPresionarTecla)
       consulta?.removeEventListener?.('change', alCambiarAncho)
     }
