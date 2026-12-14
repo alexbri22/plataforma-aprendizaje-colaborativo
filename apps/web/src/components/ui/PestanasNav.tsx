@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { MenuNav } from './MenuNav'
 import tabs from './Tabs.module.css'
@@ -31,9 +32,26 @@ export interface PestanasNavProps {
 // Pestañas que navegan entre pantallas (enlaces con aria-current), con el
 // mismo aspecto que Tabs, que alterna paneles de una misma pantalla.
 export function PestanasNav({ label, items, tamano = 'md' }: PestanasNavProps) {
+  const lista = useRef<HTMLUListElement>(null)
+  const claveActiva = items.find((item) => item.activo || item.menu?.some((m) => m.activo))?.clave
+
+  // Cuando la fila se desplaza de lado (pantalla angosta), la pestaña abierta
+  // queda a la vista aunque esté al final.
+  useLayoutEffect(() => {
+    const ul = lista.current
+    const activa = ul?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!ul || !activa || ul.scrollWidth <= ul.clientWidth) return
+    const caja = activa.getBoundingClientRect()
+    const izquierda = caja.left - ul.getBoundingClientRect().left + ul.scrollLeft
+    const derecha = izquierda + caja.width
+    if (izquierda < ul.scrollLeft) ul.scrollLeft = izquierda
+    else if (derecha > ul.scrollLeft + ul.clientWidth) ul.scrollLeft = derecha - ul.clientWidth
+  }, [claveActiva])
+
   return (
     <nav aria-label={label}>
       <ul
+        ref={lista}
         className={[tabs.tablist, styles.lista, tamano === 'sm' ? styles.sm : null]
           .filter(Boolean)
           .join(' ')}

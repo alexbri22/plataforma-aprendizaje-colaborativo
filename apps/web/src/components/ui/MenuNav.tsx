@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PestanaNav } from './PestanasNav'
 import tabs from './Tabs.module.css'
@@ -27,14 +27,21 @@ function Chevron() {
   )
 }
 
+// Margen entre el menú y el borde de la ventana.
+const MARGEN_VENTANA = 8
+
 // Un botón que abre la lista de secciones de un grupo (Proyecto, Proceso
 // colaborativo) y dice cuál está abierta: "Proyecto: Metas". Escape y clic
-// fuera lo cierran.
+// fuera lo cierran. La lista va en posición fija, medida desde el botón: en
+// una pantalla angosta las pestañas se desplazan de lado y ese contenedor
+// recortaría una lista que cuelga de él.
 export function MenuNav({ etiqueta, items, apariencia = 'boton' }: MenuNavProps) {
   const [abierto, setAbierto] = useState(false)
   const idMenu = useId()
   const contenedor = useRef<HTMLDivElement>(null)
   const boton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLUListElement>(null)
+  const [posicion, setPosicion] = useState<{ top: number; left: number; minWidth: number }>()
   const actual = items.find((item) => item.activo)
 
   useEffect(() => {
@@ -55,6 +62,30 @@ export function MenuNav({ etiqueta, items, apariencia = 'boton' }: MenuNavProps)
     }
   }, [abierto])
 
+  // Antes de pintarse, y otra vez si la página o las pestañas se desplazan o
+  // cambia el ancho de la ventana. Nunca se sale por la derecha.
+  useLayoutEffect(() => {
+    if (!abierto) return
+    function ubicar() {
+      const caja = boton.current?.getBoundingClientRect()
+      if (!caja) return
+      const ancho = menu.current?.offsetWidth ?? 0
+      const maximo = window.innerWidth - ancho - MARGEN_VENTANA
+      setPosicion({
+        top: caja.bottom + 4,
+        left: Math.max(MARGEN_VENTANA, Math.min(caja.left, maximo)),
+        minWidth: caja.width,
+      })
+    }
+    ubicar()
+    window.addEventListener('scroll', ubicar, true)
+    window.addEventListener('resize', ubicar)
+    return () => {
+      window.removeEventListener('scroll', ubicar, true)
+      window.removeEventListener('resize', ubicar)
+    }
+  }, [abierto])
+
   const claseBoton =
     apariencia === 'pestana'
       ? [tabs.tab, styles.pestana, actual ? tabs.activo : null]
@@ -71,11 +102,13 @@ export function MenuNav({ etiqueta, items, apariencia = 'boton' }: MenuNavProps)
         aria-current={actual ? 'page' : undefined}
         onClick={() => setAbierto(!abierto)}
       >
-        {actual ? `${etiqueta}: ${actual.etiquetaActual ?? actual.etiqueta}` : etiqueta}
+        <span className={styles.texto}>
+          {actual ? `${etiqueta}: ${actual.etiquetaActual ?? actual.etiqueta}` : etiqueta}
+        </span>
         <Chevron />
       </button>
       {abierto ? (
-        <ul id={idMenu} className={styles.menu}>
+        <ul ref={menu} id={idMenu} className={styles.menu} style={posicion}>
           {items.map((item) => (
             <li key={item.clave}>
               {item.to ? (

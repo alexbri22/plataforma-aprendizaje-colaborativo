@@ -1,6 +1,10 @@
 /* Contenedor con el borde/redondeo de una superficie de datos y scroll
    horizontal propio, para que una tabla ancha no desborde el layout. */
 .scroll {
+  /* Ancla de lo que va en posición absoluta dentro (etiquetas ocultas, el
+     "%" de un campo, la flecha de un select): sin ella se ubican respecto a
+     la página y la ensanchan aunque la tabla tenga su propio scroll. */
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);

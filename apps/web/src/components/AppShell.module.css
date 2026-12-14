@@ -246,6 +246,9 @@
 }
 
 .topbar {
+  /* Alto de una línea del título: el "?" y las acciones se centran en la
+     primera línea, no en todo el bloque, cuando un nombre largo ocupa dos. */
+  --alto-linea-titulo: calc(var(--font-size-3xl) * var(--line-height-tight));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -259,9 +262,20 @@
   /* Ancla del globo de ayuda (BotonAyuda): se alinea con el título. */
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* La ayuda ("?", el span de BotonAyuda) y la flecha, centradas en la primera
+   línea del título. */
+.encabezadoTitulo > span {
+  align-items: center;
+  height: var(--alto-linea-titulo);
+}
+
+.encabezadoTitulo > .volver {
+  margin-top: calc((var(--alto-linea-titulo) - 2.25rem) / 2);
 }
 
 /* Flecha de regreso: icono sin caja, con fondo al pasar el cursor, igual que los
@@ -306,6 +320,7 @@
 
 .acciones {
   display: flex;
+  flex-shrink: 0;
   gap: var(--space-3);
 }
 
@@ -317,47 +332,58 @@
   padding: var(--space-6) var(--space-8) var(--space-16);
 }
 
-@media (max-width: 860px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
+/* Solo existen en pantallas angostas (abajo): la barra con la marca y el
+   botón Menú, el botón que cierra el panel y el fondo que lo acompaña. */
+.barraMovil,
+.cerrarMenu,
+.fondoMenu {
+  display: none;
+}
 
-  .sidebar {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    padding: var(--space-5) var(--space-4);
-    overflow: visible;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-  }
+.botonMenu,
+.cerrarMenu {
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
 
-  .sidebarCabecera {
-    flex-direction: row;
-    align-items: center;
-    padding: 0;
-  }
+.botonMenu {
+  display: inline-flex;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+}
 
-  .sidebarDesplazable {
-    flex: 1 1 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: 0;
-    overflow: visible;
-    background: none;
-  }
+.cerrarMenu {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
 
-  .nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
+.botonMenu:hover,
+.cerrarMenu:hover {
+  background: var(--color-surface-hover);
+}
 
-  .cuenta {
-    border-top: none;
-    padding: 0;
-  }
+.botonMenu:focus-visible,
+.cerrarMenu:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.botonMenu svg,
+.cerrarMenu svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
 }
 
 /* Entrada global sin pantalla todavía (Aprende colaborando). */
@@ -373,8 +399,12 @@
 
 /* Encabezado dentro de una actividad: nombre, participantes y cierre, y
    debajo las subetapas como pestañas, apoyadas en la línea inferior. */
+/* nowrap: en una columna flex con varias líneas, el ancho de cada línea lo
+   da su contenido y no el encabezado, y la fila de pestañas (que en un
+   teléfono se desplaza de lado) ensanchaba la página entera. */
 .topbarActividad {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: var(--space-5);
   padding-bottom: 0;
@@ -384,15 +414,26 @@
   border-bottom: none;
 }
 
+/* Las acciones (Historial) se quedan a la derecha a cualquier ancho de
+   escritorio: con un nombre largo se parte el título, no baja el botón,
+   que en su propia fila quedaba metido respecto al texto. En pantallas
+   angostas sí bajan, alineadas (ver el @media). */
 .actividadFila {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
 }
 
+/* Historial, centrado en la primera línea del título. */
+.actividadFila > .acciones {
+  align-items: center;
+  min-height: var(--alto-linea-titulo);
+}
+
 .actividadTitulos {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -486,4 +527,121 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Al final: debe ganarle a las reglas base de todo el archivo. */
+/* Pantallas angostas (tableta vertical y teléfono): la barra lateral no cabe
+   junto al contenido. Arriba queda una barra fija con la marca y Menú, y la
+   barra lateral se abre como panel desde la izquierda, igual que en
+   escritorio por dentro. Cerrada, visibility la saca también del orden de
+   tabulación y del lector de pantalla. Debe coincidir con
+   CONSULTA_MENU_MOVIL (navegacion/useMenuMovil.ts). */
+@media (max-width: 860px) {
+  /* La barra con Menú mide lo que su contenido; el sobrante de min-height
+     (pantallas con poco contenido) va al resto, no a ella. */
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .barraMovil {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .barraMovil .marcaImg {
+    height: 32px;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: calc(var(--z-overlay) - 1);
+    width: min(300px, 85vw);
+    height: 100dvh;
+    padding-top: var(--space-3);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+
+  .sidebarAbierta {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease;
+  }
+
+  .sidebarCabecera {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: var(--space-2);
+  }
+
+  .cerrarMenu {
+    display: inline-flex;
+  }
+
+  .fondoMenu {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-overlay) - 2);
+    background: var(--color-overlay-backdrop);
+  }
+
+  /* Más aire para el contenido: el mismo ritmo, márgenes de teléfono. */
+  .topbar {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .topbarActividad {
+    gap: var(--space-4);
+    padding-bottom: 0;
+  }
+
+  .topbar {
+    --alto-linea-titulo: calc(var(--font-size-2xl) * var(--line-height-tight));
+  }
+
+  .titulo {
+    font-size: var(--font-size-2xl);
+  }
+
+  /* Las acciones de una actividad (Historial) bajan a su propia fila bajo el
+     título. Son botones ghost: su relleno, sin fondo a la vista, metía el
+     icono respecto al texto de arriba; se compensa para que ambos empiecen
+     en la misma línea. */
+  .actividadFila {
+    flex-wrap: wrap;
+  }
+
+  .actividadFila .acciones {
+    flex-basis: 100%;
+    margin-left: calc(var(--space-3) * -1);
+  }
+
+  .contenido {
+    padding: var(--space-5) var(--space-4) var(--space-12);
+  }
+}
+
+@media (max-width: 860px) and (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebarAbierta {
+    transition: none;
+  }
 }

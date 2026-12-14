@@ -31,7 +31,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   /* Más espacio entre filas: la etiqueta de cada tarjeta sobresale de su
      borde superior. */
   gap: var(--space-6) var(--space-4);

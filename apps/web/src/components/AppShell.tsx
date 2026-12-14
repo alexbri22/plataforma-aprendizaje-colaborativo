@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { IconoCerrar, IconoMenu } from './navegacion/IconosMenu'
+import { useMenuMovil } from './navegacion/useMenuMovil'
 import { useCerrarSesionEnServidor, useOlvidarSesion, useSesion } from '../features/cuentas'
 import { BotonAyuda, GuiaInicio, useGuiaInicio, type PistaDePantalla } from '../features/ayuda'
 import { INFO_CONSULTA, ORDEN_CONSULTAS } from '../features/actividades/consultas'
@@ -455,6 +457,15 @@ export function AppShell({
     ? { etiqueta: volverEtiqueta ?? 'Volver', to: volverA }
     : undefined
   const refBarra = useDesplazamientoBarra()
+  const {
+    abierto: menuAbierto,
+    abrir: abrirMenu,
+    cerrar: cerrarMenu,
+    alHacerClicEnPanel,
+    refBoton: refBotonMenu,
+    refPanel: refPanelMenu,
+    refCerrar: refCerrarMenu,
+  } = useMenuMovil()
 
   // Espera a saber el rol en la actividad: el texto cambia según se organice
   // o se participe.
@@ -534,13 +545,53 @@ export function AppShell({
         Saltar al contenido
       </a>
 
-      <aside className={styles.sidebar}>
+      {/* Solo en pantallas angostas: la marca y el botón que abre la barra
+          lateral, que ahí se esconde (navegacion/useMenuMovil.ts). */}
+      <div className={styles.barraMovil}>
+        <Link to="/actividades" className={styles.marca}>
+          <img src="/co3-marca.png" alt="Co3" className={styles.marcaImg} />
+        </Link>
+        <button
+          ref={refBotonMenu}
+          type="button"
+          className={styles.botonMenu}
+          aria-expanded={menuAbierto}
+          aria-controls="barra-lateral"
+          onClick={abrirMenu}
+        >
+          <IconoMenu />
+          Menú
+        </button>
+      </div>
+
+      {menuAbierto ? (
+        <div className={styles.fondoMenu} aria-hidden="true" onClick={() => cerrarMenu()} />
+      ) : null}
+
+      <aside
+        ref={refPanelMenu}
+        id="barra-lateral"
+        className={[styles.sidebar, menuAbierto ? styles.sidebarAbierta : null]
+          .filter(Boolean)
+          .join(' ')}
+        aria-label="Menú"
+        onClick={alHacerClicEnPanel}
+      >
         {/* Arriba y abajo quedan fijos (marca y cuenta); solo se
             desplaza la lista de en medio, que es la que puede crecer. */}
         <div className={styles.sidebarCabecera}>
           <Link to="/actividades" className={styles.marca}>
             <img src="/co3-marca.png" alt="Co3" className={styles.marcaImg} />
           </Link>
+          <button
+            ref={refCerrarMenu}
+            type="button"
+            className={styles.cerrarMenu}
+            aria-label="Cerrar menú"
+            onClick={() => cerrarMenu()}
+          >
+            <IconoCerrar />
+          </button>
         </div>
 
         <div ref={refBarra} className={styles.sidebarDesplazable} onScroll={guardarDesplazamiento}>

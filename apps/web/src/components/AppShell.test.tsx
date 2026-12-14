@@ -66,6 +66,27 @@ describe('AppShell', () => {
     )
   })
 
+  // En pantallas angostas la barra lateral se abre como panel (useMenuMovil).
+  it('el menú móvil se abre, se cierra con Escape y al elegir un destino', async () => {
+    const user = userEvent.setup()
+    montar('recursos')
+    const botonMenu = screen.getByRole('button', { name: 'Menú' })
+    expect(botonMenu).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(botonMenu)
+    expect(botonMenu).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Cerrar menú' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(botonMenu).toHaveAttribute('aria-expanded', 'false')
+    expect(botonMenu).toHaveFocus()
+
+    await user.click(botonMenu)
+    const nav = screen.getByRole('navigation', { name: 'Principal' })
+    await user.click(within(nav).getByRole('link', { name: 'Recursos' }))
+    expect(botonMenu).toHaveAttribute('aria-expanded', 'false')
+  })
+
   // Pedido del 30 de noviembre: al salir se vuelve a la portada.
   it('cerrar sesión lleva a la portada', async () => {
     const user = userEvent.setup()
