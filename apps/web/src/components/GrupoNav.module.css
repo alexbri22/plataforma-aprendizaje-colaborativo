@@ -298,35 +298,6 @@
   padding-left: calc(14px + var(--space-2));
 }
 
-@media (max-width: 860px) {
-  .grupo,
-  .grupoPrincipal {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-  }
-
-  .grupoEncabezado,
-  .grupoEncabezadoPrincipal,
-  .grupoEncabezadoSubgrupo,
-  .grupoEncabezadoEtapa {
-    width: auto;
-  }
-
-  .grupoItems {
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding-left: 2px;
-  }
-
-  .grupoPanel:not(.grupoPanelAbierto) {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .grupoChevron,
   .grupoPanel {

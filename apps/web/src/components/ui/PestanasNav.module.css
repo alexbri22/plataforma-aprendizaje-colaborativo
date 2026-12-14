@@ -5,6 +5,32 @@
   flex-wrap: wrap;
 }
 
+/* En pantallas angostas, una sola fila que se desplaza de lado (como las
+   pestañas de una app móvil) en lugar de varias filas apiladas que ya no se
+   leen como pestañas. El relleno de abajo deja ver el subrayado de la
+   activa, que baja 1px sobre la línea del encabezado. */
+@media (max-width: 860px) {
+  .lista {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+    margin-bottom: -1px;
+  }
+
+  .lista::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Un menú con su sección abierta ("Proceso colaborativo: Bitácora de …")
+     se corta antes de ocupar toda la fila, con su flecha a la vista. */
+  .lista > li {
+    flex: none;
+    max-width: 85%;
+  }
+}
+
 .pestana {
   display: inline-flex;
   align-items: center;

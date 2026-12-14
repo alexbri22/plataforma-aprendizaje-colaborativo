@@ -594,6 +594,12 @@ atenuada. */
     flex-direction: column;
   }
 
+  /* En columna, la base de 28rem se volvía altura: un hueco en blanco entre
+     la descripción y los filtros. */
+  .catalogoCabecera > div:first-child {
+    flex-basis: auto;
+  }
+
   .controles {
     width: 100%;
     grid-template-columns: 1fr;

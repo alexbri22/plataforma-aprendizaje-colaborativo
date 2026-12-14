@@ -95,6 +95,7 @@
 }
 
 .tablaContenedor {
+  position: relative;
   margin: 0 0 var(--space-4);
   overflow-x: auto;
 }
